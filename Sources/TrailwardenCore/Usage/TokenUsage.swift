@@ -136,17 +136,21 @@ public struct DailyTokens: Sendable, Equatable, Identifiable {
 
 public extension EventStore {
     /// Only the counters, and only the columns the counters need.
-    private func tokenEvents(since: Date) throws -> [Event] {
-        var query = EventQuery(
-            since: since,
-            excludedKinds: Set(EventKind.allCases).subtracting([.tokenUsage]))
+    internal func tokenEvents(since: Date) throws -> [Event] {
+        try tokenEvents(matching: EventQuery(since: since))
+    }
+
+    /// The token events a query selects (its kind filter is replaced).
+    internal func tokenEvents(matching base: EventQuery) throws -> [Event] {
+        var query = base
+        query.excludedKinds = Set(EventKind.allCases).subtracting([.tokenUsage])
         query.includeRawJSON = false
         return try events(matching: query)
     }
 
     /// One stored token event as counters: the token columns when the parser
     /// filled them, the preview line otherwise.
-    private static func totals(of event: Event) -> TokenTotals? {
+    internal static func totals(of event: Event) -> TokenTotals? {
         if let usage = event.usage {
             return TokenTotals(usage)
         }
@@ -175,8 +179,13 @@ public extension EventStore {
     /// key is what the agent wrote ("claude-opus-4-1", "gpt-5-codex"); events
     /// without a model are left out rather than guessed.
     func tokenCountsByModel(since: Date) throws -> [ModelUsage] {
+        try Self.modelUsage(of: tokenEvents(since: since))
+    }
+
+    /// Counts per agent and model, most processed first.
+    internal static func modelUsage(of events: [Event]) -> [ModelUsage] {
         var result: [ModelUsage.Key: TokenCount] = [:]
-        for event in try tokenEvents(since: since) {
+        for event in events {
             guard let usage = event.usage, let model = usage.model else { continue }
             let key = ModelUsage.Key(agent: event.agent, model: model)
             var existing = result[key] ?? TokenCount(model: model)
@@ -200,6 +209,35 @@ public extension EventStore {
         return byDay
             .map { DailyTokens(day: $0.key, tokens: $0.value) }
             .sorted { $0.day < $1.day }
+    }
+}
+
+public extension EventStore {
+    /// Tokens per calendar day and agent, oldest day first.
+    func dailyTokensByAgent(since: Date, calendar: Calendar = .current) throws -> [DailyAgentTokens] {
+        struct Key: Hashable {
+            let day: Date
+            let agent: Agent
+        }
+        var byKey: [Key: Int] = [:]
+        for event in try tokenEvents(since: since) {
+            guard let totals = Self.totals(of: event) else { continue }
+            let key = Key(day: calendar.startOfDay(for: event.ts), agent: event.agent)
+            byKey[key] = byKey[key, default: 0].saturatingAdd(totals.processed)
+        }
+        return byKey
+            .map { DailyAgentTokens(day: $0.key.day, agent: $0.key.agent, tokens: $0.value) }
+            .sorted { ($0.day, $0.agent.rawValue) < ($1.day, $1.agent.rawValue) }
+    }
+}
+
+/// One day of processed tokens for one agent, for the stacked usage chart.
+public struct DailyAgentTokens: Sendable, Equatable, Identifiable {
+    public let day: Date
+    public let agent: Agent
+    public let tokens: Int
+    public var id: String {
+        "\(day.timeIntervalSince1970)|\(agent.rawValue)"
     }
 }
 

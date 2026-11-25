@@ -392,6 +392,6 @@ extension UITranslations {
         .quotaHitOnceWeek: "Diese Woche einmal am Limit",
         .costByProject: "Kosten pro Projekt",
         .quotaPanelSetting: "Nutzungskontingent in diesem Panel zeigen",
-        .quotaPanelLine: "%@: %@ verbraucht"
+        .quotaPanelLine: "%@: %@ verbraucht · aus den Protokollen, geschätzt"
     ]
 }

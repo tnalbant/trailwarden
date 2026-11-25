@@ -123,4 +123,49 @@ final class QuotaTests: XCTestCase {
         XCTAssertEqual(try store.limitHits(since: .distantPast), 2)
         XCTAssertEqual(try store.latestQuota(agent: .claudeCode).count, 1)
     }
+
+    func testRepeatedLimitMessagesWithTheSameResetAreOneHit() throws {
+        let store = try EventStore()
+        let now = date("2026-11-25T12:00:00Z")
+        let reset = now.addingTimeInterval(7200)
+        // Five prompts tried while limited: one episode.
+        try store.insertQuota((0 ..< 5).map { index in
+            QuotaSample(
+                agent: .claudeCode, sessionID: "s", ts: now.addingTimeInterval(Double(index) * 60),
+                window: .limit, usedPercent: nil, windowMinutes: nil, resetsAt: reset,
+                source: .claudeLimitMessage)
+        })
+        XCTAssertEqual(try store.limitHits(since: now.addingTimeInterval(-86400)), 1)
+    }
+
+    func testQuotaFollowsEventRetention() throws {
+        let store = try EventStore()
+        let now = date("2026-11-25T12:00:00Z")
+        func sample(_ daysAgo: Double) -> QuotaSample {
+            QuotaSample(
+                agent: .claudeCode, sessionID: "s", ts: now.addingTimeInterval(-daysAgo * 86400),
+                window: .limit, usedPercent: nil, windowMinutes: nil, resetsAt: nil,
+                source: .claudeLimitMessage)
+        }
+        try store.insertQuota([sample(120), sample(10)])
+        // No events at all: quota is pruned anyway.
+        try store.prune(eventsOlderThanDays: 90, now: now)
+        XCTAssertEqual(try store.limitHits(since: .distantPast), 1)
+    }
+
+    func testStaleWindowsAreNotCurrent() {
+        let now = date("2026-11-25T12:00:00Z")
+        func sample(_ window: QuotaSample.Window, used: Double?, resets: Date?) -> QuotaSample {
+            QuotaSample(
+                agent: .codex, sessionID: nil, ts: now.addingTimeInterval(-86400), window: window,
+                usedPercent: used, windowMinutes: nil, resetsAt: resets, source: .codexRateLimits)
+        }
+        let fresh = sample(.secondary, used: 10, resets: now.addingTimeInterval(60))
+        let samples = [
+            sample(.primary, used: 95, resets: now.addingTimeInterval(-60)), // refilled since
+            fresh,
+            sample(.limit, used: nil, resets: nil)
+        ]
+        XCTAssertEqual(samples.current(at: now), [fresh])
+    }
 }

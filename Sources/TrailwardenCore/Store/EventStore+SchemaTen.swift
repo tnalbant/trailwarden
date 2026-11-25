@@ -30,6 +30,7 @@ extension EventStore {
             PRIMARY KEY (agent, ts, window)
         )
         """)
+        try database.execute("CREATE INDEX IF NOT EXISTS quota_samples_ts ON quota_samples(ts)")
         try rebuildSearchIndexWithPaths()
         // Existing sessions have no role or diff yet: every source is read once
         // more. Event ids are stable, so rows are replaced in place and the

@@ -133,7 +133,7 @@ struct QuotaPanelLine: View {
 
     var body: some View {
         Group {
-            if let sample = snapshot.samples.filter({ $0.usedPercent != nil }).max(by: {
+            if let sample = snapshot.samples.current().max(by: {
                 ($0.usedPercent ?? 0) < ($1.usedPercent ?? 0)
             }), let percent = sample.usedPercent {
                 VStack(spacing: 0) {
@@ -142,7 +142,6 @@ struct QuotaPanelLine: View {
                         [EventFormatting.agentLabel(sample.agent), QuotaFormat.percent(percent)]))
                         .font(Tokens.Typography.font(.caption))
                         .foregroundStyle(Tokens.Palette.secondary)
-                        .help(L(.quotaFromTranscripts))
                         .padding(.horizontal, Tokens.Metrics.gutter)
                         .padding(.vertical, 5)
                         .frame(maxWidth: .infinity, alignment: .leading)

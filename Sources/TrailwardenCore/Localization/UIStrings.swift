@@ -523,6 +523,6 @@ public enum UITranslations {
         .quotaHitOnceWeek: "Hit the limit once this week",
         .costByProject: "Cost by project",
         .quotaPanelSetting: "Show usage allowance in this panel",
-        .quotaPanelLine: "%@: %@ used"
+        .quotaPanelLine: "%@: %@ used · from transcripts, estimated"
     ]
 }

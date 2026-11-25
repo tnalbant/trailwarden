@@ -26,6 +26,11 @@ public extension EventStore {
         }
         let cutoff = now.addingTimeInterval(-Double(days) * 86400)
 
+        // Readings follow the events' retention.
+        let quota = try prepareRowStatement("DELETE FROM quota_samples WHERE ts < ?")
+        try quota.bind([.double(cutoff.timeIntervalSince1970)])
+        try quota.step()
+
         let sessionsBefore = try sessions().map(\.id)
         let countStatement = try prepareRowStatement("SELECT COUNT(*) FROM events WHERE ts < ?")
         try countStatement.bind([.double(cutoff.timeIntervalSince1970)])

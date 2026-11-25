@@ -188,3 +188,15 @@ enum ClaudeLimitMessage {
         }
     }
 }
+
+public extension [QuotaSample] {
+    /// The fullness readings that can still describe the present: a Codex window
+    /// whose reset time has passed has refilled since, so its old percentage is
+    /// dropped. Claude limit messages are events, not fullness, and stay out.
+    func current(at now: Date = Date()) -> [QuotaSample] {
+        filter { sample in
+            guard sample.window != .limit, sample.usedPercent != nil else { return false }
+            return sample.resetsAt.map { $0 > now } ?? true
+        }
+    }
+}

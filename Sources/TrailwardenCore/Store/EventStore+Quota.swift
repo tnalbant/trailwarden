@@ -60,20 +60,19 @@ public extension EventStore {
         return result
     }
 
-    /// How often an allowance ran out since `since`: every Claude "limit
-    /// reached" message, plus each Codex window seen at 100% or more. A Codex
-    /// window stays at 100% across many records, so those are counted once per
-    /// episode: one per window and hour of its reset time (the reset time
-    /// itself drifts by seconds between records that derive it from a relative
-    /// `resets_in_seconds`).
+    /// How often an allowance ran out since `since`: each Claude "limit reached"
+    /// episode, plus each Codex window seen at 100% or more. Both repeat their
+    /// record (Claude writes the message again for every prompt tried while
+    /// limited, Codex keeps reporting 100%), so a hit is one per agent, window and
+    /// hour of the reset time (which drifts by seconds when derived from a
+    /// relative `resets_in_seconds`); without a reset time, one per message hour.
     func limitHits(since: Date) throws -> Int {
         let statement = try database.prepare("""
-        SELECT
-            (SELECT COUNT(*) FROM quota_samples WHERE window = 'limit' AND ts >= ?1)
-          + (SELECT COUNT(*) FROM (
+        SELECT COUNT(*) FROM (
                 SELECT DISTINCT agent, window, CAST(COALESCE(resets_at, ts) / 3600 AS INTEGER)
                 FROM quota_samples
-                WHERE window IN ('primary', 'secondary') AND used_percent >= 100 AND ts >= ?1))
+                WHERE ts >= ?1
+                  AND (window = 'limit' OR (window IN ('primary', 'secondary') AND used_percent >= 100)))
         """)
         try statement.bind([.double(since.timeIntervalSince1970)])
         return try statement.step() ? (statement.int(0) ?? 0) : 0
