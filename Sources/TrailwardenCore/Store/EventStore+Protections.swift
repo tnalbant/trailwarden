@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+import Foundation
+
+public extension EventStore {
+    /// Stores `snapshot` for `path` unless it hashes equal to the newest stored
+    /// one. Returns true when a row was written.
+    internal func recordSnapshot(_ snapshot: ProtectionSnapshot, path: String, at: Date) throws -> Bool {
+        let json = try snapshot.canonicalJSON()
+        let digest = ProtectionReader.digest(of: json)
+        let newest = try database.prepare("""
+        SELECT digest FROM protection_snapshots WHERE path = ? ORDER BY captured_at DESC LIMIT 1
+        """)
+        try newest.bind([.text(path)])
+        if try newest.step(), newest.text(0) == digest {
+            return false
+        }
+        let insert = try database.prepare("""
+        INSERT OR REPLACE INTO protection_snapshots (path, agent, captured_at, digest, snapshot)
+        VALUES (?,?,?,?,?)
+        """)
+        try insert.bind([
+            .text(path), .text(snapshot.agent.rawValue), .double(at.timeIntervalSince1970),
+            .text(digest), .text(json)
+        ])
+        try insert.step()
+        return true
+    }
+
+    /// Every snapshot of one settings file, oldest first.
+    func snapshots(path: String) throws -> [(capturedAt: Date, snapshot: ProtectionSnapshot)] {
+        let select = try database.prepare("""
+        SELECT captured_at, snapshot FROM protection_snapshots WHERE path = ? ORDER BY captured_at
+        """)
+        try select.bind([.text(path)])
+        var rows: [(capturedAt: Date, snapshot: ProtectionSnapshot)] = []
+        while try select.step() {
+            if let at = select.double(0), let json = select.text(1),
+               let snapshot = try? JSONDecoder().decode(ProtectionSnapshot.self, from: Data(json.utf8))
+            {
+                rows.append((Date(timeIntervalSince1970: at), snapshot))
+            }
+        }
+        return rows
+    }
+
+    /// The newest snapshot with `captured_at <= effectAt`; nil before the first.
+    func snapshot(in effectAt: Date, path: String) throws -> ProtectionSnapshot? {
+        let select = try database.prepare("""
+        SELECT snapshot FROM protection_snapshots
+        WHERE path = ? AND captured_at <= ? ORDER BY captured_at DESC LIMIT 1
+        """)
+        try select.bind([.text(path), .double(effectAt.timeIntervalSince1970)])
+        guard try select.step(), let json = select.text(0) else { return nil }
+        return try? JSONDecoder().decode(ProtectionSnapshot.self, from: Data(json.utf8))
+    }
+}

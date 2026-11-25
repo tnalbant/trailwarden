@@ -277,6 +277,8 @@ final class AppModel: ObservableObject {
                 var settingsFailure: String?
                 do {
                     try AgentSettingsScan.refresh(store: store)
+                    _ = try ProtectionReader.refresh(
+                        store: store, sessionCwds: store.projects().map(\.cwd), now: Date())
                 } catch {
                     settingsFailure = TechnicalDetails.errorText(error)
                 }

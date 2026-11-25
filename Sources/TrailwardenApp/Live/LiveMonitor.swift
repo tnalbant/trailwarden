@@ -198,6 +198,8 @@ private final class LiveWorker: @unchecked Sendable {
             // Settings files are checked once per full scan, never on the per-pass path.
             do {
                 try AgentSettingsScan.refresh(store: store)
+                _ = try ProtectionReader.refresh(
+                    store: store, sessionCwds: store.projects().map(\.cwd), now: Date())
             } catch {
                 NSLog("Trailwarden live guard could not check agent settings: %@", String(describing: error))
             }
