@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+import Foundation
+
+/// The kinds of change a session can make outside its project folder, each one
+/// something that keeps working or stays behind after the session ends.
+public enum SideEffectKind: String, CaseIterable, Sendable {
+    case launchItem, cron, shellStartup, secretsFolder, agentSettings, globalInstall, deleteOutside
+
+    var uiKey: UIString {
+        switch self {
+        case .launchItem: .sideEffectLaunchItem
+        case .cron: .sideEffectCron
+        case .shellStartup: .sideEffectShellStartup
+        case .secretsFolder: .sideEffectSecretsFolder
+        case .agentSettings: .sideEffectAgentSettings
+        case .globalInstall: .sideEffectGlobalInstall
+        case .deleteOutside: .sideEffectDeleteOutside
+        }
+    }
+
+    public func label(_ localizer: Localizer) -> String {
+        localizer.text(uiKey)
+    }
+}
+
+public struct SideEffect: Sendable, Equatable {
+    public let kind: SideEffectKind
+    public let eventID: String
+    /// The path or command, home-shortened.
+    public let display: String
+
+    public init(kind: SideEffectKind, eventID: String, display: String) {
+        self.kind = kind
+        self.eventID = eventID
+        self.display = display
+    }
+}
+
+public enum SideEffects {
+    public static func classify(
+        _ event: Event,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [SideEffect]
+    {
+        guard event.kind == .toolCall || event.kind == .fileChange else { return [] }
+        var found: [SideEffect] = []
+        var seen = Set<String>()
+        func add(_ kind: SideEffectKind, _ display: String) {
+            if seen.insert(kind.rawValue + "\n" + display).inserted {
+                found.append(SideEffect(kind: kind, eventID: event.id, display: display))
+            }
+        }
+
+        let verb = EventPresentation.verb(for: event)
+        let reads = verb == .read || verb == .searched
+        let segments = commandSegments(event)
+        let readOnlyCommand = !segments.isEmpty && segments
+            .allSatisfy { readOnlyCommands.contains($0.command) }
+        let writes = !reads && !readOnlyCommand
+
+        let settings = Set(AgentSettingsScan.candidateFiles(home: home, sessionCwds: [])
+            .map { RuleEngine.normalizePathToken($0.path) })
+        let cwd = event.cwd.flatMap { $0.isEmpty ? nil : expanded($0, home: home) }
+
+        for candidate in RuleEngine.pathCandidates(for: event) where isAbsolute(candidate) {
+            let path = expanded(candidate, home: home)
+            let shown = EventPresentation.displayPath(path, cwd: cwd, home: home.path)
+            if cwd != nil, !shown.outsideProject {
+                continue
+            }
+            let key = RuleEngine.normalizePathToken(candidate)
+            if secretPrefixes.contains(where: { matches(key, $0) }) {
+                add(.secretsFolder, shown.text)
+            }
+            guard writes else { continue }
+            if launchPrefixes.contains(where: { key.hasPrefix($0) }) {
+                add(.launchItem, shown.text)
+            }
+            if shellFiles.contains(key) {
+                add(.shellStartup, shown.text)
+            }
+            if settings.contains(key) {
+                add(.agentSettings, shown.text)
+            }
+        }
+
+        for segment in segments {
+            classifyCommand(segment, event: event, cwd: cwd, home: home, add: add)
+        }
+        if let tool = event.tool?.lowercased(), deleteTools.contains(tool), let cwd {
+            for path in event.paths {
+                let shown = EventPresentation.displayPath(
+                    resolved(path, cwd: cwd, home: home), cwd: cwd, home: home.path)
+                if shown.outsideProject {
+                    add(.deleteOutside, shown.text)
+                }
+            }
+        }
+        return found
+    }
+
+    public static func forSession(
+        _ id: String,
+        in store: EventStore,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser) throws -> [SideEffect]
+    {
+        var query = EventQuery(sessionIDs: [id], includeRawJSON: false)
+        query.excludedKinds = Set(EventKind.allCases).subtracting([.toolCall, .fileChange])
+        return try store.events(matching: query)
+            .sorted { $0.ts == $1.ts ? $0.id < $1.id : $0.ts < $1.ts }
+            .flatMap { classify($0, home: home) }
+    }
+
+    // MARK: - Commands
+
+    private struct Segment {
+        let command: String
+        let words: [String]
+        let text: String
+    }
+
+    private static let readOnlyCommands: Set<String> = [
+        "cat", "less", "more", "head", "tail", "grep", "rg", "ls", "stat", "wc", "diff", "file", "bat"
+    ]
+    private static let deleteCommands: Set<String> = ["rm", "rmdir", "unlink", "trash", "shred", "srm"]
+    private static let deleteTools: Set<String> = ["delete", "delete_file", "remove_file", "deletefile"]
+    private static let shellFiles: Set<String> = [
+        "~/.zshrc", "~/.zprofile", "~/.bashrc", "~/.bash_profile", "~/.profile", "~/.config/fish/config.fish"
+    ]
+    private static let launchPrefixes = [
+        "~/Library/LaunchAgents/", "/Library/LaunchAgents/", "/Library/LaunchDaemons/"
+    ]
+    private static let secretPrefixes = ["~/.ssh", "~/.aws", "~/.gnupg", "~/.kube"]
+    private static let maxDisplay = 80
+
+    private static func matches(_ path: String, _ folder: String) -> Bool {
+        path == folder || path.hasPrefix(folder + "/")
+    }
+
+    private static func isAbsolute(_ path: String) -> Bool {
+        path.hasPrefix("/") || path.hasPrefix("~")
+    }
+
+    private static func commandSegments(_ event: Event) -> [Segment] {
+        guard let command = event.command, !command.isEmpty,
+              RuleEngine.canonicalTool(event.tool) == "Bash" else { return [] }
+        return command
+            .replacingOccurrences(of: "&&", with: ";").replacingOccurrences(of: "||", with: ";")
+            .split(whereSeparator: { $0 == ";" || $0 == "|" || $0 == "&" || $0 == "\n" })
+            .compactMap { part -> Segment? in
+                var words = part.split(whereSeparator: \.isWhitespace).map(String.init)
+                while let first = words.first, first == "sudo" || first == "env" || first.contains("=") {
+                    words.removeFirst()
+                }
+                guard let command = words.first else { return nil }
+                let text = words.joined(separator: " ")
+                return Segment(
+                    command: (command as NSString).lastPathComponent,
+                    words: Array(words.dropFirst()),
+                    text: text.count > maxDisplay ? String(text.prefix(maxDisplay - 1)) + "…" : text)
+            }
+    }
+
+    private static func classifyCommand(
+        _ segment: Segment,
+        event: Event,
+        cwd: String?,
+        home: URL,
+        add: (SideEffectKind, String) -> Void)
+    {
+        let words = segment.words
+        switch segment.command {
+        case "crontab" where words != ["-l"]:
+            add(.cron, segment.text)
+        case "launchctl" where ["load", "bootstrap"].contains(words.first ?? ""):
+            let plist = words.dropFirst()
+                .first { $0.contains("/") && !$0.hasPrefix("-") && !$0.hasPrefix("gui/") }
+            add(.launchItem, plist.map { shortened($0, home: home) } ?? segment.text)
+        case "npm" where isInstall(words.first) && hasGlobalFlag(words),
+             "pnpm" where words.first == "add" && hasGlobalFlag(words),
+             "yarn" where words.starts(with: ["global", "add"]),
+             "pip" where words.first == "install" && words.contains("--user"),
+             "pip3" where words.first == "install" && words.contains("--user"),
+             "pipx" where words.first == "install",
+             "brew" where words.first == "install",
+             "gem" where words.first == "install",
+             "cargo" where words.first == "install":
+            add(.globalInstall, segment.text)
+        case let name where deleteCommands.contains(name):
+            guard let cwd else { return }
+            for word in words where !word.hasPrefix("-") {
+                let token = RuleEngine.normalizePathToken(word)
+                guard !token.isEmpty, !token.hasPrefix("$") else { continue }
+                let shown = EventPresentation.displayPath(
+                    resolved(token, cwd: cwd, home: home), cwd: cwd, home: home.path)
+                if shown.outsideProject {
+                    add(.deleteOutside, shown.text)
+                }
+            }
+        default:
+            break
+        }
+    }
+
+    private static func isInstall(_ word: String?) -> Bool {
+        word == "i" || word == "install" || word == "add"
+    }
+
+    private static func hasGlobalFlag(_ words: [String]) -> Bool {
+        words.contains("-g") || words.contains("--global")
+    }
+
+    // MARK: - Paths
+
+    /// The absolute path of a collapsed (`~/…`) or absolute one, under `home`.
+    private static func expanded(_ path: String, home: URL) -> String {
+        let token = RuleEngine.normalizePathToken(path)
+        if token == "~" {
+            return home.path
+        }
+        if token.hasPrefix("~/") {
+            return home.path + token.dropFirst()
+        }
+        return token
+    }
+
+    /// An absolute path for a command argument; a relative one is joined to the
+    /// project folder and `..` is resolved, so `../other` counts as outside it.
+    private static func resolved(_ path: String, cwd: String, home: URL) -> String {
+        if isAbsolute(path) {
+            return expanded(path, home: home)
+        }
+        return (cwd + "/" + path as NSString).standardizingPath
+    }
+
+    private static func shortened(_ path: String, home: URL) -> String {
+        EventPresentation.displayPath(expanded(path, home: home), cwd: nil, home: home.path).text
+    }
+}

@@ -50,6 +50,9 @@ struct EventDetailView: View {
                     if let databaseURL, ChangeContext.isEdit(event) {
                         ChangedFilesView(sessionID: event.sessionId, databaseURL: databaseURL, onOpen: onOpen)
                     }
+                    if let databaseURL {
+                        SideEffectsView(sessionID: event.sessionId, databaseURL: databaseURL, onOpen: onOpen)
+                    }
                     if let databaseURL, let path = event.paths.first {
                         FileNeighborsView(event: event, path: path, databaseURL: databaseURL, onOpen: onOpen)
                             .id(event.id)

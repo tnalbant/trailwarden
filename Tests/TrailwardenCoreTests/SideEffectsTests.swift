@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+@testable import TrailwardenCore
+import XCTest
+
+final class SideEffectsTests: XCTestCase {
+    private let home = "/Users/demo"
+    private let repo = "/Users/demo/dev/aurora"
+
+    private func bash(_ command: String, cwd: String? = "/Users/demo/dev/aurora", id: String = "e") -> Event {
+        Event(
+            id: id, ts: Date(timeIntervalSince1970: 1_800_000_000), agent: .claudeCode, sessionId: "s",
+            kind: .toolCall, cwd: cwd, tool: "Bash", command: command)
+    }
+
+    private func write(_ path: String, tool: String = "Write") -> Event {
+        Event(
+            id: "w", ts: Date(timeIntervalSince1970: 1_800_000_000), agent: .claudeCode, sessionId: "s",
+            kind: .toolCall, cwd: repo, tool: tool, paths: [path], preview: path)
+    }
+
+    private func kinds(_ event: Event) -> [SideEffectKind] {
+        SideEffects.classify(event, home: URL(fileURLWithPath: home)).map(\.kind)
+    }
+
+    func testLaunchItem() {
+        XCTAssertEqual(kinds(write("/Users/demo/Library/LaunchAgents/x.plist")), [.launchItem])
+        XCTAssertEqual(kinds(bash("launchctl load -w ~/Library/LaunchAgents/x.plist")), [.launchItem])
+        XCTAssertEqual(kinds(write("/Library/LaunchDaemons/x.plist")), [.launchItem])
+        XCTAssertEqual(kinds(write(repo + "/Library/LaunchAgents/x.plist")), [])
+        XCTAssertEqual(kinds(bash("launchctl list")), [])
+    }
+
+    func testCron() {
+        XCTAssertEqual(kinds(bash("crontab -l | crontab -")), [.cron])
+        XCTAssertEqual(kinds(bash("echo crontab")), [])
+    }
+
+    func testShellStartup() {
+        XCTAssertEqual(kinds(write("/Users/demo/.zshrc", tool: "Edit")), [.shellStartup])
+        XCTAssertEqual(kinds(bash("echo 'export A=1' >> ~/.zprofile")), [.shellStartup])
+        XCTAssertEqual(kinds(write("/Users/demo/.config/fish/config.fish")), [.shellStartup])
+        XCTAssertEqual(kinds(write(repo + "/.zshrc")), [])
+        XCTAssertEqual(kinds(bash("cat ~/.zshrc")), [])
+    }
+
+    func testSecretsFolder() {
+        XCTAssertEqual(kinds(bash("cat ~/.ssh/config")), [.secretsFolder])
+        XCTAssertEqual(kinds(write("/Users/demo/.aws/credentials")), [.secretsFolder])
+        XCTAssertEqual(kinds(bash("ls $HOME/.gnupg/")), [.secretsFolder])
+        XCTAssertEqual(kinds(write("/Users/demo/.kube/config")), [.secretsFolder])
+        XCTAssertEqual(kinds(write(repo + "/.ssh/known_hosts")), [])
+    }
+
+    func testAgentSettings() {
+        XCTAssertEqual(kinds(write("/Users/demo/.claude/settings.json", tool: "Edit")), [.agentSettings])
+        XCTAssertEqual(kinds(write("/Users/demo/.codex/config.toml")), [.agentSettings])
+        XCTAssertEqual(kinds(write(repo + "/.claude/settings.json")), [])
+    }
+
+    func testGlobalInstall() {
+        for command in [
+            "npm i -g typescript", "npm install -g typescript", "pnpm add -g tsx",
+            "yarn global add tsx", "pip install --user rich", "pipx install httpie",
+            "brew install jq", "gem install bundler", "cargo install ripgrep"
+        ] {
+            XCTAssertEqual(kinds(bash(command)), [.globalInstall], command)
+        }
+        XCTAssertEqual(kinds(bash("npm install typescript")), [])
+        XCTAssertEqual(kinds(bash("pip install rich")), [])
+    }
+
+    func testDeleteOutside() {
+        XCTAssertEqual(kinds(bash("rm -rf /Users/demo/Downloads/old")), [.deleteOutside])
+        XCTAssertEqual(kinds(bash("rm -rf ../other")), [.deleteOutside])
+        XCTAssertEqual(kinds(bash("rm -rf build dist ./tmp")), [])
+        XCTAssertEqual(kinds(bash("rm -rf " + repo + "/build")), [])
+        XCTAssertEqual(kinds(write("/Users/demo/old.txt", tool: "delete_file")), [.deleteOutside])
+        XCTAssertEqual(kinds(write(repo + "/old.txt", tool: "delete_file")), [])
+    }
+
+    func testNoCwdMeansNoDeleteOutside() {
+        XCTAssertEqual(kinds(bash("rm -rf /Users/demo/Downloads/old", cwd: nil)), [])
+    }
+
+    func testWritesInsideTheProjectAreNotSideEffects() {
+        XCTAssertEqual(kinds(write(repo + "/Sources/App.swift")), [])
+        XCTAssertEqual(kinds(bash("echo hi > notes.txt")), [])
+    }
+
+    func testDisplayIsHomeShortened() {
+        let effects = SideEffects.classify(write("/Users/demo/.zshrc"), home: URL(fileURLWithPath: home))
+        XCTAssertEqual(effects.first?.display, "~/.zshrc")
+        XCTAssertEqual(effects.first?.eventID, "w")
+    }
+
+    func testForSessionListsEffectsInOrder() throws {
+        let store = try EventStore(inMemory: true)
+        try store.insert(events: [
+            bash("brew install jq", id: "a"),
+            bash("echo hi", id: "b"),
+            write("/Users/demo/.zshrc")
+        ])
+        let effects = try SideEffects.forSession("s", in: store, home: URL(fileURLWithPath: home))
+        XCTAssertEqual(Set(effects.map(\.kind)), [.globalInstall, .shellStartup])
+        XCTAssertEqual(effects.count, 2)
+    }
+}

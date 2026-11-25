@@ -124,6 +124,9 @@ public enum UIString: String, CaseIterable, Sendable {
     case agentsSection, agentsHint, agentsNoServer, agentsCopy, agentsCopied, agentsConfigAt
     // Changes and why
     case changeWhy, changePrompt, changeExplanation, changedFiles, changedFileEdits, changedFileEditOne
+    // Outside the project folder
+    case sideEffectsTitle, sideEffectLaunchItem, sideEffectCron, sideEffectShellStartup
+    case sideEffectSecretsFolder, sideEffectAgentSettings, sideEffectGlobalInstall, sideEffectDeleteOutside
 }
 
 public enum UITranslations {
@@ -476,6 +479,14 @@ public enum UITranslations {
         .changeExplanation: "The agent said",
         .changedFiles: "Changed files",
         .changedFileEdits: "%d edits",
-        .changedFileEditOne: "1 edit"
+        .changedFileEditOne: "1 edit",
+        .sideEffectsTitle: "Outside the project folder",
+        .sideEffectLaunchItem: "Login item",
+        .sideEffectCron: "Scheduled job",
+        .sideEffectShellStartup: "Shell startup file",
+        .sideEffectSecretsFolder: "Secrets folder",
+        .sideEffectAgentSettings: "Agent settings",
+        .sideEffectGlobalInstall: "Global install",
+        .sideEffectDeleteOutside: "Deleted outside project"
     ]
 }

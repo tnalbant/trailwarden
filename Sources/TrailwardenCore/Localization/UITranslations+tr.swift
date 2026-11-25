@@ -356,6 +356,14 @@ extension UITranslations {
         .changeExplanation: "Ajan şunu söyledi",
         .changedFiles: "Değişen dosyalar",
         .changedFileEdits: "%d düzenleme",
-        .changedFileEditOne: "1 düzenleme"
+        .changedFileEditOne: "1 düzenleme",
+        .sideEffectsTitle: "Proje klasörünün dışında",
+        .sideEffectLaunchItem: "Açılışta çalışan öğe",
+        .sideEffectCron: "Zamanlanmış iş",
+        .sideEffectShellStartup: "Kabuk başlangıç dosyası",
+        .sideEffectSecretsFolder: "Gizli anahtar klasörü",
+        .sideEffectAgentSettings: "Ajan ayarları",
+        .sideEffectGlobalInstall: "Genel kurulum",
+        .sideEffectDeleteOutside: "Proje dışında silme"
     ]
 }

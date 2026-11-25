@@ -39,6 +39,15 @@ public struct ReportCard: Sendable, Equatable {
         }
     }
 
+    public struct OutsideCount: Sendable, Equatable, Identifiable {
+        public let kind: SideEffectKind
+        public let count: Int
+
+        public var id: String {
+            kind.rawValue
+        }
+    }
+
     public let since: Date
     public let until: Date
     public var toolCalls = 0
@@ -53,6 +62,8 @@ public struct ReportCard: Sendable, Equatable {
     public var agents: [AgentShare] = []
     public var hotFiles: [HotFile] = []
     public var rules: [RuleCount] = []
+    /// What sessions did outside their project folder, by kind; kinds with none are left out.
+    public var outside: [OutsideCount] = []
     /// The findings to look at first: critical before warning, newest first.
     public var worthALook: [Event] = []
 
@@ -98,11 +109,15 @@ public struct ReportCard: Sendable, Equatable {
         var changes: [String: (count: Int, agents: Set<Agent>)] = [:]
         var ruleCounts: [String: (Severity, Int)] = [:]
         var findings: [Event] = []
+        var outsideCounts: [SideEffectKind: Int] = [:]
 
         for event in events where event.kind == .toolCall {
             card.toolCalls += 1
             callsByAgent[event.agent, default: 0] += 1
             sessionsByAgent[event.agent, default: []].insert(event.sessionId)
+            for effect in SideEffects.classify(event) {
+                outsideCounts[effect.kind, default: 0] += 1
+            }
             allSessions.insert(event.sessionId)
             if let cwd = event.cwd, !cwd.isEmpty {
                 projects.insert(cwd)
@@ -141,6 +156,9 @@ public struct ReportCard: Sendable, Equatable {
             }
         }
 
+        card.outside = SideEffectKind.allCases.compactMap { kind in
+            outsideCounts[kind].map { OutsideCount(kind: kind, count: $0) }
+        }
         card.sessions = allSessions.count
         card.projects = projects.count
         card.filesChanged = changes.count

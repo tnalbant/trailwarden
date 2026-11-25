@@ -58,6 +58,17 @@ final class ReportCardTests: XCTestCase {
         ]
     }
 
+    func testOutsideTheProjectIsCountedByKind() {
+        let card = ReportCard.build(
+            from: [
+                call("1", .claudeCode, tool: "Bash", session: "a", command: "brew install jq"),
+                call("2", .claudeCode, tool: "Bash", session: "a", command: "npm i -g tsx"),
+                call("3", .claudeCode, tool: "Bash", session: "a", command: "swift test")
+            ],
+            since: base, until: base.addingTimeInterval(60))
+        XCTAssertEqual(card.outside, [.init(kind: .globalInstall, count: 2)])
+    }
+
     func testCountsWorkByKindAgentAndProject() {
         let card = ReportCard.build(from: sample, since: base, until: base.addingTimeInterval(3600))
 

@@ -120,6 +120,10 @@ struct ReportView: View {
         }
         Hairline()
         findings(card)
+        if !card.outside.isEmpty {
+            Hairline()
+            outside(card)
+        }
         if !card.rules.isEmpty {
             Hairline()
             rules(card)
@@ -210,6 +214,22 @@ struct ReportView: View {
                     Text(file.agents.map(EventFormatting.agentLabel).joined(separator: " · "))
                         .font(Tokens.Typography.font(.codeSmall))
                         .foregroundStyle(Tokens.Palette.secondary)
+                }
+            }
+        }
+    }
+
+    private func outside(_ card: ReportCard) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: L(.sideEffectsTitle))
+            ForEach(card.outside) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(item.count)")
+                        .font(Tokens.Typography.font(.code, weight: .semibold))
+                        .fixedSize()
+                        .frame(minWidth: Tokens.Metrics.scaled(30), alignment: .trailing)
+                    Text(item.kind.label(LocalizationStore.current))
+                        .font(Tokens.Typography.font(.body))
                 }
             }
         }

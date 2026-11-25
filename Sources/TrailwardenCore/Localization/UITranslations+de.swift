@@ -356,6 +356,14 @@ extension UITranslations {
         .changeExplanation: "Der Agent sagte",
         .changedFiles: "Geänderte Dateien",
         .changedFileEdits: "%d Änderungen",
-        .changedFileEditOne: "1 Änderung"
+        .changedFileEditOne: "1 Änderung",
+        .sideEffectsTitle: "Außerhalb des Projektordners",
+        .sideEffectLaunchItem: "Anmeldeobjekt",
+        .sideEffectCron: "Geplanter Job",
+        .sideEffectShellStartup: "Shell-Startdatei",
+        .sideEffectSecretsFolder: "Ordner mit Geheimnissen",
+        .sideEffectAgentSettings: "Agent-Einstellungen",
+        .sideEffectGlobalInstall: "Globale Installation",
+        .sideEffectDeleteOutside: "Außerhalb des Projekts gelöscht"
     ]
 }
