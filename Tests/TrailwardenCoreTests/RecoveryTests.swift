@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+@testable import TrailwardenCore
+import XCTest
+
+final class RecoveryTests: XCTestCase {
+    /// The catalogue plus the checks that live outside it; Task 19 adds R31-R33.
+    private func allRuleIDs() throws -> [String] {
+        try RuleCatalog.builtIn().map(\.id) + ["R29", "R30"]
+    }
+
+    private func event(
+        risk: [String],
+        command: String? = nil,
+        paths: [String] = [],
+        cwd: String? = nil) -> Event
+    {
+        Event(
+            id: "event-1",
+            ts: Date(timeIntervalSince1970: 1_700_000_000),
+            agent: .claudeCode,
+            sessionId: "session-1",
+            kind: .toolCall,
+            cwd: cwd,
+            tool: "Bash",
+            command: command,
+            paths: paths,
+            risk: risk.map { RiskHit(ruleId: $0, severity: .warn, message: "m") })
+    }
+
+    func testEveryRuleHasRecoveryInEveryLanguage() throws {
+        let ids = try allRuleIDs()
+        XCTAssertTrue(ids.contains("R1") && ids.contains("R28") && ids.contains("R30"))
+        for id in ids {
+            for language in AppLanguage.translated {
+                let steps = RuleRecovery.steps(forRule: id, language: language)
+                XCTAssertFalse(steps.isEmpty, "\(id)/\(language.rawValue) has no steps")
+                for step in steps {
+                    XCTAssertFalse(
+                        step.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        "\(id)/\(language.rawValue) has a blank step")
+                }
+            }
+        }
+        for language in AppLanguage.translated {
+            let words = RuleRecovery.sentences(language)
+            for step in RecoveryStepID.allCases {
+                XCTAssertNotNil(words[step], "\(language.rawValue) misses \(step.rawValue)")
+            }
+        }
+    }
+
+    func testCommandsAreLanguageIndependent() throws {
+        for id in try allRuleIDs() {
+            let reference = RuleRecovery.steps(forRule: id, language: .english).map(\.command)
+            for language in AppLanguage.translated {
+                XCTAssertEqual(RuleRecovery.steps(forRule: id, language: language).map(\.command), reference)
+            }
+        }
+    }
+
+    func testFamiliesCarryTheirCommands() {
+        let git = RuleRecovery.steps(forRule: "R10", language: .english).compactMap(\.command)
+        XCTAssertTrue(git.contains("git reflog") && git.contains("git status"))
+        XCTAssertTrue(RuleRecovery.steps(forRule: "R1", language: .english)
+            .contains { $0.command == "tmutil listlocalsnapshots /" })
+        XCTAssertTrue(RuleRecovery.steps(forRule: "R13", language: .english)
+            .contains { $0.command == "launchctl bootout gui/$(id -u) <plist>" })
+        XCTAssertTrue(RuleRecovery.steps(forRule: "R9", language: .english)
+            .contains { $0.command == "git restore <path>" })
+    }
+
+    func testSecretStepsAreTextOnly() {
+        for id in ["R4", "R12", "R27", "R29"] {
+            let steps = RuleRecovery.steps(forRule: id, language: .english)
+            XCTAssertTrue(steps.contains { $0.text.lowercased().contains("key or password") })
+            XCTAssertTrue(steps.allSatisfy { $0.command == nil || !$0.command!.contains("security ") })
+        }
+        XCTAssertTrue(RuleRecovery.steps(forRule: "R29", language: .english).allSatisfy { $0.command == nil })
+    }
+
+    func testProtectionRuleSendsYouToTheDenyList() {
+        let steps = RuleRecovery.steps(forRule: "R30", language: .english)
+        XCTAssertTrue(steps[0].text.contains("deny list"))
+        XCTAssertTrue(steps.contains { $0.command == "git status" })
+    }
+
+    func testPlaceholdersAreFilled() {
+        let step = RecoveryStep(text: "t", command: "git restore <path>")
+        let inside = event(
+            risk: ["R9"],
+            paths: ["/Users/demo/dev/app/src/a.swift"],
+            cwd: "/Users/demo/dev/app")
+        XCTAssertEqual(step.filled(for: inside).command, "git restore src/a.swift")
+
+        let outside = event(risk: ["R9"], paths: ["/Users/demo/notes.txt"], cwd: "/tmp/other")
+        XCTAssertTrue(step.filled(for: outside).command?.hasPrefix("git restore ") == true)
+
+        let plist = event(
+            risk: ["R13"],
+            command: "cp a.plist /Users/demo/Library/LaunchAgents/test.example.plist",
+            cwd: "/Users/demo/dev/app")
+        let boot = RecoveryStep(text: "t", command: "launchctl bootout gui/$(id -u) <plist>")
+        XCTAssertTrue(boot.filled(for: plist).command?
+            .hasSuffix("/Library/LaunchAgents/test.example.plist") == true)
+
+        let cwdStep = RecoveryStep(text: "t", command: "cd <cwd>")
+        XCTAssertEqual(cwdStep.filled(for: inside).command, "cd ~/dev/app")
+    }
+
+    func testUnfillablePlaceholdersStayAndSpacesAreQuoted() {
+        let step = RecoveryStep(text: "t", command: "git restore <path>")
+        XCTAssertEqual(step.filled(for: event(risk: ["R9"])).command, "git restore <path>")
+        let spaced = event(
+            risk: ["R9"],
+            paths: ["/Users/demo/dev/app/my file.txt"],
+            cwd: "/Users/demo/dev/app")
+        XCTAssertEqual(step.filled(for: spaced).command, "git restore 'my file.txt'")
+        let plain = RecoveryStep(text: "t", command: nil)
+        XCTAssertEqual(plain.filled(for: spaced), plain)
+    }
+
+    func testEventStepsAreMergedOnce() {
+        let both = event(risk: ["R9", "R10"], paths: ["a.txt"], cwd: "/Users/demo/dev/app")
+        let steps = RuleRecovery.steps(for: both, localizer: Localizer(language: .english))
+        XCTAssertEqual(Set(steps.map(\.text)).count, steps.count)
+        XCTAssertTrue(steps.contains { $0.command == "git restore a.txt" })
+    }
+
+    func testNothingIsExecuted() throws {
+        let directory = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/TrailwardenCore/Localization")
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            .filter { $0.hasPrefix("RuleRecovery") && $0.hasSuffix(".swift") }
+        XCTAssertGreaterThanOrEqual(files.count, 7)
+        let forbidden = ["Process", "NSTask", "posix_spawn", "system(", "NSAppleScript"]
+        for file in files {
+            let source = try String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8)
+            for word in forbidden {
+                XCTAssertFalse(source.contains(word), "\(file) contains \(word)")
+            }
+        }
+    }
+}

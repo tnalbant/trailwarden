@@ -48,7 +48,7 @@ public enum UIString: String, CaseIterable, Sendable {
     /// Plain verbs for what an event did
     case verbRan, verbEdited, verbWrote, verbRead, verbSearched, verbSaid, verbThought, verbOther
     case labelCommand, labelText, labelDiff, labelPaths, labelRaw
-    case resumeSession, copy, copied, whyFlagged
+    case resumeSession, copy, copied, whyFlagged, whatNow, copyCommandAccessibility
     // Allow sheet and allowance list
     case allowEllipsis, allowHint, allowSheetTitle, allowScopeLabel, allowPatternLabel, allowPatternHint
     case scopeCommand, scopeProject, scopePattern, scopeEverywhere
@@ -248,6 +248,8 @@ public enum UITranslations {
         .copy: "Copy",
         .copied: "Copied",
         .whyFlagged: "Why it was flagged",
+        .whatNow: "What now?",
+        .copyCommandAccessibility: "Copy command: %@",
 
         .rulesIntro: "Turning a rule off, or changing its severity, re-evaluates the index right away — past events are re-flagged under the new setting.",
         .disableRule: "Turn rule off",

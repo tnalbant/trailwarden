@@ -36,6 +36,9 @@ struct EventDetailView: View {
                     header
                     if !event.risk.isEmpty {
                         riskSection
+                        RecoveryCardView(steps: RuleRecovery.steps(
+                            for: event,
+                            localizer: LocalizationStore.current))
                     }
                     if let command = event.command {
                         textSection(L(.labelCommand), command, field: "command")

@@ -109,6 +109,8 @@ extension UITranslations {
         .copy: "Copier",
         .copied: "Copié",
         .whyFlagged: "Pourquoi c'est signalé",
+        .whatNow: "Et maintenant ?",
+        .copyCommandAccessibility: "Copier la commande : %@",
 
         .rulesIntro: "Désactiver une règle ou changer sa gravité réévalue l'index immédiatement : les événements passés sont signalés selon le nouveau réglage.",
         .disableRule: "Désactiver la règle",

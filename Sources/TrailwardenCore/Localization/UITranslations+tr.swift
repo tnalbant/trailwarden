@@ -109,6 +109,8 @@ extension UITranslations {
         .copy: "Kopyala",
         .copied: "Kopyalandı",
         .whyFlagged: "Neden işaretlendi",
+        .whatNow: "Şimdi ne yapmalı?",
+        .copyCommandAccessibility: "Komutu kopyala: %@",
 
         .rulesIntro: "Bir kuralı kapatmak ya da şiddetini değiştirmek indeksi hemen yeniden değerlendirir; geçmiş olaylar da yeni duruma göre işaretlenir.",
         .disableRule: "Kuralı kapat",

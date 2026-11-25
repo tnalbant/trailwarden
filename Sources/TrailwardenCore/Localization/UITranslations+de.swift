@@ -109,6 +109,8 @@ extension UITranslations {
         .copy: "Kopieren",
         .copied: "Kopiert",
         .whyFlagged: "Warum markiert",
+        .whatNow: "Und jetzt?",
+        .copyCommandAccessibility: "Befehl kopieren: %@",
 
         .rulesIntro: "Eine Regel abzuschalten oder ihren Schweregrad zu ändern, wertet den Index sofort neu aus – vergangene Ereignisse werden nach der neuen Einstellung markiert.",
         .disableRule: "Regel ausschalten",
