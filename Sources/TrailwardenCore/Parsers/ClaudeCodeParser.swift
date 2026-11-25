@@ -36,6 +36,7 @@ public struct ClaudeCodeParser: AgentParser {
         var requestOrder: [String] = []
         var collector = TitleCollector()
         var quota: [QuotaSample] = []
+        var modes: [SessionModeSample] = []
         // Title records often come before the first line that names the session.
         var agentTitle: (text: String, session: String?)?
 
@@ -191,11 +192,17 @@ public struct ClaudeCodeParser: AgentParser {
             case "permission-mode":
                 if let mode = object["permissionMode"] as? String {
                     add(.permission, preview: "permission mode: \(mode)")
+                    if !sessionId.isEmpty, let known = SessionMode.from(claude: mode) {
+                        modes.append(SessionModeSample(sessionID: sessionId, mode: known))
+                    }
                 }
 
             case "mode":
                 if let mode = object["mode"] as? String {
                     add(.permission, preview: "mode: \(mode)")
+                    if !sessionId.isEmpty, let known = SessionMode.from(claude: mode) {
+                        modes.append(SessionModeSample(sessionID: sessionId, mode: known))
+                    }
                 }
 
             default:
@@ -209,7 +216,12 @@ public struct ClaudeCodeParser: AgentParser {
         if let agentTitle {
             collector.summary(agentTitle.text, session: agentTitle.session ?? sessionId)
         }
-        return ParseResult(events: events, skippedLines: skippedLines, titles: collector.titles, quota: quota)
+        return ParseResult(
+            events: events,
+            skippedLines: skippedLines,
+            titles: collector.titles,
+            quota: quota,
+            modes: modes)
     }
 
     /// The typed text of a user line: a string, or its text blocks. Tool

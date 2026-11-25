@@ -66,8 +66,21 @@ public struct ReportCard: Sendable, Equatable {
     public var rules: [RuleCount] = []
     /// What sessions did outside their project folder, by kind; kinds with none are left out.
     public var outside: [OutsideCount] = []
+    /// Sessions in the period whose transcript named an approval mode.
+    public var sessionsWithKnownMode = 0
+    /// Of those, the ones that ran unattended.
+    public var unattendedSessions = 0
     /// The findings to look at first: critical before warning, newest first.
     public var worthALook: [Event] = []
+
+    /// Share of sessions that ran unattended, in whole percent, among sessions
+    /// with a known mode: a session whose transcript never said how it ran is
+    /// neither attended nor unattended, so it stays out of the denominator.
+    /// `nil` when no session has a known mode.
+    public var unattendedPercent: Int? {
+        guard sessionsWithKnownMode > 0 else { return nil }
+        return Int((Double(unattendedSessions) / Double(sessionsWithKnownMode) * 100).rounded())
+    }
 
     public var isEmpty: Bool {
         toolCalls == 0
@@ -96,7 +109,10 @@ public struct ReportCard: Sendable, Equatable {
             from: store.events(matching: query),
             since: since,
             until: now,
-            findingLimit: findingLimit)
+            findingLimit: findingLimit,
+            modes: Dictionary(
+                store.sessions().compactMap { session in session.mode.map { (session.id, $0) } },
+                uniquingKeysWith: { first, _ in first }))
         card.isAllTime = allTime
         return card
     }
@@ -106,7 +122,8 @@ public struct ReportCard: Sendable, Equatable {
         from events: [Event],
         since: Date,
         until: Date,
-        findingLimit: Int = 6) -> ReportCard
+        findingLimit: Int = 6,
+        modes: [String: SessionMode] = [:]) -> ReportCard
     {
         var card = ReportCard(since: since, until: until)
         var sessionsByAgent: [Agent: Set<String>] = [:]
@@ -168,6 +185,9 @@ public struct ReportCard: Sendable, Equatable {
             outsideCounts[kind].map { OutsideCount(kind: kind, count: $0) }
         }
         card.sessions = allSessions.count
+        let known = allSessions.compactMap { modes[$0] }
+        card.sessionsWithKnownMode = known.count
+        card.unattendedSessions = known.filter { $0 == .unattended }.count
         card.projects = projects.count
         card.filesChanged = changes.count
         card.agents = callsByAgent.map { agent, calls in

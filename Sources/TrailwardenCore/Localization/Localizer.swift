@@ -61,6 +61,19 @@ public extension Severity {
     }
 }
 
+public extension SessionMode {
+    /// The words for a badge. `nil` for `default`: the agent's normal flow is
+    /// the unremarkable case, and a badge on every row would be noise.
+    var badgeKey: UIString? {
+        switch self {
+        case .unattended: .modeUnattended
+        case .sandbox: .modeSandbox
+        case .auto: .modeAuto
+        case .default: nil
+        }
+    }
+}
+
 /// Where the choice lives: one defaults key, read through `current` on every
 /// render so a change of language redraws without a restart.
 public enum LocalizationStore {

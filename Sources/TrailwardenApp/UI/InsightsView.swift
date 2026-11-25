@@ -87,6 +87,11 @@ struct InsightsView: View {
                     Text(Lf(.reportWork, [card.toolCalls, card.sessions, card.projects]))
                         .font(Tokens.Typography.font(.body))
                         .foregroundStyle(Tokens.Palette.secondary)
+                    if let percent = card.unattendedPercent {
+                        Text(Lf(.modeUnattendedShare, [percent]))
+                            .font(Tokens.Typography.font(.body))
+                            .foregroundStyle(Tokens.Palette.secondary)
+                    }
                 }
             }
             Spacer()

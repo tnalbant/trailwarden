@@ -18,6 +18,8 @@ public struct SessionSummary: Sendable, Identifiable, Equatable {
     /// Every transcript file of the session has vanished from disk; the index
     /// still has what it read.
     public var sourceDeleted = false
+    /// How the session ran; `nil` when the transcript never said.
+    public var mode: SessionMode?
 }
 
 /// What the incremental scanner remembers about a file it already parsed.
@@ -475,7 +477,7 @@ public final class EventStore {
 
     public func sessions() throws -> [SessionSummary] {
         let statement = try database.prepare("""
-        SELECT id, agent, cwd, git_branch, started_at, ended_at, event_count, critical_count, title
+        SELECT id, agent, cwd, git_branch, started_at, ended_at, event_count, critical_count, title, mode
         FROM sessions ORDER BY started_at DESC
         """)
         let deleted = try sessionsWithDeletedSources()
@@ -495,7 +497,8 @@ public final class EventStore {
                     eventCount: statement.int(6) ?? 0,
                     criticalCount: statement.int(7) ?? 0,
                     title: statement.text(8),
-                    sourceDeleted: deleted.contains(id)))
+                    sourceDeleted: deleted.contains(id),
+                    mode: statement.text(9).flatMap(SessionMode.init(rawValue:))))
         }
         return result
     }

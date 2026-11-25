@@ -46,6 +46,7 @@ public struct CodexParser: AgentParser {
         var tokens = TokenTracker()
         var collector = TitleCollector()
         var quota: [QuotaSample] = []
+        var modes: [SessionModeSample] = []
 
         let source = Self.logicalPath(of: file)
         let fallbackTimestamp = Self.modificationDate(of: file) ?? Date(timeIntervalSince1970: 0)
@@ -198,6 +199,9 @@ public struct CodexParser: AgentParser {
                 }
 
             case "turn_context", "event_msg", "token_usage_record":
+                if type == "turn_context", let mode = Self.sessionMode(payload) {
+                    modes.append(SessionModeSample(sessionID: sessionId, mode: mode))
+                }
                 if type == "event_msg", payloadType == "token_count" {
                     quota += CodexRateLimits.samples(payload: payload, ts: timestamp, sessionID: sessionId)
                 }
@@ -219,7 +223,24 @@ public struct CodexParser: AgentParser {
         if tokens.sawRunningTotal, !tokens.recordIDs.isEmpty {
             events.removeAll { tokens.recordIDs.contains($0.id) }
         }
-        return ParseResult(events: events, skippedLines: skippedLines, titles: collector.titles, quota: quota)
+        return ParseResult(
+            events: events,
+            skippedLines: skippedLines,
+            titles: collector.titles,
+            quota: quota,
+            modes: modes)
+    }
+
+    /// The mode a `turn_context` names. Codex 0.60 writes `approval_policy` and
+    /// `sandbox_policy` as an object (`{"type": "workspace-write", ...}`; some
+    /// builds use `mode`); a flat `sandbox_mode` string and a plain
+    /// `sandbox_policy` string are read too.
+    static func sessionMode(_ payload: [String: Any]) -> SessionMode? {
+        let policy = payload["sandbox_policy"]
+        let sandbox = payload["sandbox_mode"] as? String
+            ?? policy as? String
+            ?? (policy as? [String: Any]).flatMap { $0["type"] as? String ?? $0["mode"] as? String }
+        return SessionMode.from(codexApproval: payload["approval_policy"] as? String, sandbox: sandbox)
     }
 
     /// What a rollout has said about tokens so far.

@@ -157,6 +157,9 @@ struct TimelineView: View {
         if session.sourceDeleted {
             spoken.append(L(.sourceDeleted))
         }
+        if let key = session.mode?.badgeKey {
+            spoken.append(Lf(.modeAccessibility, [L(key)]))
+        }
         let accessibilityText = spoken.joined(separator: ", ")
         return HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
@@ -183,6 +186,9 @@ struct TimelineView: View {
                     .fill(Tokens.Palette.accent)
                     .frame(width: 5, height: 5)
                     .help(L(.liveTooltip))
+            }
+            if let key = session.mode?.badgeKey {
+                SessionModeBadge(text: L(key), isLoud: session.mode == .unattended)
             }
             if session.criticalCount > 0 {
                 Text("\(session.criticalCount)")

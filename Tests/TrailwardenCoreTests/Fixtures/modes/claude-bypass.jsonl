@@ -1,0 +1,4 @@
+{"type": "permission-mode", "sessionId": "sess-mode-1", "permissionMode": "bypassPermissions"}
+{"type": "user", "sessionId": "sess-mode-1", "timestamp": "2026-11-25T09:00:00.000Z", "cwd": "/Users/demo/dev/demo", "message": {"role": "user", "content": "hello"}}
+{"type": "permission-mode", "sessionId": "sess-mode-1", "permissionMode": "default"}
+{"type": "mode", "sessionId": "sess-mode-1", "mode": "someFutureMode"}

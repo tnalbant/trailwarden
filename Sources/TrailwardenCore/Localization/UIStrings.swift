@@ -32,6 +32,8 @@ public enum UIString: String, CaseIterable, Sendable {
     /// Session sidebar: the fallback title and the day groups
     /// A transcript the agent deleted: the sidebar badge and the reason resume is off
     case sourceDeleted, resumeSourceDeleted
+    /// How a session ran: sidebar badge, its spoken form, and the Insights share line
+    case modeUnattended, modeSandbox, modeAuto, modeAccessibility, modeUnattendedShare
     case untitledSession, groupToday, groupYesterday, groupThisWeek, groupOlder
     // Empty states
     case noDataYet, noSessionsFound, noSessionSelected, noEventsInRange, noEventsHint
@@ -199,6 +201,11 @@ public enum UITranslations {
         .projectMeta: "%d sessions · %d events",
         .sourceDeleted: "Source deleted — kept in Trailwarden",
         .resumeSourceDeleted: "The agent deleted this session's file, so it cannot be resumed. Trailwarden still has its history.",
+        .modeUnattended: "Unattended",
+        .modeSandbox: "Sandbox",
+        .modeAuto: "Auto",
+        .modeAccessibility: "Mode: %@",
+        .modeUnattendedShare: "%d%% of sessions ran unattended",
         .untitledSession: "Untitled session",
         .groupToday: "Today",
         .groupYesterday: "Yesterday",

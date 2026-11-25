@@ -37,16 +37,20 @@ public struct ParseResult: Sendable, Equatable {
     public let titles: [String: SessionTitle]
     /// Usage-allowance readings the transcript carried; empty for most agents.
     public let quota: [QuotaSample]
+    /// Approval modes the transcript named; empty for agents that never say.
+    public let modes: [SessionModeSample]
 
     public init(
         events: [Event],
         skippedLines: Int,
         titles: [String: SessionTitle] = [:],
-        quota: [QuotaSample] = [])
+        quota: [QuotaSample] = [],
+        modes: [SessionModeSample] = [])
     {
         self.events = events
         self.skippedLines = skippedLines
         self.titles = titles
         self.quota = quota
+        self.modes = modes
     }
 }
