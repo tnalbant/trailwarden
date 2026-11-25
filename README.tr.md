@@ -24,7 +24,7 @@ maliyet tahmini için bu depodaki herkese açık `prices.json` dosyasını çeke
 GET'tir ve yalnızca sen tıkladığında yapılır. `Sources/` altında başka herhangi bir
 yerde ağ API'si görünürse CI başarısız olur.
 
-> Durum: **v0.3.0** — gelen kutusu, kapsamlı izinler, oturum başlıkları, isteğe bağlı arşiv, 28 kural.
+> Durum: **v0.4.0** — her mesajda arama, ⌘K, turlar, kota ve maliyet, İçgörüler, 28 kural.
 > Arayüz İngilizce (ABD), Türkçe, Almanca, İspanyolca, İtalyanca ve Fransızca.
 
 ![Karne](docs/screenshots/report-light.tr.png)
@@ -63,6 +63,10 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
 - **Başlıklar** — oturumlar ne hakkında olduklarıyla adlanır; kenar çubuğu onları Bugün, Dün, Bu hafta, Daha eski diye gruplar. Kaynak dosyası silinen oturum kalır, "Kaynak silindi — Trailwarden'da saklanıyor" diye işaretlenir.
 - **Arşiv (varsayılan kapalı)** — Claude Code, Codex, Gemini CLI ve Copilot transkriptlerinin sıkıştırılmış kopyası; ajan temizlik yapsa da silinmez. Özel (0600/0700), yalnızca eklenir, `~/Library/Application Support/Trailwarden/Archive/` altında.
 - **Saklama** — kayıt varsayılan olarak sonsuza kadar tutulur; Ayarlar'dan 1 yıl ya da 90 gün seçilebilir.
+- **Arama** — Herhangi bir sekmede ⌘K, her oturumdaki mesajı bulur ve kelimelerin vurgulandığı pasajı gösterir. Filtreler: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) ve "tırnaklı ifadeler". Sürdür komutu kopyalar; Aç oturuma götürür.
+- **Turlar** — Bir oturum "Sen: …", ardından gelen eylemler (düzenlemeler, komutlar, uyarılar) ve "Ajan: …" olarak okunur. Eylemleri görmek için bir turu aç; ham akış tek dokunuş uzakta.
+- **Değişiklikler** — Her düzenleme maskelenmiş bir fark (diff) olarak saklanır (en fazla 16 KB), onu doğuran istekle birlikte; oturum değiştirdiği dosyaları listeler.
+- **Proje klasörünün dışı** — LaunchAgent'lar, crontab, kabuk başlangıç dosyaları, `~/.ssh`, `~/.aws`, ajan ayarları, genel kurulumlar ve proje dışındaki silmeler; oturumda ve İçgörüler'de. Bildirim göndermez.
 - **Canlı bekçi** — Bir ajan transkriptine satır eklediği anda FSEvents bunu
   Trailwarden'a bildirir. Yeni satırlar ayrıştırılır, kurallar çalışır ve kritik
   bir bulgu macOS bildirimine dönüşür. Bildirime tıklayınca zaman çizelgesi o
@@ -91,19 +95,15 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
   insanın okuyabileceği, maskelenmiş bir kayıt üretir (API anahtarları, jetonlar,
   özel anahtarlar ve uzun base64 blokları maskelenir; ev dizini yolları `~` olarak
   kısaltılır).
-- **Kullanım** — Ajanların zaten yazdığı sayaçlardan 30 günlük bir token grafiği
-  ve ajan başına döküm; model bazında ayrılır ve "API karşılığı" bir maliyet
-  tahmini gösterir. Bu bir fatura değil, tahmindir: abonelikte aynı token başka
-  bir tutara denk gelir. Fiyatlar uygulamayla gelir, elle güncellenebilir ve
-  senin girdiğin (ya da ücretsiz işaretlediğin) fiyat her zaman önceliklidir.
+- **İçgörüler** — Karne ve Kullanım tek sekmede, tek dönemle (7, 30, 90 gün ya da Tümü): ajana göre yığılmış token grafiği, model bazında ayrılmış ajan dökümü ve oturum ile proje başına "API karşılığı" maliyet. Bu bir fatura değil, tahmindir: abonelikte aynı token başka bir tutara denk gelir. Fiyatlar uygulamayla gelir, elle güncellenebilir ve senin girdiğin (ya da ücretsiz işaretlediğin) fiyat her zaman önceliklidir. Kota da transkriptlerden gelir ve tahmin diye etiketlenir: Codex hız sınırı doluluğu ve sıfırlanma zamanı, Claude Code "kullanım sınırına ulaşıldı" olayları. Gösterecek bir şey yoksa gizlenir.
 - **Sürdürme** — Bir oturumdan devam etmek için tam komut (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   tırnaklanmış ve kopyalamaya hazır.
 - **MCP sunucusu** — `trailwarden-mcp`, stdio üzerinden JSON-RPC konuşur; böylece
   başka ajanlar da aynı soruları sorabilir (`search_events`, `list_sessions`,
-  `get_event`, `file_history`, `audit_summary`). `file_history`, bir ajanın bir
+  `get_event`, `file_history`, `audit_summary`, `search_sessions`, `session_summary`). `file_history`, bir ajanın bir
   dosyayı düzenlemeden önce o dosya üzerinde başka kimin çalıştığına bakmasını
-  sağlar.
+  sağlar. `search_sessions`, soran ajana mesajlarından kısa, maskelenmiş pasajlar döndürür. Ayarlar › Ajanların için, sunucuyu Claude Code, Codex veya Cursor'a eklemek için gereken satırı Kopyala düğmesiyle gösterir; Trailwarden onların dosyalarını asla düzenlemez.
 - **Günlük kullanıma uygun** — girişte başlatma (başarısız olursa gösterilir, gizlenmez), Standart, Büyük ve Daha büyük yazı boyutu ve varsayılan olarak sade satırlar: kural kimliklerini, ham araç adlarını ve ham hataları görmek için "Teknik ayrıntıları göster"i açın. VoiceOver her satırı tek cümle olarak okur; zaman çizelgesi ↑/↓, ⏎, Esc ve ⌘C ile kullanılır.
 
 Codex'in yeni "code mode"u her çağrıyı küçük bir JavaScript programına sarar.

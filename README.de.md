@@ -23,7 +23,7 @@ auf die öffentliche `prices.json` in diesem Repository, für die Kostenschätzu
 und nur per Klick. Die CI schlägt fehl, sobald irgendwo sonst in `Sources/` eine
 Netzwerk-API auftaucht.
 
-> Status: **v0.3.0** – Eingang, Freigaben mit Geltungsbereich, Sitzungstitel, optionales Archiv, 28 Regeln.
+> Status: **v0.4.0** – Suche in jeder Nachricht, ⌘K, Gesprächsrunden, Kontingent und Kosten, Einblicke, 28 Regeln.
 > Oberfläche auf Englisch (US), Türkisch, Deutsch, Spanisch, Italienisch und Französisch.
 
 ![Bericht](docs/screenshots/report-light.png)
@@ -62,6 +62,10 @@ sodass darin kein echtes Projekt zu sehen ist.
 - **Titel** – Sitzungen heißen nach ihrem Thema, die Seitenleiste gruppiert sie nach Heute, Gestern, Diese Woche, Älter. Eine Sitzung, deren Quelldatei fehlt, bleibt erhalten, markiert mit "Quelle gelöscht – in Trailwarden aufbewahrt".
 - **Archiv (standardmäßig aus)** – eine komprimierte Kopie der Transkripte von Claude Code, Codex, Gemini CLI und Copilot, damit das Aufräumen des Agenten sie nicht löscht. Privat (0600/0700), nur anfügend, unter `~/Library/Application Support/Trailwarden/Archive/`.
 - **Aufbewahrung** – das Protokoll bleibt standardmäßig für immer; in den Einstellungen wählst du 1 Jahr oder 90 Tage.
+- **Suche** – ⌘K findet auf jedem Tab eine Nachricht in allen Sitzungen und zeigt die Passage mit hervorgehobenen Wörtern. Filter: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) und „Phrasen in Anführungszeichen“. Fortsetzen kopiert den Befehl; Öffnen springt zur Sitzung.
+- **Runden** – eine Sitzung liest sich als „Du: …“, die darauf folgenden Aktionen (Änderungen, Befehle, Warnungen) und „Agent: …“. Klappe eine Runde auf, um ihre Aktionen zu sehen; der rohe Strom ist einen Klick entfernt.
+- **Änderungen** – jede Bearbeitung wird als geschwärzter Diff gespeichert (höchstens 16 KB), mit der Anfrage, die dazu geführt hat; eine Sitzung listet die geänderten Dateien.
+- **Außerhalb des Projektordners** – LaunchAgents, crontab, Shell-Startdateien, `~/.ssh`, `~/.aws`, Agent-Einstellungen, globale Installationen und Löschungen außerhalb des Projekts, in der Sitzung und in den Einblicken. Nie eine Benachrichtigung.
 - **Live-Wächter** – FSEvents meldet Trailwarden in dem Moment, in dem ein Agent an sein
   Transkript anhängt; die neuen Zeilen werden geparst, die Regeln laufen, und ein kritischer Befund
   wird zu einer macOS-Benachrichtigung. Ein Klick darauf öffnet die Zeitleiste an diesem Ereignis.
@@ -87,18 +91,14 @@ sodass darin kein echtes Projekt zu sehen ist.
 - **Audit-Export** – `trailwarden export --md` erzeugt ein lesbares, geschwärztes
   Protokoll für einen Zeitraum (API-Schlüssel, Tokens, private Schlüssel und lange Base64-Blöcke
   werden maskiert; Pfade im Home-Verzeichnis werden zu `~` gekürzt).
-- **Nutzung** – ein Token-Diagramm über 30 Tage und eine Aufschlüsselung pro Agent, aus den Zählern,
-  die die Agenten ohnehin schreiben, nach Modell getrennt, mit einer Kostenschätzung als
-  „API-Gegenwert“. Das ist eine Schätzung, keine Rechnung: Im Abo kosten dieselben Tokens
-  etwas anderes. Die Preise sind eingebaut, lassen sich per Hand aktualisieren, und ein
-  Preis, den du einträgst (oder als kostenlos markierst), hat immer Vorrang.
+- **Einblicke** – Bericht und Nutzung in einem Tab mit einem Zeitraum (7, 30, 90 Tage oder Alle): ein nach Agent gestapeltes Token-Diagramm, eine Aufschlüsselung pro Agent nach Modell und ein Kosten-„API-Gegenwert“ pro Sitzung und Projekt. Das ist eine Schätzung, keine Rechnung: Im Abo kosten dieselben Tokens etwas anderes. Die Preise sind eingebaut, lassen sich per Hand aktualisieren, und ein Preis, den du einträgst (oder als kostenlos markierst), hat immer Vorrang. Auch das Kontingent stammt aus den Transkripten und ist als geschätzt gekennzeichnet: Füllstand und Zurücksetzzeit des Codex-Limits sowie „Nutzungslimit erreicht“-Fälle von Claude Code. Gibt es nichts zu zeigen, bleibt es ausgeblendet.
 - **Fortsetzen** – der genaue Befehl, um eine Sitzung weiterzuführen (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   in Anführungszeichen gesetzt und fertig zum Kopieren.
 - **MCP-Server** – `trailwarden-mcp` spricht JSON-RPC über stdio, damit andere Agenten
   dieselben Fragen stellen können (`search_events`, `list_sessions`, `get_event`,
-  `file_history`, `audit_summary`). Mit `file_history` kann ein Agent prüfen, wer sonst
-  an einer Datei arbeitet, bevor er sie bearbeitet.
+  `file_history`, `audit_summary`, `search_sessions`, `session_summary`). Mit `file_history` kann ein Agent prüfen, wer sonst
+  an einer Datei arbeitet, bevor er sie bearbeitet. `search_sessions` gibt dem fragenden Agenten kurze, geschwärzte Passagen deiner Nachrichten zurück. Einstellungen › Für deine Agenten zeigt die Zeile, mit der du den Server zu Claude Code, Codex oder Cursor hinzufügst, mit Kopieren; Trailwarden ändert deren Dateien nie.
 - **Für den Alltag** – Start bei der Anmeldung (ein Fehlschlag wird angezeigt, nicht verschwiegen), Textgröße Standard, Groß oder Größer und standardmäßig schlichte Zeilen: Mit „Technische Details anzeigen“ erscheinen Regel-IDs, rohe Tool-Namen und rohe Fehlertexte. VoiceOver liest jede Zeile als einen Satz, und die Zeitleiste lässt sich mit ↑/↓, ⏎, Esc und ⌘C bedienen.
 
 Der neuere „Code Mode“ von Codex verpackt jeden Aufruf in ein kleines JavaScript-Programm;

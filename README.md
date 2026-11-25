@@ -22,7 +22,7 @@ monthly (off by default). "Update prices" is one GET for the public
 `prices.json` in this repository, used for the cost estimate, made only when you
 click it. CI fails if a network API shows up anywhere else in `Sources/`.
 
-> Status: **v0.3.0** — inbox, scoped allowances, session titles, optional archive, 28 rules.
+> Status: **v0.4.0** — search across every message, ⌘K, turns, quota and cost, Insights, 28 rules.
 > Interface in English (US), Turkish, German, Spanish, Italian and French.
 
 ![Report card](docs/screenshots/report-light.png)
@@ -61,6 +61,10 @@ so no real project appears in them.
 - **Titles** — sessions are named by what they were about, and the sidebar groups them Today, Yesterday, This week, Older. A session whose source file is gone stays, marked "Source deleted — kept in Trailwarden".
 - **Archive (off by default)** — a compressed copy of Claude Code, Codex, Gemini CLI and Copilot transcripts, so cleanup by the agent does not erase them. Private (0600/0700), append-only, under `~/Library/Application Support/Trailwarden/Archive/`.
 - **Retention** — the record is kept forever by default; choose 1 year or 90 days in Settings.
+- **Search** — ⌘K on any tab finds a message in every session and shows the passage with your words highlighted. Filters: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) and "quoted phrases". Resume copies the command; Open jumps to the session.
+- **Turns** — a session reads as "You: …", the actions that followed (edits, commands, warnings), and "Agent: …". Expand a turn for its actions; the raw stream is one chip away.
+- **Changes** — each edit is kept as a redacted diff (at most 16 KB), with the request that led to it, and a session lists the files it changed.
+- **Outside the project folder** — LaunchAgents, crontab, shell startup files, `~/.ssh`, `~/.aws`, agent settings, global installs and deletes beyond the project, in the session and in Insights. Never a notification.
 - **Live guard** — FSEvents tells Trailwarden the moment an agent appends to its
   transcript; the new lines are parsed, the rules run, and a critical finding
   becomes a macOS notification. Click it and the timeline opens on that event.
@@ -86,18 +90,14 @@ so no real project appears in them.
 - **Audit export** — `trailwarden export --md` produces a human-readable, redacted
   record for a date range (API keys, tokens, private keys and long base64 blobs
   are masked; home-directory paths are shortened to `~`).
-- **Usage** — a 30-day token chart and a per-agent breakdown, from the counters
-  the agents already write, split by model, with an "API equivalent" cost
-  estimate. It is an estimate, not a bill: on a subscription the same tokens
-  cost something else. Prices are built in, can be refreshed by hand, and any
-  price you enter (or mark as free) always wins.
+- **Insights** — Report and Usage in one tab with one period (7, 30, 90 days or All): a token chart stacked by agent, a per-agent breakdown, split by model, with an "API equivalent" cost per session and per project. It is an estimate, not a bill: on a subscription the same tokens cost something else. Prices are built in, can be refreshed by hand, and any price you enter (or mark as free) always wins. Quota comes from the transcripts too, labelled estimated: Codex rate-limit fullness and reset time, and Claude Code "usage limit reached" episodes. It is hidden when there is nothing to show.
 - **Resume** — the exact command to carry on from a session (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   quoted and ready to copy.
 - **MCP server** — `trailwarden-mcp` speaks JSON-RPC over stdio so other agents
   can ask the same questions (`search_events`, `list_sessions`, `get_event`,
-  `file_history`, `audit_summary`). `file_history` lets an agent check who else
-  is working on a file before it edits it.
+  `file_history`, `audit_summary`, `search_sessions`, `session_summary`). `file_history` lets an agent check who else
+  is working on a file before it edits it. `search_sessions` returns short, redacted passages of your messages to the agent that asks. Settings › For your agents shows the line to add the server to Claude Code, Codex or Cursor, with Copy; Trailwarden never edits their files.
 - **Made for daily use** — launch at login (a failure is shown, not hidden), text size Standard, Large or Larger, and plain rows by default: turn on "Show technical details" to see rule ids, raw tool names and raw errors. Rows are read by VoiceOver as one sentence, and the timeline works with ↑/↓, ⏎, Esc and ⌘C.
 
 Codex's newer "code mode" wraps every call in a small JavaScript program;

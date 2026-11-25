@@ -79,4 +79,5 @@ lets you export a redacted record.
 | database → export | leaking paths or tokens | second redaction pass, `~` shortening, 0600 |
 | rules file → regex engine | catastrophic backtracking | the shipped patterns are anchored and bounded, and every one is exercised by a table of matching and non-matching commands; users can switch rules off or regrade them, not add regexes |
 | index → notification | a command shown on the lock screen | the notification carries the already-masked command; macOS hides notification previews on the lock screen by default |
+| index → MCP client | the agent that asks gets text from your conversations | `search_sessions` returns short passages of message text to the calling agent, redacted like everything stored; connect `trailwarden-mcp` only to agents you trust with that. The Settings › For your agents section only shows the line to add it, with Copy, and never writes an agent's configuration |
 | index → shareable summary | leaking work details | the report card's summary is built from counts, agent names and rule titles only; a test asserts no command, path or project name reaches it |

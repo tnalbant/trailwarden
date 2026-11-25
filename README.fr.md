@@ -23,7 +23,7 @@ défaut). « Mettre à jour les prix » est un GET pour le `prices.json` public 
 dépôt, utilisé pour l'estimation du coût, fait seulement quand tu cliques. La CI
 échoue si une API réseau apparaît ailleurs dans `Sources/`.
 
-> État : **v0.3.0** — boîte de réception, autorisations ciblées, titres de session, archive optionnelle, 28 règles.
+> État : **v0.4.0** — recherche dans chaque message, ⌘K, tours, quota et coût, Aperçu, 28 règles.
 > Interface en anglais (US), turc, allemand, espagnol, italien et français.
 
 ![Rapport](docs/screenshots/report-light.png)
@@ -62,6 +62,10 @@ donc aucun vrai projet n'y apparaît.
 - **Titres** — les sessions portent le nom de leur sujet, et la barre latérale les range en Aujourd'hui, Hier, Cette semaine, Plus ancien. Si le fichier source disparaît, la session reste, marquée « Source supprimée — conservée dans Trailwarden ».
 - **Archive (désactivée par défaut)** — une copie compressée des transcriptions de Claude Code, Codex, Gemini CLI et Copilot, pour que le nettoyage de l'agent ne les efface pas. Privée (0600/0700), en ajout seul, sous `~/Library/Application Support/Trailwarden/Archive/`.
 - **Conservation** — le journal est gardé pour toujours par défaut ; choisis 1 an ou 90 jours dans les Réglages.
+- **Recherche** — ⌘K, depuis n'importe quel onglet, trouve un message dans toutes les sessions et montre le passage avec tes mots surlignés. Filtres : `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) et « phrases entre guillemets ». Reprendre copie la commande ; Ouvrir saute à la session.
+- **Tours** — une session se lit comme « Toi : … », les actions qui ont suivi (modifications, commandes, avertissements) et « Agent : … ». Déplie un tour pour voir ses actions ; le flux brut est à un clic.
+- **Modifications** — chaque modification est gardée comme un diff masqué (16 Ko au plus), avec la demande qui l'a provoquée ; une session liste les fichiers qu'elle a changés.
+- **Hors du dossier du projet** — LaunchAgents, crontab, fichiers de démarrage du shell, `~/.ssh`, `~/.aws`, réglages des agents, installations globales et suppressions hors du projet, dans la session et dans Aperçu. Jamais de notification.
 - **Veille en direct** — FSEvents prévient Trailwarden dès qu'un agent ajoute des lignes à sa
   transcription ; les nouvelles lignes sont analysées, les règles s'exécutent, et un constat
   critique devient une notification macOS. Clique dessus et la chronologie s'ouvre sur cet événement.
@@ -87,18 +91,14 @@ donc aucun vrai projet n'y apparaît.
 - **Export d'audit** — `trailwarden export --md` produit un enregistrement lisible et masqué
   pour une plage de dates (les clés d'API, jetons, clés privées et longs blocs base64
   sont masqués ; les chemins du dossier personnel sont raccourcis en `~`).
-- **Utilisation** — un graphique des tokens sur 30 jours et une répartition par agent, à partir des compteurs
-  que les agents écrivent déjà, ventilés par modèle, avec une estimation du coût
-  « équivalent API ». C'est une estimation, pas une facture : avec un abonnement, les mêmes
-  tokens coûtent autre chose. Les prix sont intégrés, se mettent à jour à la main, et un
-  prix que tu saisis (ou marques comme gratuit) l'emporte toujours.
+- **Aperçu** — Rapport et Utilisation dans un seul onglet avec une seule période (7, 30, 90 jours ou Tout) : un graphique de tokens empilé par agent, une répartition par agent et par modèle, et un coût « équivalent API » par session et par projet. C'est une estimation, pas une facture : avec un abonnement, les mêmes tokens coûtent autre chose. Les prix sont intégrés, se mettent à jour à la main, et un prix que tu saisis (ou marques comme gratuit) l'emporte toujours. Le quota vient lui aussi des transcriptions et reste marqué comme estimé : taux de remplissage de la limite Codex et heure de réinitialisation, et épisodes « limite d'utilisation atteinte » de Claude Code. S'il n'y a rien à montrer, il est masqué.
 - **Reprendre** — la commande exacte pour continuer à partir d'une session (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   correctement échappée et prête à copier.
 - **Serveur MCP** — `trailwarden-mcp` parle JSON-RPC sur stdio pour que d'autres agents
   puissent poser les mêmes questions (`search_events`, `list_sessions`, `get_event`,
-  `file_history`, `audit_summary`). `file_history` permet à un agent de vérifier qui d'autre
-  travaille sur un fichier avant de le modifier.
+  `file_history`, `audit_summary`, `search_sessions`, `session_summary`). `file_history` permet à un agent de vérifier qui d'autre
+  travaille sur un fichier avant de le modifier. `search_sessions` renvoie à l'agent qui demande de courts passages masqués de tes messages. Réglages › Pour vos agents affiche la ligne à ajouter pour brancher le serveur à Claude Code, Codex ou Cursor, avec Copier ; Trailwarden ne modifie jamais leurs fichiers.
 - **Pensé pour l'usage quotidien** — lancement à l'ouverture de session (un échec est affiché, pas caché), taille du texte Standard, Grand ou Plus grand, et lignes sobres par défaut : active « Afficher les détails techniques » pour voir les identifiants de règle, les noms d'outils bruts et les erreurs brutes. VoiceOver lit chaque ligne comme une phrase, et la chronologie se pilote avec ↑/↓, ⏎, Échap et ⌘C.
 
 Le nouveau « code mode » de Codex enveloppe chaque appel dans un petit programme JavaScript ;
