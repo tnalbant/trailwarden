@@ -10,9 +10,9 @@ final class MCPSetupTests: XCTestCase {
 
     func testClaudeSnippetQuotesThePath() {
         let line = MCPSetup.snippet(for: .claudeCode, serverPath: spaced)
-        XCTAssertEqual(line, "claude mcp add trailwarden -- '\(spaced)'")
+        XCTAssertEqual(line, "claude mcp add --scope user trailwarden -- '\(spaced)'")
         let quoted = MCPSetup.snippet(for: .claudeCode, serverPath: "/opt/it's/trailwarden-mcp")
-        XCTAssertEqual(quoted, "claude mcp add trailwarden -- '/opt/it'\\''s/trailwarden-mcp'")
+        XCTAssertEqual(quoted, "claude mcp add --scope user trailwarden -- '/opt/it'\\''s/trailwarden-mcp'")
     }
 
     func testCodexSnippetIsValidTOML() {

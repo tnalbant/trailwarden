@@ -20,7 +20,7 @@ public enum MCPSetup {
     public static func snippet(for client: Client, serverPath: String) -> String {
         switch client {
         case .claudeCode:
-            "claude mcp add trailwarden -- \(shellQuoted(serverPath))"
+            "claude mcp add --scope user trailwarden -- \(shellQuoted(serverPath))"
         case .codex:
             "[mcp_servers.trailwarden]\ncommand = \"\(escapedString(serverPath))\""
         case .cursor:
