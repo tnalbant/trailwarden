@@ -70,7 +70,7 @@ sodass darin kein echtes Projekt zu sehen ist.
 - **Sitzungsmodi** – ein Abzeichen zeigt, ob eine Sitzung Unbeaufsichtigt, in einer Sandbox oder Automatisch lief (der übliche Modus zeigt keines); Einblicke nennt den Anteil unbeaufsichtigter Sitzungen.
 - **Und jetzt?** – zu jedem Befund gibt es schlichte Schritte zur Wiederherstellung, manche mit einem Befehl zum Kopieren. Trailwarden führt sie nie aus.
 - **Abfolgen** – ein Geheimnis wird gelesen und an einen nicht lokalen Host geschickt, viele Löschungen in kurzer Zeit, wiederholte Verschiebungen an einen Ort: Warnungen innerhalb einer Sitzung, nie eine Benachrichtigung.
-- **Sitzung beendet (standardmäßig aus)** – Einstellungen › Live-Wächter › "Melden, wenn eine lange Sitzung endet": eine Meldung, wenn eine unbeaufsichtigte Sitzung von 30 Minuten oder mehr still wird, mit Befehlen, geänderten Dateien, Warnungen und geschätzten Kosten.
+- **Sitzung beendet (standardmäßig aus)** – Einstellungen › Live-Wächter › "Melden, wenn eine lange Sitzung endet": eine Meldung, wenn eine unbeaufsichtigte Sitzung von mindestens 30 Minuten und 50 Aktionen 10 Minuten lang still ist, mit Befehlen, geänderten Dateien, Warnungen und geschätzten Kosten.
 - **Ein macOS-Design** – Einstellungen › Darstellung › Design: Papier (Standard) oder macOS, das deiner Akzentfarbe und "Kontrast erhöhen" folgt.
 - **Live-Wächter** – FSEvents meldet Trailwarden in dem Moment, in dem ein Agent an sein
   Transkript anhängt; die neuen Zeilen werden geparst, die Regeln laufen, und ein kritischer Befund

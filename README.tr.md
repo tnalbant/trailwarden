@@ -71,7 +71,7 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
 - **Oturum modları** — bir rozet, oturumun Gözetimsiz, Kum havuzu içinde ya da Otomatik çalıştığını gösterir (olağan modda rozet yoktur); İçgörüler oturumların ne kadarının gözetimsiz çalıştığını söyler.
 - **Şimdi ne yapmalı?** — her bulgunun yanında toparlanmak için sade adımlar vardır, bazılarında kopyalanacak bir komut bulunur. Trailwarden bunları asla çalıştırmaz.
 - **Diziler** — bir sırrın okunup yerel olmayan bir sunucuya gönderilmesi, art arda çok sayıda silme, aynı yere tekrarlanan taşımalar: bir oturum içinde uyarıdır, asla bildirim değildir.
-- **Oturum bitti (varsayılan olarak kapalı)** — Ayarlar › Canlı bekçi › "Uzun bir oturum bitince haber ver": 30 dakika veya daha uzun süre gözetimsiz çalışan bir oturum susunca komutları, değişen dosyaları, uyarıları ve tahmini maliyetiyle tek bir not.
+- **Oturum bitti (varsayılan olarak kapalı)** — Ayarlar › Canlı bekçi › "Uzun bir oturum bitince haber ver": en az 30 dakika ve 50 eylem süren gözetimsiz bir oturum 10 dakika sessiz kalınca komutları, değişen dosyaları, uyarıları ve tahmini maliyetiyle tek bir not.
 - **macOS teması** — Ayarlar › Görünüm › Tema: Kâğıt (varsayılan) ya da vurgu rengini ve "Kontrastı artır" ayarını izleyen macOS.
 - **Canlı bekçi** — Bir ajan transkriptine satır eklediği anda FSEvents bunu
   Trailwarden'a bildirir. Yeni satırlar ayrıştırılır, kurallar çalışır ve kritik

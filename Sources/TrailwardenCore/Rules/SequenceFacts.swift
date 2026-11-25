@@ -21,10 +21,14 @@ struct SequenceFacts {
         readsSecret = event.risk.contains { SequenceRules.secretReadingRules.contains($0.ruleId) }
             || SideEffects.classify(event, context: context).contains { $0.kind == .secretsFolder }
 
-        if tool == "Write" {
+        let toolName = event.tool?.lowercased() ?? ""
+        if Self.wholeFileWriteTools.contains(toolName) {
             deletes += paths.filter { seen.contains($0) }.count
+        } else if toolName == "apply_patch" {
+            // A patch edits in place; only the files it deletes are gone.
+            deletes += Self.patchDeletes(in: event.command ?? "")
         }
-        if let name = event.tool?.lowercased(), Self.deleteTools.contains(name) {
+        if Self.deleteTools.contains(toolName) {
             deletes += max(paths.count, 1)
             seen.subtract(paths)
         } else if tool == "Read" || tool == "Write" || tool == "Edit" {
@@ -49,6 +53,17 @@ struct SequenceFacts {
             {
                 talksToRemoteHost = true
             }
+        }
+    }
+
+    /// Tools that replace a whole file. Codex's `apply_patch` shares the `Write`
+    /// family name but edits in place, so it is not one of them.
+    private static let wholeFileWriteTools: Set<String> = ["write", "write_file", "create_file", "create"]
+
+    /// The `*** Delete File:` entries of a Codex patch.
+    private static func patchDeletes(in patch: String) -> Int {
+        patch.split(whereSeparator: \.isNewline).count {
+            $0.trimmingCharacters(in: .whitespaces).hasPrefix("*** Delete File:")
         }
     }
 

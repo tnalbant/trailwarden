@@ -70,7 +70,7 @@ donc aucun vrai projet n'y apparaît.
 - **Modes de session** — un badge indique qu'une session s'est exécutée Sans surveillance, dans un Bac à sable ou en Auto (le mode habituel n'en montre aucun) ; Aperçu donne la part des sessions exécutées sans surveillance.
 - **Et maintenant ?** — chaque constat s'accompagne d'étapes simples pour se remettre, certaines avec une commande à copier. Trailwarden ne les exécute jamais.
 - **Enchaînements** — un secret lu puis envoyé vers un hôte non local, une rafale de suppressions, des déplacements répétés au même endroit : des avertissements dans une session, jamais une notification.
-- **Session terminée (désactivé par défaut)** — Réglages › Veille en direct › « Me prévenir quand une longue session se termine » : une note quand une session sans surveillance de 30 minutes ou plus devient silencieuse, avec ses commandes, fichiers modifiés, avertissements et un coût estimé.
+- **Session terminée (désactivé par défaut)** — Réglages › Veille en direct › « Me prévenir quand une longue session se termine » : une note quand une session sans surveillance d'au moins 30 minutes et 50 actions est silencieuse depuis 10 minutes, avec ses commandes, fichiers modifiés, avertissements et un coût estimé.
 - **Un thème macOS** — Réglages › Apparence › Thème : Papier (par défaut) ou macOS, qui suit ta couleur d'accentuation et « Augmenter le contraste ».
 - **Veille en direct** — FSEvents prévient Trailwarden dès qu'un agent ajoute des lignes à sa
   transcription ; les nouvelles lignes sont analysées, les règles s'exécutent, et un constat

@@ -70,7 +70,7 @@ quindi non compare nessun progetto reale.
 - **Modalità di sessione** — un badge mostra se una sessione è stata eseguita Senza supervisione, in una Sandbox o in Auto (la modalità abituale non ne mostra); Analisi indica la quota di sessioni eseguite senza supervisione.
 - **E ora?** — ogni rilevamento ha passi semplici per rimediare, alcuni con un comando da copiare. Trailwarden non li esegue mai.
 - **Sequenze** — un segreto letto e poi inviato a un host non locale, una raffica di eliminazioni, spostamenti ripetuti nello stesso posto: avvisi dentro una sessione, mai una notifica.
-- **Sessione conclusa (disattivato di default)** — Impostazioni › Guardia live › "Avvisami quando finisce una sessione lunga": una nota quando una sessione senza supervisione di 30 minuti o più si ferma, con comandi, file modificati, avvisi e un costo stimato.
+- **Sessione conclusa (disattivato di default)** — Impostazioni › Guardia live › "Avvisami quando finisce una sessione lunga": una nota quando una sessione senza supervisione di almeno 30 minuti e 50 azioni resta ferma per 10 minuti, con comandi, file modificati, avvisi e un costo stimato.
 - **Un tema macOS** — Impostazioni › Aspetto › Tema: Carta (predefinito) o macOS, che segue il tuo colore d'accento e "Aumenta contrasto".
 - **Guardia live**: FSEvents segnala a Trailwarden il momento in cui un agente aggiunge righe alla propria
   trascrizione; le nuove righe vengono analizzate, le regole girano e una segnalazione

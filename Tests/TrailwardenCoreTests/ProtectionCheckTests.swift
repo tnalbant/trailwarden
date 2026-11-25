@@ -495,11 +495,15 @@ final class ProtectionCheckTests: XCTestCase {
             finding("3", "git push --force origin main"),
             finding("4", "ls -la", severity: .warn),
             finding("5", "echo token", rule: "R29"),
-            finding("6", "sudo")
+            finding("6", "sudo"),
+            // The words that matter are the first part that does something.
+            finding("7", "cd /Users/demo/app && rm -rf build"),
+            finding("8", "pushd /Users/demo/app; DEBUG=1 && git reset --hard HEAD"),
+            finding("9", "cd /Users/demo/app")
         ]
         XCTAssertEqual(
             ProtectionCheck.suggestion(from: findings, agent: .claudeCode),
-            ["Bash(rm -rf:*)", "Bash(git push:*)", "Bash(sudo:*)"])
+            ["Bash(rm -rf:*)", "Bash(git push:*)", "Bash(sudo:*)", "Bash(git reset:*)"])
         XCTAssertEqual(
             ProtectionCheck.suggestion(from: findings, agent: .gemini), [])
         XCTAssertEqual(ProtectionCheck.suggestion(from: findings, agent: .codex), [])

@@ -35,9 +35,11 @@ public enum ProtectionCheck {
     }
 
     /// Deny entries that would have stopped what these critical findings did.
-    /// Claude: `Bash(<first two words>:*)`; Gemini: `run_shell_command(<first two words>)`.
-    /// Codex has no deny list. Deduplicated, in the order first seen. Only text:
-    /// Trailwarden never writes it into an agent's settings.
+    /// Claude: `Bash(<first two words>:*)`; Gemini: `run_shell_command(<first two words>)`,
+    /// the words taken from the first part of the command that does something
+    /// (not `cd`/`pushd`, not a bare `NAME=value`). Codex has no deny list.
+    /// Deduplicated, in the order first seen. Only text: Trailwarden never
+    /// writes it into an agent's settings.
     public static func suggestion(from findings: [Event], agent: Agent) -> [String] {
         guard agent == .claudeCode || agent == .gemini else { return [] }
         var seen = Set<String>()
@@ -46,16 +48,35 @@ public enum ProtectionCheck {
             where event.agent == agent && event.activeRisk.contains(where: isCatalogueCritical)
         {
             guard RuleEngine.canonicalTool(event.tool) == "Bash",
-                  let command = event.command else { continue }
-            let words = RuleEngine.normalizedCommand(command).split(separator: " ").prefix(2)
-            guard !words.isEmpty else { continue }
-            let prefix = words.joined(separator: " ")
+                  let command = event.command,
+                  let words = actingWords(of: command) else { continue }
+            let prefix = words.prefix(2).joined(separator: " ")
             let entry = agent == .claudeCode ? "Bash(\(prefix):*)" : "run_shell_command(\(prefix))"
             if seen.insert(entry).inserted {
                 result.append(entry)
             }
         }
         return result
+    }
+
+    /// The words of the first part of `command` that acts: parts that only change
+    /// folder or set a variable are skipped, and heredoc bodies are not parts.
+    private static func actingWords(of command: String) -> [Substring]? {
+        let parts = RuleEngine.splitCommandParts(RuleEngine.withoutHeredocBodies(command))
+        for part in parts {
+            let words = RuleEngine.normalizedCommand(part.body)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "( "))
+                .split(separator: " ")
+            guard let first = words.first, !["cd", "pushd"].contains(first),
+                  !words.allSatisfy(isAssignment) else { continue }
+            return words
+        }
+        return nil
+    }
+
+    private static func isAssignment(_ word: Substring) -> Bool {
+        guard let equals = word.firstIndex(of: "="), equals != word.startIndex else { return false }
+        return word[..<equals].allSatisfy { $0 == "_" || $0.isLetter || $0.isNumber }
     }
 
     /// A finding of the command rules (R1 to R28), not R29 or R30.

@@ -6,7 +6,7 @@ Check that your protections held, and know what to do when they did not. This re
 ## New
 
 - **"Your protection did not apply" (R30).** Trailwarden reads the deny lists you set (Claude Code `permissions.deny`, Gemini CLI tool exclusions) and keeps a redacted snapshot of what was in effect and when. If an agent ran something that list should have stopped, and the entry is known to have been in effect at that time, the finding is critical and notifies by default. A refused or failed call never counts; when in doubt, there is no finding. An allowance silences it. Codex has no deny list, so it has no R30.
-- **A suggested deny list.** Critical R30 findings produce "Suggested deny list": entries you can copy into your Claude Code settings. Trailwarden shows the text and never edits the file.
+- **A suggested deny list.** Insights builds "Suggested deny list" from the critical command-rule findings (R1 to R28) of Claude Code in the chosen period: entries you can copy into your Claude Code settings. Trailwarden shows the text and never edits the file. To have the agent itself prevent such things, use its own sandbox or auto mode.
 - **Session modes.** A badge shows a session that ran Unattended, in a Sandbox or on Auto (the usual mode shows none). The strongest mode seen in the session wins. Insights says what share of sessions, among those with a known mode, ran unattended. Gemini CLI shows no mode yet.
 - **"What now?" for every rule.** Each finding comes with plain steps to recover: git commands to run in the project folder, Time Machine snapshots, unloading a LaunchAgent (a LaunchDaemon says it needs administrator rights), rotating a leaked key. Some steps have a command with Copy. Trailwarden never runs them.
 - **Risky sequences.** R31: a secret was read, then a network command to a non-local host within 10 minutes. R32: 20 or more deletes or overwrites within 5 minutes. R33: 3 or more `mv` to the same target within 10 minutes. They warn and never notify.
@@ -30,6 +30,7 @@ Release checklist. None of this can run in CI; go through it once on a real Mac 
 - **Session mode badges.** In the sidebar, and the unattended share line in Insights.
 - **Recovery steps.** The "What now?" Copy buttons copy the right text; VoiceOver reads the "What now?" section in a sensible order.
 - **Session-ended note.** With the setting on, one note for a long unattended session; with it off, none. Starting and stopping the live guard never hangs.
+- **Live guard off during a catch-up.** Start the app on a large index so the live guard has a big catch-up to do, then switch the live guard off while it runs: the window stays responsive and the switch takes effect without a freeze.
 - **macOS theme.** With "Increase contrast" and a non-default accent colour, including a light one such as yellow for accent-coloured text. Switching theme updates the main window and the menu bar at once (the Prices window on its next open).
 
 # Trailwarden 0.4.0

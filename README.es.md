@@ -70,7 +70,7 @@ así que no aparece ningún proyecto real.
 - **Modos de sesión** — una insignia muestra si una sesión se ejecutó Sin supervisión, en un Sandbox o en Auto (el modo habitual no muestra ninguna); Panorama indica qué parte de las sesiones se ejecutó sin supervisión.
 - **¿Y ahora qué?** — cada hallazgo trae pasos sencillos para recuperarte, algunos con un comando para copiar. Trailwarden nunca los ejecuta.
 - **Secuencias** — un secreto leído y enviado a un host no local, una ráfaga de borrados, movimientos repetidos al mismo sitio: avisos dentro de una sesión, nunca una notificación.
-- **Sesión terminada (desactivado por defecto)** — Ajustes › Vigía en vivo › "Avisarme cuando termine una sesión larga": una nota cuando una sesión sin supervisión de 30 minutos o más se queda en silencio, con sus comandos, archivos cambiados, avisos y un coste estimado.
+- **Sesión terminada (desactivado por defecto)** — Ajustes › Vigía en vivo › "Avisarme cuando termine una sesión larga": una nota cuando una sesión sin supervisión de al menos 30 minutos y 50 acciones lleva 10 minutos en silencio, con sus comandos, archivos cambiados, avisos y un coste estimado.
 - **Un tema de macOS** — Ajustes › Apariencia › Tema: Papel (por defecto) o macOS, que sigue tu color de énfasis y "Aumentar contraste".
 - **Vigía en vivo**: FSEvents avisa a Trailwarden en cuanto un agente añade algo a su
   transcripción; se analizan las líneas nuevas, se ejecutan las reglas y un hallazgo

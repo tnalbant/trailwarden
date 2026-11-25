@@ -69,7 +69,7 @@ so no real project appears in them.
 - **Session modes** — a badge shows a session that ran Unattended, in a Sandbox or on Auto (the usual mode shows none), and Insights says what share of sessions ran unattended.
 - **What now?** — every finding comes with plain steps to recover, some with a command to copy. Trailwarden never runs them.
 - **Sequences** — a secret read and then sent to a non-local host, a burst of deletes, repeated moves to one place: warnings inside a session, never a notification.
-- **Session finished (off by default)** — Settings › Live guard › "Tell me when a long session finishes": one note when an unattended session of 30 minutes or more goes quiet, with its commands, files changed, warnings and an estimated cost.
+- **Session finished (off by default)** — Settings › Live guard › "Tell me when a long session finishes": one note when an unattended session of at least 30 minutes and 50 actions has been quiet for 10 minutes, with its commands, files changed, warnings and an estimated cost.
 - **A macOS theme** — Settings › Appearance › Theme: Paper (the default) or macOS, which follows your accent colour and "Increase contrast".
 - **Live guard** — FSEvents tells Trailwarden the moment an agent appends to its
   transcript; the new lines are parsed, the rules run, and a critical finding

@@ -176,6 +176,37 @@ final class SequenceRulesTests: XCTestCase {
         XCTAssertEqual(hits(reads + writes).map(\.eventID), ["w19"])
     }
 
+    func testPatchesAreEditsNotOverwritesOnlyDeletedFilesCount() {
+        let reads = (0 ..< 25).map { event(
+            "r\($0)",
+            at: Double($0),
+            tool: "Read",
+            paths: ["/Users/demo/app/old\($0).swift"]) }
+        let patches = (0 ..< 25).map { index in
+            let path = "/Users/demo/app/old\(index).swift"
+            return event(
+                "p\(index)",
+                at: 30 + Double(index),
+                tool: "apply_patch",
+                command: "*** Begin Patch\n*** Update File: \(path)\n@@\n-a\n+b\n*** End Patch",
+                paths: [path])
+        }
+        XCTAssertTrue(hits(reads + patches).isEmpty)
+
+        // A patch that deletes files counts each `*** Delete File:` entry.
+        let deleting = (0 ..< 2).map { index in
+            event(
+                "x\(index)",
+                at: 60 + Double(index),
+                tool: "apply_patch",
+                command: "*** Begin Patch\n" + (0 ..< 10)
+                    .map { "*** Delete File: /Users/demo/app/gone\(index)-\($0).swift\n" }
+                    .joined() + "*** End Patch",
+                paths: (0 ..< 10).map { "/Users/demo/app/gone\(index)-\($0).swift" })
+        }
+        XCTAssertEqual(hits(reads + patches + deleting).map(\.eventID), ["x1"])
+    }
+
     // MARK: - R33
 
     func testThreeMovesToOneTarget() {

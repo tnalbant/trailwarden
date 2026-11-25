@@ -14,9 +14,11 @@ import Foundation
 ///   goes on the network command, once per run of reads (the reads are used up).
 /// - R32: 20 or more deletes or overwrites within 5 minutes. A unit is one
 ///   target of `rm`/`rmdir`/`unlink`/`trash`/`shred`/`srm`, one path of a delete
-///   tool, or one `Write` over a path the session had already touched (read,
-///   written or edited earlier in the loaded events: a path that was never
-///   seen may be new, so it does not count). The hit goes on the event that
+///   tool, one `*** Delete File:` entry of a Codex patch, or one whole-file
+///   write (`Write`, `write_file`, `create_file`, `create`, `write`) over a path
+///   the session had already touched (read, written or edited earlier in the
+///   loaded events: a path that was never seen may be new, so it does not
+///   count). A patch's other entries are edits, not overwrites. The hit goes on the event that
 ///   reaches 20; the count then starts over.
 /// - R33: 3 or more `mv` commands with the same destination within 10 minutes.
 ///   The hit goes on the third; that destination then starts over.
