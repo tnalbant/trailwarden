@@ -53,6 +53,13 @@ enum TimelineWindow: String, CaseIterable, Identifiable {
     }
 }
 
+/// How a selected session reads: as turns (prompt, actions, reply) or as the
+/// flat event stream with counters, which is the "Raw stream" chip.
+enum TimelineViewMode {
+    case turns
+    case raw
+}
+
 /// Paged event list behind the timeline. Every query runs on the main actor
 /// against one connection; a page is 200 rows, which keeps the first paint fast
 /// on the 24k-event index this machine produces.
@@ -61,7 +68,12 @@ final class TimelineModel: ObservableObject {
     static let pageSize = 200
 
     @Published var selection: TimelineSelection = .all {
-        didSet { reload() }
+        didSet {
+            if selection != oldValue {
+                expandedTurns = []
+            }
+            reload()
+        }
     }
 
     @Published var window: TimelineWindow = .month {
@@ -80,6 +92,28 @@ final class TimelineModel: ObservableObject {
     @Published var showRawEvents = false {
         didSet { reload() }
     }
+
+    /// Turns are the default way to read one session; the raw chip switches to
+    /// the flat stream.
+    var viewMode: TimelineViewMode {
+        showRawEvents ? .raw : .turns
+    }
+
+    /// Turns apply to a single session only; "All" and project scopes keep the
+    /// digest-style stream. A findings-only filter leaves no prompts to group by.
+    var showsTurns: Bool {
+        if case .session = selection {
+            return viewMode == .turns && !findingsOnly
+        }
+        return false
+    }
+
+    /// The loaded session as turns, oldest first. Empty unless `showsTurns`.
+    @Published private(set) var turns: [Turn] = []
+
+    /// Turns whose actions are open. Kept here because the list is lazy and
+    /// forgets view state of rows that scroll away.
+    @Published var expandedTurns: Set<String> = []
 
     @Published var search = "" {
         didSet {
@@ -130,7 +164,9 @@ final class TimelineModel: ObservableObject {
             projects = try store.projects()
             sessions = try store.sessions()
             total = try store.eventCount(matching: makeQuery(offset: 0, paged: false))
-            events = try store.events(matching: makeQuery(offset: 0))
+            // Turns need the whole session, not the newest page.
+            events = try store.events(matching: makeQuery(offset: 0, paged: !showsTurns))
+            turns = showsTurns ? Turns.build(events.reversed()) : []
             // Open on something rather than an empty panel; a selection the user
             // made and that is still in the page survives a reload.
             if selectedEventID == nil || !events.contains(where: { $0.id == selectedEventID }) {
@@ -157,6 +193,9 @@ final class TimelineModel: ObservableObject {
         do {
             let more = try store.events(matching: makeQuery(offset: events.count))
             events.append(contentsOf: more)
+            if showsTurns {
+                turns = Turns.build(events.reversed())
+            }
         } catch {
             errorMessage = TechnicalDetails.errorText(error)
         }
@@ -183,6 +222,10 @@ final class TimelineModel: ObservableObject {
             }
             guard let self, !Task.isCancelled,
                   events.contains(where: { $0.id == eventID }) else { return }
+            // An action inside a collapsed turn has to be opened to be seen.
+            if showsTurns, let turn = turns.first(where: { $0.actions.contains { $0.id == eventID } }) {
+                expandedTurns.insert(turn.id)
+            }
             selectedEventID = eventID
             scrollTarget = eventID
         }

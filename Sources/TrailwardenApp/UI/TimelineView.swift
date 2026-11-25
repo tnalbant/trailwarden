@@ -326,7 +326,8 @@ struct TimelineView: View {
     /// loading the next page when moving down from the last row, and keeps
     /// the new row on screen.
     private func moveSelection(_ delta: Int, proxy: ScrollViewProxy) -> KeyPress.Result {
-        guard !model.events.isEmpty else { return .ignored }
+        // Arrow keys step through the flat stream; turns are opened with the pointer.
+        guard !model.events.isEmpty, !model.showsTurns else { return .ignored }
         var events = model.events
         let current = events.firstIndex { $0.id == model.selectedEventID }
         if delta > 0, let current, current == events.count - 1 {
@@ -352,7 +353,10 @@ struct TimelineView: View {
     private var listContent: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(model.events) { event in
+                if model.showsTurns {
+                    turnRows
+                }
+                ForEach(model.showsTurns ? [] : model.events) { event in
                     EventRowView(event: event, selected: model.selectedEventID == event.id)
                         .id(event.id)
                         .onTapGesture {
@@ -378,6 +382,27 @@ struct TimelineView: View {
         // paper background, which is what made the list look like a different
         // surface than the detail beside it.
         .background(Tokens.Palette.paper)
+    }
+
+    private var turnRows: some View {
+        ForEach(model.turns) { turn in
+            TurnView(
+                turn: turn,
+                expanded: model.expandedTurns.contains(turn.id),
+                selectedID: model.selectedEventID,
+                onToggle: {
+                    if model.expandedTurns.contains(turn.id) {
+                        model.expandedTurns.remove(turn.id)
+                    } else {
+                        model.expandedTurns.insert(turn.id)
+                    }
+                },
+                onSelect: { event in
+                    model.selectedEventID = event.id
+                    focusedPane = .list
+                })
+            Hairline()
+        }
     }
 
     private var detailPlaceholder: some View {

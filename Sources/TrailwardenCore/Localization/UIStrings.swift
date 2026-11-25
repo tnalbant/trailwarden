@@ -127,6 +127,9 @@ public enum UIString: String, CaseIterable, Sendable {
     // Outside the project folder
     case sideEffectsTitle, sideEffectLaunchItem, sideEffectCron, sideEffectShellStartup
     case sideEffectSecretsFolder, sideEffectAgentSettings, sideEffectGlobalInstall, sideEffectDeleteOutside
+    // Conversation view
+    case turnYou, turnAgent, turnNoPrompt, turnActions, turnActionOne, turnCommands, turnCommandOne
+    case turnReads, turnReadOne, turnFindings, turnFindingOne, turnExpand, turnCollapse
 }
 
 public enum UITranslations {
@@ -487,6 +490,19 @@ public enum UITranslations {
         .sideEffectSecretsFolder: "Secrets folder",
         .sideEffectAgentSettings: "Agent settings",
         .sideEffectGlobalInstall: "Global install",
-        .sideEffectDeleteOutside: "Deleted outside project"
+        .sideEffectDeleteOutside: "Deleted outside project",
+        .turnYou: "You",
+        .turnAgent: "Agent",
+        .turnNoPrompt: "Before the first prompt",
+        .turnActions: "%d actions",
+        .turnActionOne: "1 action",
+        .turnCommands: "%d commands",
+        .turnCommandOne: "1 command",
+        .turnReads: "%d reads",
+        .turnReadOne: "1 read",
+        .turnFindings: "%d findings",
+        .turnFindingOne: "1 finding",
+        .turnExpand: "Show actions",
+        .turnCollapse: "Hide actions"
     ]
 }

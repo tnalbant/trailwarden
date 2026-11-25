@@ -364,6 +364,19 @@ extension UITranslations {
         .sideEffectSecretsFolder: "Gizli anahtar klasörü",
         .sideEffectAgentSettings: "Ajan ayarları",
         .sideEffectGlobalInstall: "Genel kurulum",
-        .sideEffectDeleteOutside: "Proje dışında silme"
+        .sideEffectDeleteOutside: "Proje dışında silme",
+        .turnYou: "Sen",
+        .turnAgent: "Ajan",
+        .turnNoPrompt: "İlk istemden önce",
+        .turnActions: "%d eylem",
+        .turnActionOne: "1 eylem",
+        .turnCommands: "%d komut",
+        .turnCommandOne: "1 komut",
+        .turnReads: "%d okuma",
+        .turnReadOne: "1 okuma",
+        .turnFindings: "%d bulgu",
+        .turnFindingOne: "1 bulgu",
+        .turnExpand: "Eylemleri göster",
+        .turnCollapse: "Eylemleri gizle"
     ]
 }

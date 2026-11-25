@@ -140,7 +140,14 @@ public struct CodexParser: AgentParser {
                         if role == "user" {
                             collector.firstMessage(text, session: sessionId)
                         }
-                        add(.message, preview: text, role: role == "user" ? .user : .assistant)
+                        // A missing role is an assistant message; "system", "tool"
+                        // and the like are neither side of the conversation.
+                        let messageRole: MessageRole? = switch role {
+                        case "user": .user
+                        case "assistant": .assistant
+                        default: nil
+                        }
+                        add(.message, preview: text, role: messageRole)
                     }
 
                 case "reasoning":

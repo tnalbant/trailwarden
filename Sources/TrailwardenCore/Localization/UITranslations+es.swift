@@ -364,6 +364,19 @@ extension UITranslations {
         .sideEffectSecretsFolder: "Carpeta de secretos",
         .sideEffectAgentSettings: "Ajustes del agente",
         .sideEffectGlobalInstall: "Instalación global",
-        .sideEffectDeleteOutside: "Borrado fuera del proyecto"
+        .sideEffectDeleteOutside: "Borrado fuera del proyecto",
+        .turnYou: "Tú",
+        .turnAgent: "Agente",
+        .turnNoPrompt: "Antes del primer mensaje",
+        .turnActions: "%d acciones",
+        .turnActionOne: "1 acción",
+        .turnCommands: "%d comandos",
+        .turnCommandOne: "1 comando",
+        .turnReads: "%d lecturas",
+        .turnReadOne: "1 lectura",
+        .turnFindings: "%d hallazgos",
+        .turnFindingOne: "1 hallazgo",
+        .turnExpand: "Mostrar acciones",
+        .turnCollapse: "Ocultar acciones"
     ]
 }

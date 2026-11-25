@@ -78,6 +78,21 @@ final class MessageRoleTests: XCTestCase {
         XCTAssertEqual(roles(both), [.user, .assistant], "developer text is skipped")
     }
 
+    func testCodexOtherRolesCarryNoRole() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rollout-2026-11-14T09-00-00-3f2a1c8e-7b4d-4a11-9c2e-1f0b6d5a8e35.jsonl")
+        cleanup.append(url)
+        let lines = [
+            #"{"timestamp":"2026-11-14T09:00:01.000Z","type":"response_item","payload":{"type":"message","role":"system","content":[{"type":"input_text","text":"sys"}]}}"#,
+            #"{"timestamp":"2026-11-14T09:00:02.000Z","type":"response_item","payload":{"type":"message","role":"tool","content":[{"type":"output_text","text":"out"}]}}"#,
+            #"{"timestamp":"2026-11-14T09:00:03.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hello"}]}}"#,
+            #"{"timestamp":"2026-11-14T09:00:04.000Z","type":"response_item","payload":{"type":"message","content":[{"type":"output_text","text":"no role"}]}}"#
+        ]
+        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        let events = try CodexParser().parse(file: url).events
+        XCTAssertEqual(roles(events), [nil, nil, .assistant, .assistant], "only user and assistant are roles")
+    }
+
     func testGeminiRoles() throws {
         let events = try GeminiCLIParser()
             .parse(file: fixture("gemini/session-2026-06-02T17-32-test.json")).events
