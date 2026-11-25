@@ -377,6 +377,7 @@ private struct LiveSection: View {
                 .font(Tokens.Typography.font(.caption))
                 .foregroundStyle(Tokens.Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            SessionSummaryToggle(live: live)
             VStack(alignment: .leading, spacing: 4) {
                 Toggle(isOn: opensAtLogin) {
                     Text(L(.loginItemTitle))

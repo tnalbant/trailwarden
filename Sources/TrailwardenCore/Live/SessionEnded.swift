@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+import Foundation
+
+/// What an agent got done in one long, unattended stretch: the numbers behind
+/// the optional "session finished" note.
+public struct SessionEndedSummary: Sendable, Equatable {
+    public let sessionID: String
+    public let agent: Agent
+    public let commands: Int
+    public let filesChanged: Int
+    public let warnings: Int
+    public let criticals: Int
+    /// The estimated API-equivalent dollars; nil when nothing could be priced.
+    public let cost: Double?
+    /// The newest event the summary covers: what `markNotified` records.
+    public let lastEventTs: Date?
+
+    public init(
+        sessionID: String,
+        agent: Agent,
+        commands: Int,
+        filesChanged: Int,
+        warnings: Int,
+        criticals: Int,
+        cost: Double?,
+        lastEventTs: Date? = nil)
+    {
+        self.sessionID = sessionID
+        self.agent = agent
+        self.commands = commands
+        self.filesChanged = filesChanged
+        self.warnings = warnings
+        self.criticals = criticals
+        self.cost = cost
+        self.lastEventTs = lastEventTs
+    }
+
+    /// "Codex finished" and "412 commands · 23 files changed · 1 warning · ≈ $3.10".
+    /// A part with a count of zero is left out, and so is an unknown cost.
+    public func text(_ localizer: Localizer) -> (title: String, body: String) {
+        func count(_ number: Int, one: UIString, many: UIString) -> String {
+            number == 1 ? localizer.text(one) : localizer.format(many, number)
+        }
+        var parts: [String] = []
+        if commands > 0 {
+            parts.append(count(commands, one: .turnCommandOne, many: .turnCommands))
+        }
+        if filesChanged > 0 {
+            parts.append(count(filesChanged, one: .sessionEndedFileOne, many: .sessionEndedFiles))
+        }
+        if criticals > 0 {
+            parts.append(count(criticals, one: .sessionEndedCriticalOne, many: .sessionEndedCriticals))
+        }
+        if warnings > 0 {
+            parts.append(count(warnings, one: .sessionEndedWarningOne, many: .sessionEndedWarnings))
+        }
+        if let cost {
+            parts.append(localizer.format(.sessionEndedCost, Self.dollars(cost)))
+        }
+        return (
+            localizer.format(.sessionEndedTitle, agent.displayName),
+            parts.isEmpty ? localizer.format(.turnCommands, 0) : parts.joined(separator: " · "))
+    }
+
+    /// Whole dollars from $100, cents below, a cent floor under that: the same
+    /// rounding the usage screen uses.
+    static func dollars(_ value: Double) -> String {
+        let locale = Locale(identifier: "en_US")
+        switch value {
+        case 100...:
+            return "$" + value.formatted(.number.precision(.fractionLength(0)).locale(locale))
+        case 0.01...:
+            return "$" + value.formatted(.number.precision(.fractionLength(2)).locale(locale))
+        case 0:
+            return "$0"
+        default:
+            return "<$0.01"
+        }
+    }
+}
+
+/// Finds the sessions worth a "finished" note. Nothing here posts anything;
+/// the app asks, posts, and then records that it did.
+public enum SessionEnded {
+    /// A session must have run at least this long ...
+    static let minimumDuration: TimeInterval = 30 * 60
+    /// ... done at least this many things ...
+    static let minimumActions = 50
+    /// ... and have been quiet for this long.
+    static let quietFor: TimeInterval = 10 * 60
+    /// A person who wrote anything in the last stretch of work was watching.
+    static let watchedWindow: TimeInterval = 20 * 60
+    /// Only sessions that went quiet within this long are looked at, so a check
+    /// every minute never reads old history. A session that has been quiet for
+    /// longer than this and was never announced stays unannounced: the note is
+    /// news, not a record.
+    static let horizon: TimeInterval = 24 * 60 * 60
+
+    static func key(_ sessionID: String) -> String {
+        "summary.notified.\(sessionID)"
+    }
+
+    /// The summaries that are due at `now`. A session that was announced is due
+    /// again only for work after the point it covered, and only when that work
+    /// is itself long enough and has gone quiet.
+    public static func due(
+        store: EventStore,
+        now: Date,
+        prices: PriceTable) throws -> [SessionEndedSummary]
+    {
+        let candidates = try store.prepareRowStatement("""
+        SELECT id FROM sessions
+        WHERE ended_at >= ? AND ended_at <= ? AND ended_at - started_at >= ?
+        """)
+        try candidates.bind([
+            .double(now.addingTimeInterval(-horizon).timeIntervalSince1970),
+            .double(now.addingTimeInterval(-quietFor).timeIntervalSince1970),
+            .double(minimumDuration)
+        ])
+        var ids: [String] = []
+        while try candidates.step() {
+            if let id = candidates.text(0) {
+                ids.append(id)
+            }
+        }
+        return try ids.sorted().compactMap { try summary(for: $0, store: store, prices: prices) }
+    }
+
+    /// Records that the note for everything up to `lastEventTs` was posted.
+    public static func markNotified(_ id: String, lastEventTs: Date, store: EventStore) throws {
+        try store.setMetaValue(String(lastEventTs.timeIntervalSince1970), for: key(id))
+    }
+
+    /// Records that `summary` was posted, so it is not due again until the agent
+    /// works and goes quiet once more.
+    public static func markNotified(_ summary: SessionEndedSummary, store: EventStore) throws {
+        guard let last = summary.lastEventTs else { return }
+        try markNotified(summary.sessionID, lastEventTs: last, store: store)
+    }
+
+    private static func summary(
+        for sessionID: String,
+        store: EventStore,
+        prices: PriceTable) throws -> SessionEndedSummary?
+    {
+        let covered = try store.metaValue(key(sessionID)).flatMap(Double.init) ?? -.infinity
+        let statement = try store.prepareRowStatement("""
+        SELECT \(EventStore.eventColumnsWithoutRaw) FROM events
+        WHERE session_id = ? AND ts > ?
+        ORDER BY ts ASC, id ASC
+        """)
+        try statement.bind([.text(sessionID), .double(covered)])
+        var events: [Event] = []
+        while try statement.step() {
+            if let event = EventStore.event(from: statement) {
+                events.append(event)
+            }
+        }
+        guard let first = events.first?.ts, let last = events.last?.ts,
+              let agent = events.first?.agent,
+              last.timeIntervalSince(first) >= minimumDuration else { return nil }
+        let watchedFrom = last.addingTimeInterval(-watchedWindow)
+        guard !events.contains(where: { $0.role == .user && $0.ts >= watchedFrom }) else { return nil }
+
+        var actions = 0, commands = 0, warnings = 0, criticals = 0
+        var files = Set<String>()
+        for event in events {
+            for hit in event.activeRisk {
+                switch hit.severity {
+                case .critical: criticals += 1
+                case .warn: warnings += 1
+                case .info: break
+                }
+            }
+            guard event.kind == .toolCall || event.kind == .fileChange else { continue }
+            actions += 1
+            if EventPresentation.verb(for: event) == .ran {
+                commands += 1
+            }
+            if ChangeContext.isEdit(event) {
+                files.formUnion(event.paths.filter { !$0.isEmpty })
+            }
+        }
+        guard actions >= minimumActions else { return nil }
+
+        let usage = EventStore.modelUsage(of: events.filter { $0.kind == .tokenUsage })
+        let estimate = usage.isEmpty ? nil : prices.estimate(usage)
+        return SessionEndedSummary(
+            sessionID: sessionID,
+            agent: agent,
+            commands: commands,
+            filesChanged: files.count,
+            warnings: warnings,
+            criticals: criticals,
+            cost: estimate.flatMap { $0.pricedTokens > 0 ? $0.dollars : nil },
+            lastEventTs: last)
+    }
+}

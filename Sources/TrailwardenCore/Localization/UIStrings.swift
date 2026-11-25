@@ -136,6 +136,10 @@ public enum UIString: String, CaseIterable, Sendable {
     case turnYou, turnAgent, turnNoPrompt, turnActions, turnActionOne, turnCommands, turnCommandOne
     case turnReads, turnReadOne, turnFindings, turnFindingOne, turnExpand, turnCollapse
     case turnsCapped, turnsLoadEarlier
+    // Session-ended summary
+    case sessionEndedTitle, sessionEndedFiles, sessionEndedFileOne, sessionEndedWarnings
+    case sessionEndedWarningOne, sessionEndedCriticals, sessionEndedCriticalOne, sessionEndedCost
+    case sessionSummaryToggle, sessionSummaryHint
     // Quota and cost
     case insightsTab, sessionsTab, reportTitleAll, usageSummaryAll
     case quotaTitle, quotaFromTranscripts, quotaPrimary, quotaSecondary, quotaLimitReached
@@ -526,6 +530,16 @@ public enum UITranslations {
         .turnCollapse: "Hide actions",
         .turnsCapped: "Showing the newest %d of %d events",
         .turnsLoadEarlier: "Load earlier",
+        .sessionEndedTitle: "%@ finished",
+        .sessionEndedFiles: "%d files changed",
+        .sessionEndedFileOne: "1 file changed",
+        .sessionEndedWarnings: "%d warnings",
+        .sessionEndedWarningOne: "1 warning",
+        .sessionEndedCriticals: "%d critical findings",
+        .sessionEndedCriticalOne: "1 critical finding",
+        .sessionEndedCost: "≈ %@",
+        .sessionSummaryToggle: "Tell me when a long session finishes",
+        .sessionSummaryHint: "Off by default. One note when an agent has worked unattended for 30 minutes or more and goes quiet.",
         .quotaTitle: "Usage allowance",
         .quotaFromTranscripts: "from transcripts, estimated",
         .quotaPrimary: "Short window",

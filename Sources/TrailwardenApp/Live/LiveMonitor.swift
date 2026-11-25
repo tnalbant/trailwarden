@@ -17,6 +17,8 @@ import UserNotifications
 final class LiveMonitor: ObservableObject {
     static let enabledKey = "trailwarden.live.enabled"
     static let thresholdKey = "trailwarden.live.threshold"
+    /// Off unless the reader turns it on; never registered as a default.
+    nonisolated static let sessionSummaryKey = "trailwarden.sessionSummary.enabled"
 
     /// Notification categories: the answer buttons of a finding. A finding with no
     /// project folder gets no "expected in this project" button.
@@ -172,6 +174,7 @@ private final class LiveWorker: @unchecked Sendable {
     private let rules = CurrentRules()
     private let lock = NSLock()
     private let protection = ProtectionJudge()
+    private var summaryTimer: DispatchSourceTimer?
 
     init(databaseURL: URL, threshold: Severity, didPass: @escaping @Sendable () -> Void) {
         self.databaseURL = databaseURL
@@ -216,12 +219,75 @@ private final class LiveWorker: @unchecked Sendable {
         }
         guard watcher.start() else { return false }
         self.watcher = watcher
+        startSummaryTimer()
         return true
     }
 
     func stop() {
         watcher?.stop()
         watcher = nil
+        summaryTimer?.cancel()
+        summaryTimer = nil
+    }
+
+    /// A session goes quiet without writing anything, so the check cannot wait
+    /// for a pass: once a minute it looks again.
+    private func startSummaryTimer() {
+        let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+        timer.schedule(deadline: .now() + 60, repeating: 60, leeway: .seconds(5))
+        timer.setEventHandler { [weak self] in self?.checkSessionsEnded() }
+        timer.resume()
+        lock.lock()
+        summaryTimer = timer
+        lock.unlock()
+    }
+
+    /// The timer's entry point; a pass, which already holds the lock, calls
+    /// `checkSessionsEndedLocked` instead.
+    private func checkSessionsEnded() {
+        guard UserDefaults.standard.bool(forKey: LiveMonitor.sessionSummaryKey) else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        checkSessionsEndedLocked()
+    }
+
+    /// A note older than this is history: when the reader turns the setting on,
+    /// or the app starts after a long absence, yesterday's sessions are marked
+    /// as covered without a banner.
+    private static let freshNote: TimeInterval = 60 * 60
+
+    /// Posts one note for each session that just finished a long unattended run,
+    /// when the reader asked for them. Caller holds `lock`.
+    private func checkSessionsEndedLocked() {
+        guard UserDefaults.standard.bool(forKey: LiveMonitor.sessionSummaryKey), let store else { return }
+        do {
+            let now = Date()
+            let due = try SessionEnded.due(store: store, now: now, prices: PriceTable.load().table)
+            for summary in due {
+                // Mark first: a note that fails to post is lost, a note that is
+                // posted twice is noise, and the second is the worse error.
+                try SessionEnded.markNotified(summary, store: store)
+                if let last = summary.lastEventTs, now.timeIntervalSince(last) <= Self.freshNote {
+                    Self.notify(ended: summary)
+                }
+            }
+        } catch {
+            NSLog("Trailwarden could not check for finished sessions: %@", String(describing: error))
+        }
+    }
+
+    private static func notify(ended summary: SessionEndedSummary) {
+        let text = summary.text(LocalizationStore.current)
+        let content = UNMutableNotificationContent()
+        content.title = text.title
+        content.body = text.body
+        content.threadIdentifier = summary.sessionID
+        content.userInfo = ["session": summary.sessionID]
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(
+                identifier: "ended-\(summary.sessionID)-\(Int(summary.lastEventTs?.timeIntervalSince1970 ?? 0))",
+                content: content,
+                trigger: nil))
     }
 
     private func pass(_ urls: [URL]) {
@@ -251,6 +317,7 @@ private final class LiveWorker: @unchecked Sendable {
         if report.eventsStored > 0 || !fresh.isEmpty {
             didPass()
         }
+        checkSessionsEndedLocked()
     }
 
     private static func notify(_ event: Event) {
