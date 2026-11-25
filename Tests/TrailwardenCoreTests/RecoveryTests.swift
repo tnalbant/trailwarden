@@ -33,6 +33,7 @@ final class RecoveryTests: XCTestCase {
         let ids = try allRuleIDs()
         XCTAssertTrue(ids.contains("R1") && ids.contains("R28") && ids.contains("R30"))
         for id in ids {
+            XCTAssertNotNil(RuleRecovery.table[id], "\(id) is missing from the recovery table")
             for language in AppLanguage.translated {
                 let steps = RuleRecovery.steps(forRule: id, language: language)
                 XCTAssertFalse(steps.isEmpty, "\(id)/\(language.rawValue) has no steps")
@@ -62,13 +63,15 @@ final class RecoveryTests: XCTestCase {
 
     func testFamiliesCarryTheirCommands() {
         let git = RuleRecovery.steps(forRule: "R10", language: .english).compactMap(\.command)
-        XCTAssertTrue(git.contains("git reflog") && git.contains("git status"))
+        XCTAssertTrue(git.contains("cd <cwd> && git reflog") && git.contains("cd <cwd> && git status"))
         XCTAssertTrue(RuleRecovery.steps(forRule: "R1", language: .english)
             .contains { $0.command == "tmutil listlocalsnapshots /" })
         XCTAssertTrue(RuleRecovery.steps(forRule: "R13", language: .english)
             .contains { $0.command == "launchctl bootout gui/$(id -u) <plist>" })
-        XCTAssertTrue(RuleRecovery.steps(forRule: "R9", language: .english)
-            .contains { $0.command == "git restore <path>" })
+        XCTAssertTrue(RuleRecovery.steps(forRule: "R10", language: .english)
+            .contains { $0.command == "cd <cwd> && git restore -- <path>" })
+        XCTAssertFalse(RuleRecovery.steps(forRule: "R9", language: .english)
+            .contains { $0.command?.contains("git restore") == true })
     }
 
     func testSecretStepsAreTextOnly() {
@@ -83,7 +86,7 @@ final class RecoveryTests: XCTestCase {
     func testProtectionRuleSendsYouToTheDenyList() {
         let steps = RuleRecovery.steps(forRule: "R30", language: .english)
         XCTAssertTrue(steps[0].text.contains("deny list"))
-        XCTAssertTrue(steps.contains { $0.command == "git status" })
+        XCTAssertTrue(steps.contains { $0.command == "cd <cwd> && git status" })
     }
 
     func testPlaceholdersAreFilled() {
@@ -125,7 +128,36 @@ final class RecoveryTests: XCTestCase {
         let both = event(risk: ["R9", "R10"], paths: ["a.txt"], cwd: "/Users/demo/dev/app")
         let steps = RuleRecovery.steps(for: both, localizer: Localizer(language: .english))
         XCTAssertEqual(Set(steps.map(\.text)).count, steps.count)
-        XCTAssertTrue(steps.contains { $0.command == "git restore a.txt" })
+        XCTAssertTrue(steps.contains { $0.command == "cd ~/dev/app && git restore -- a.txt" })
+    }
+
+    func testGitCommandsFailClosedWithoutAProject() {
+        let steps = RuleRecovery.steps(
+            for: event(risk: ["R10"], paths: ["a.txt"]),
+            localizer: Localizer(language: .english))
+        XCTAssertTrue(steps.compactMap(\.command).contains("cd <cwd> && git status"))
+    }
+
+    func testDaemonsGetTheirOwnStep() {
+        let localizer = Localizer(language: .english)
+        let daemon = event(risk: ["R13"], paths: ["/Library/LaunchDaemons/test.example.plist"])
+        let commands = RuleRecovery.steps(for: daemon, localizer: localizer).compactMap(\.command)
+        XCTAssertTrue(commands
+            .contains("sudo launchctl bootout system /Library/LaunchDaemons/test.example.plist"))
+        XCTAssertFalse(commands.contains { $0.contains("gui/") })
+        let agent = event(risk: ["R13"], paths: ["/Users/demo/Library/LaunchAgents/test.example.plist"])
+        let agentCommands = RuleRecovery.steps(for: agent, localizer: localizer).compactMap(\.command)
+        XCTAssertTrue(agentCommands.contains { $0.hasPrefix("launchctl bootout gui/") })
+        XCTAssertFalse(agentCommands.contains { $0.contains("sudo") })
+    }
+
+    func testUITabNameFollowsTheInterface() {
+        for language in AppLanguage.translated {
+            let tab = Localizer(language: language).text(.insightsTab)
+            let text = RuleRecovery.steps(forRule: "R30", language: language)[0].text
+            XCTAssertTrue(text.contains(tab), "\(language.rawValue) names the wrong tab")
+            XCTAssertFalse(text.contains("{insights}"))
+        }
     }
 
     func testNothingIsExecuted() throws {

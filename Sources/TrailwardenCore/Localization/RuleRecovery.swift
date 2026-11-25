@@ -75,7 +75,7 @@ public struct RecoveryStep: Sendable, Equatable {
 /// here, so it cannot differ between languages; the languages only supply the sentence.
 enum RecoveryStepID: String, CaseIterable, Sendable {
     case gitStatus, gitRestore, gitReflog, snapshots, backup
-    case launchBootout, launchInspect
+    case launchBootout, launchDaemon, launchInspect
     case rotateKey, providerDashboard, moveSecret
     case reviewRan, checkDenyList, shellFile, stopRemote, undoPermissions
     case securityStatus, ciReview, noticeTeam, cloudCheck, dbRestore
@@ -83,17 +83,18 @@ enum RecoveryStepID: String, CaseIterable, Sendable {
     /// Identical in every language. Nothing here prints a secret.
     var command: String? {
         switch self {
-        case .gitStatus: "git status"
-        case .gitRestore: "git restore <path>"
-        case .gitReflog: "git reflog"
+        case .gitStatus: "cd <cwd> && git status"
+        case .gitRestore: "cd <cwd> && git restore -- <path>"
+        case .gitReflog: "cd <cwd> && git reflog"
         case .snapshots: "tmutil listlocalsnapshots /"
         case .launchBootout: "launchctl bootout gui/$(id -u) <plist>"
+        case .launchDaemon: "sudo launchctl bootout system <plist>"
         case .launchInspect: "plutil -p <plist>"
         case .shellFile: "less <path>"
         case .stopRemote: "lsof -nP -iTCP -sTCP:LISTEN"
         case .undoPermissions: "ls -ld <path>"
         case .securityStatus: "spctl --status"
-        case .ciReview: "git log -p -3 -- <path>"
+        case .ciReview: "cd <cwd> && git log -p -3 -- <path>"
         default: nil
         }
     }
@@ -118,20 +119,28 @@ public enum RuleRecovery {
     }
 
     public static func steps(forRule id: String, language: AppLanguage) -> [RecoveryStep] {
-        let words = sentences(language)
-        return stepIDs(forRule: id).map { step in
-            RecoveryStep(text: words[step] ?? english[step] ?? step.rawValue, command: step.command)
-        }
+        stepIDs(forRule: id).map { step(for: $0, language: language) }
+    }
+
+    private static func step(for id: RecoveryStepID, language: AppLanguage) -> RecoveryStep {
+        let text = (sentences(language)[id] ?? english[id] ?? id.rawValue)
+            .replacingOccurrences(of: "{insights}", with: Localizer(language: language).text(.insightsTab))
+        return RecoveryStep(text: text, command: id.command)
     }
 
     /// Every step for the rules an event tripped, each only once, with the event's
-    /// own paths filled in.
+    /// own paths filled in. A LaunchDaemon gets the administrator step instead of
+    /// the per-user one, because `gui/<uid>` cannot unload a system daemon.
     public static func steps(for event: Event, localizer: Localizer) -> [RecoveryStep] {
+        let isDaemon = RecoveryStep.plistPath(in: event)?.contains("LaunchDaemons/") == true
         var seen = Set<String>()
         var result: [RecoveryStep] = []
         for hit in event.risk {
-            for step in steps(forRule: hit.ruleId, language: localizer.language) {
-                let filled = step.filled(for: event)
+            for id in stepIDs(forRule: hit.ruleId) {
+                if (id == .launchBootout && isDaemon) || (id == .launchDaemon && !isDaemon) {
+                    continue
+                }
+                let filled = step(for: id, language: localizer.language).filled(for: event)
                 if seen.insert(filled.text).inserted {
                     result.append(filled)
                 }
@@ -149,11 +158,11 @@ public enum RuleRecovery {
         "R6": [.undoPermissions, .reviewRan],
         "R7": [.reviewRan, .rotateKey, .providerDashboard],
         "R8": [.reviewRan, .gitStatus],
-        "R9": [.gitStatus, .gitRestore, .snapshots],
-        "R10": [.gitReflog, .snapshots, .gitStatus],
+        "R9": [.reviewRan, .snapshots, .backup],
+        "R10": [.gitReflog, .gitRestore, .snapshots, .gitStatus],
         "R11": [.reviewRan, .rotateKey],
         "R12": [.rotateKey, .providerDashboard, .reviewRan],
-        "R13": [.launchInspect, .launchBootout, .reviewRan],
+        "R13": [.launchInspect, .launchBootout, .launchDaemon, .reviewRan],
         "R14": [.shellFile, .reviewRan],
         "R15": [.reviewRan, .checkDenyList],
         "R16": [.reviewRan, .checkDenyList, .gitStatus],

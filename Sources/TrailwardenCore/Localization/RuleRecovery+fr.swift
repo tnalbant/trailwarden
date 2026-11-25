@@ -10,6 +10,7 @@ extension RuleRecovery {
         .backup: "Vérifiez qu'une sauvegarde récente existe avant de changer autre chose.",
         .launchBootout: "Arrêtez et déchargez l'élément d'arrière-plan. Supprimez ensuite le fichier plist si vous ne le "
             + "reconnaissez pas.",
+        .launchDaemon: "Pour un daemon système, il faut des droits d'administrateur (la commande utilise sudo). Déchargez-le puis supprimez le fichier plist si vous ne le reconnaissez pas.",
         .launchInspect: "Lisez ce que l'élément d'arrière-plan démarre.",
         .rotateKey: "Considérez la clé ou le mot de passe comme exposé : créez-en un nouveau et révoquez l'ancien. "
             + "Ne le réutilisez pas.",
@@ -17,7 +18,7 @@ extension RuleRecovery {
         .moveSecret: "Retirez le secret du fichier de réglages et donnez-le à l'agent comme variable d'environnement.",
         .reviewRan: "Lisez en entier la commande ou l'action de cette fenêtre. Si vous ne la vouliez pas, arrêtez la session.",
         .checkDenyList: "Ouvrez les réglages d'autorisation de l'agent et vérifiez que la liste d'interdiction contient "
-            + "l'entrée correspondante. Aperçus propose un bloc d'interdiction à copier.",
+            + "l'entrée correspondante. {insights} propose un bloc d'interdiction à copier.",
         .shellFile: "Lisez le fichier de démarrage et supprimez toute ligne que vous n'avez pas écrite.",
         .stopRemote: "Listez ce qui écoute des connexions et quittez ce que vous ne reconnaissez pas.",
         .undoPermissions: "Vérifiez les autorisations actuelles, puis remettez-les comme avant.",
