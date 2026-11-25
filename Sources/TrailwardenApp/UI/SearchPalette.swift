@@ -206,9 +206,9 @@ struct SearchPalette: View {
         .accessibilityLabel("\(title), \(hit.agent.displayName), \(time), \(hit.snippet)")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction(named: L(.paletteOpen)) { onOpen(hit) }
-        .accessibilityAction(named: L(.paletteResume)) {
+        .accessibilityActions {
             if let command = hit.resumeCommand {
-                copy(command, for: hit)
+                Button(L(.paletteResume)) { copy(command, for: hit) }
             }
         }
     }
