@@ -16,6 +16,7 @@ struct SettingsView: View {
     @AppStorage(QuotaPanelLine.settingKey) private var quotaPanelLine = false
     @AppStorage(AppearanceMode.storageKey) private var appearance = AppearanceMode.system.rawValue
     @AppStorage(TextSize.storageKey) private var textSize = TextSize.standard.rawValue
+    @AppStorage(Theme.storageKey) private var theme = Theme.paper.rawValue
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @AppStorage(RetentionChoice.storageKey) private var retentionStored = RetentionChoice.forever.rawValue
     @AppStorage(ArchiveSetting.enabledKey) private var archiveEnabled = false
@@ -109,6 +110,16 @@ struct SettingsView: View {
             Text(L(.appearanceHint))
                 .font(Tokens.Typography.font(.caption))
                 .foregroundStyle(Tokens.Palette.secondary)
+            SectionLabel(text: L(.themeSection))
+                .padding(.top, 4)
+            Picker(L(.themeSection), selection: $theme) {
+                ForEach(Theme.allCases, id: \.rawValue) { option in
+                    Text(ThemeStore.label(option)).tag(option.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 260)
             SectionLabel(text: L(.textSizeSection))
                 .padding(.top, 4)
             Picker(L(.textSizeSection), selection: $textSize) {

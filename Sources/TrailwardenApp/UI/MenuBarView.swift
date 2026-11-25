@@ -13,6 +13,7 @@ import TrailwardenCore
 /// the tool, the thing it touched, the time.
 struct MenuBarView: View {
     @AppStorage(TextSize.storageKey) private var textSize = TextSize.standard.rawValue
+    @AppStorage(Theme.storageKey) private var theme = Theme.paper.rawValue
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @AppStorage(TechnicalDetails.storageKey) private var technical = false
     @AppStorage(QuotaPanelLine.settingKey) private var quotaLine = false
@@ -73,7 +74,7 @@ struct MenuBarView: View {
             }
             footer
         }
-        .id(textSize)
+        .id("\(textSize)-\(theme)")
         .frame(width: Tokens.Metrics.panelWidth)
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)

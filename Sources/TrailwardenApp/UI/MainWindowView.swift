@@ -11,6 +11,7 @@ import TrailwardenCore
 /// menu next to the dashboard and a reader had to keep track of six things.
 struct MainWindowView: View {
     @AppStorage(TextSize.storageKey) private var textSize = TextSize.standard.rawValue
+    @AppStorage(Theme.storageKey) private var theme = Theme.paper.rawValue
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @ObservedObject var model: AppModel
     @ObservedObject var updates: UpdateChecker
@@ -39,7 +40,7 @@ struct MainWindowView: View {
             Hairline()
             content
         }
-        .id(textSize)
+        .id("\(textSize)-\(theme)")
         // Three columns need 200 + 400 + 340 plus two dividers. Below that the
         // split view squeezed them and the panes clipped their own content — the
         // sidebar cut on the left, timestamps losing their first digit.

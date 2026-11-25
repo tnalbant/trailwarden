@@ -70,7 +70,7 @@ struct OnboardingView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                     .background(Tokens.Palette.accentText)
-                    .foregroundStyle(Tokens.Palette.paper)
+                    .foregroundStyle(Tokens.Palette.onAccent)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.plain)

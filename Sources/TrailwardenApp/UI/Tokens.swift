@@ -29,6 +29,16 @@ enum Tokens {
         static let diffRemoval = color(.diffRemoval)
         static let diffHeader = color(.diffHeader)
 
+        /// Text that sits on an `accentText` fill. Paper uses its page colour; the
+        /// macOS theme uses the system's text-on-accent colour (white), because the
+        /// window background would not read on the system accent.
+        static let onAccent = Color(nsColor: NSColor(name: nil) { appearance in
+            switch ThemeStore.current {
+            case .paper: nsColor(paperPage(appearance))
+            case .macOS: .alternateSelectedControlTextColor
+            }
+        })
+
         static func severity(_ severity: Severity) -> Color {
             switch severity {
             case .critical: color(.severityCritical)
@@ -37,11 +47,29 @@ enum Tokens {
             }
         }
 
-        /// One dynamic colour per role, read from the tested `PaletteSpec`.
+        /// One dynamic colour per role. It reads the theme each time it resolves:
+        /// Paper from the tested `PaletteSpec`, macOS from the system's own colours,
+        /// which already follow the accent colour and "Increase contrast".
         static func color(_ role: PaletteRole) -> Color {
             let spec = PaletteSpec.paper
             guard let light = spec.light[role], let dark = spec.dark[role] else { return .clear }
-            return dynamic(light: nsColor(light), dark: nsColor(dark))
+            let system = PaletteSpec.macOSRoles[role].map(ThemeStore.nsColor)
+            return Color(nsColor: NSColor(name: nil) { appearance in
+                if ThemeStore.current == .macOS, let system {
+                    return system
+                }
+                return nsColor(isDark(appearance) ? dark : light)
+            })
+        }
+
+        private static func isDark(_ appearance: NSAppearance) -> Bool {
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        }
+
+        private static func paperPage(_ appearance: NSAppearance) -> RGBA {
+            let spec = PaletteSpec.paper
+            let page = isDark(appearance) ? spec.dark[.paper] : spec.light[.paper]
+            return page ?? RGBA(hex: 0xFAF7F2)
         }
 
         private static func nsColor(_ value: RGBA) -> NSColor {
@@ -50,7 +78,7 @@ enum Tokens {
 
         static func dynamic(light: NSColor, dark: NSColor) -> Color {
             Color(nsColor: NSColor(name: nil) { appearance in
-                appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+                isDark(appearance) ? dark : light
             })
         }
     }
@@ -62,7 +90,7 @@ enum Tokens {
             .system(
                 size: style.baseSize * TextSize.current.factor,
                 weight: weight ?? style.weight,
-                design: style.design)
+                design: ThemeStore.current == .macOS && style.design == .serif ? .default : style.design)
         }
     }
 

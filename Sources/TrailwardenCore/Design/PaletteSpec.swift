@@ -102,3 +102,46 @@ public struct PaletteSpec: Sendable {
         return 0.2126 * linear(colour.red) + 0.7152 * linear(colour.green) + 0.0722 * linear(colour.blue)
     }
 }
+
+/// The look of the app. Paper is the designed palette; macOS hands every role to
+/// the system, so it follows the accent colour, light/dark and "Increase contrast".
+public enum Theme: String, CaseIterable, Sendable {
+    case paper, macOS
+
+    public static let storageKey = "trailwarden.theme"
+
+    /// Nothing stored, or a value from a newer version, is Paper.
+    public static func resolve(stored: String?) -> Theme {
+        stored.flatMap(Theme.init(rawValue:)) ?? .paper
+    }
+}
+
+/// Names of AppKit's semantic colours. Core stays free of AppKit; the app maps
+/// each name to its `NSColor`.
+public enum SystemColorName: String, Sendable {
+    case windowBackground, controlBackground, label, secondaryLabel, separator
+    case controlAccent, selectedContentBackground
+    case systemRed, systemOrange, systemBlue, systemGreen
+}
+
+public extension PaletteSpec {
+    /// Every role as a system colour (spec §6.3). Roles that Paper tunes by hand
+    /// (tertiary, diff header) share the nearest system label colour.
+    static let macOSRoles: [PaletteRole: SystemColorName] = [
+        .paper: .windowBackground,
+        .surface: .controlBackground,
+        .ink: .label,
+        .secondary: .secondaryLabel,
+        .tertiary: .secondaryLabel,
+        .accent: .controlAccent,
+        .accentText: .controlAccent,
+        .hairline: .separator,
+        .selection: .selectedContentBackground,
+        .severityCritical: .systemRed,
+        .severityWarn: .systemOrange,
+        .severityInfo: .systemBlue,
+        .diffAddition: .systemGreen,
+        .diffRemoval: .systemRed,
+        .diffHeader: .secondaryLabel
+    ]
+}

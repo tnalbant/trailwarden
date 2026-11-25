@@ -64,6 +64,7 @@ public enum UIString: String, CaseIterable, Sendable {
     // Settings
     case appearance, appearanceAutomatic, appearanceLight, appearanceDark, appearanceHint
     case textSizeSection, textSizeStandard, textSizeLarge, textSizeLarger
+    case themeSection, themePaper, themeMacOS
     case technicalDetailsToggle, technicalDetailsHint, ruleExamplesMatch, ruleExamplesIgnore
     case outsideProject, genericError
     /// Spoken names for controls that show no visible label
@@ -311,6 +312,9 @@ public enum UITranslations {
         .textSizeStandard: "Standard",
         .textSizeLarge: "Large",
         .textSizeLarger: "Larger",
+        .themeSection: "Theme",
+        .themePaper: "Paper",
+        .themeMacOS: "macOS",
         .technicalDetailsToggle: "Show technical details",
         .technicalDetailsHint: "Adds tool names, rule ids, session ids, raw records and full error text.",
         .ruleExamplesMatch: "Flags",
