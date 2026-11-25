@@ -38,6 +38,13 @@ public struct Turn: Sendable, Identifiable {
 }
 
 public enum Turns {
+    /// Whether any event is a prompt. Without one (rows indexed before roles
+    /// existed, whose transcripts are gone) turns would fold the whole session
+    /// into one prompt-less turn, so the timeline shows the flat stream.
+    public static func hasPrompts(_ events: [Event]) -> Bool {
+        events.contains { $0.kind == .message && $0.role == .user }
+    }
+
     /// Splits chronologically ordered events of one session into turns. A turn
     /// starts at each user message; the last assistant message before the next
     /// one is its reply, and everything else (earlier assistant text, tool

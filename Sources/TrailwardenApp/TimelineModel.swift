@@ -74,6 +74,8 @@ final class TimelineModel: ObservableObject {
             if selection != oldValue {
                 expandedTurns = []
                 turnsLimit = Self.turnsPageSize
+                pendingReveal = nil
+                sessionHasNoPrompts = false
             }
             reload()
         }
@@ -103,13 +105,18 @@ final class TimelineModel: ObservableObject {
     }
 
     /// Turns apply to a single session only; "All" and project scopes keep the
-    /// digest-style stream. A findings-only filter leaves no prompts to group by.
+    /// digest-style stream. A findings-only filter leaves no prompts to group by,
+    /// and neither does a session indexed before roles existed.
     var showsTurns: Bool {
         if case .session = selection {
-            return viewMode == .turns && !findingsOnly
+            return viewMode == .turns && !findingsOnly && !sessionHasNoPrompts
         }
         return false
     }
+
+    /// Set when the selected session's events carry no prompt (0.3 rows whose
+    /// transcripts are gone): it reads as the flat stream, not one empty turn.
+    @Published private(set) var sessionHasNoPrompts = false
 
     /// The loaded session as turns, oldest first. Empty unless `showsTurns`.
     @Published private(set) var turns: [Turn] = []
@@ -222,10 +229,15 @@ final class TimelineModel: ObservableObject {
             turnsLoading = false
             switch result {
             case let .success(value):
+                guard Turns.hasPrompts(value.1) else {
+                    showFlatStream()
+                    return
+                }
                 total = value.0
                 events = value.1
                 turns = value.2
             case let .failure(error):
+                pendingReveal = nil
                 errorMessage = TechnicalDetails.errorText(error)
                 return
             }
@@ -235,8 +247,22 @@ final class TimelineModel: ObservableObject {
         }
     }
 
+    /// A session without prompts switches to the flat stream; a deep link
+    /// waiting for its turns is handed to the flat reveal.
+    private func showFlatStream() {
+        let waiting = pendingReveal
+        pendingReveal = nil
+        sessionHasNoPrompts = true
+        turns = []
+        reload()
+        if let waiting {
+            reveal(waiting)
+        }
+    }
+
     /// Selects and scrolls to the awaited event once its turn is loaded. An
-    /// event older than the loaded range asks for another batch first.
+    /// event older than the loaded range asks for another batch first, unless
+    /// the turns query cannot contain it (an excluded kind, another session).
     private func applyPendingReveal() {
         guard let id = pendingReveal, showsTurns, !turnsLoading else { return }
         if let place = Turns.location(of: id, in: turns) {
@@ -246,12 +272,17 @@ final class TimelineModel: ObservableObject {
             }
             selectedEventID = id
             scrollTarget = id
-        } else if events.count < total {
+        } else if events.count < total, turnsQueryCouldInclude(id) {
             turnsLimit += Self.turnsPageSize
             reload()
         } else {
             pendingReveal = nil
         }
+    }
+
+    private func turnsQueryCouldInclude(_ eventID: String) -> Bool {
+        guard let event = try? store?.event(id: eventID) else { return false }
+        return makeQuery(offset: 0, paged: false).couldInclude(event)
     }
 
     private nonisolated static func loadTurns(

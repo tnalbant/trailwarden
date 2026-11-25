@@ -141,4 +141,16 @@ extension TurnsTests {
         XCTAssertEqual(Turns.step(closed, from: "a1", by: -1), "r", "a hidden selection restarts at the edge")
         XCTAssertNil(Turns.step([], from: nil, by: 1))
     }
+
+    /// A session whose events carry no roles (0.3 rows whose transcripts are
+    /// gone) has no prompts: the timeline shows the flat stream instead.
+    func testHasPrompts() {
+        XCTAssertTrue(Turns.hasPrompts([make("a", .toolCall, tool: "Bash"), user("u")]))
+        XCTAssertFalse(Turns.hasPrompts([
+            make("m", .message),
+            make("a", .toolCall, tool: "Bash"),
+            agent("r")
+        ]))
+        XCTAssertFalse(Turns.hasPrompts([]))
+    }
 }

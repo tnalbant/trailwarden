@@ -82,4 +82,32 @@ final class EventQueryTests: XCTestCase {
         let events = try store.events(matching: EventQuery())
         XCTAssertEqual(events.map(\.ts), events.map(\.ts).sorted(by: >))
     }
+
+    /// Whether an event can be in a query's results at all, judged on the
+    /// structural filters only; a reveal stops asking for more pages when not.
+    func testCouldIncludeChecksStructuralFilters() {
+        let edit = Event(
+            id: "e", ts: Date(timeIntervalSince1970: 1_800_000_000), agent: .codex, sessionId: "s1",
+            kind: .toolCall, tool: "Bash")
+        let token = Event(
+            id: "t", ts: Date(timeIntervalSince1970: 1_800_000_000), agent: .codex, sessionId: "s1",
+            kind: .tokenUsage)
+        var query = EventQuery(sessionIDs: ["s1"], excludedKinds: [.tokenUsage, .sessionStart])
+        XCTAssertTrue(query.couldInclude(edit))
+        XCTAssertFalse(query.couldInclude(token), "an excluded kind")
+        query.sessionIDs = ["s2"]
+        XCTAssertFalse(query.couldInclude(edit), "another session")
+        query.sessionIDs = nil
+        query.agents = [.claudeCode]
+        XCTAssertFalse(query.couldInclude(edit), "another agent")
+        query.agents = nil
+        query.since = Date(timeIntervalSince1970: 1_800_000_001)
+        XCTAssertFalse(query.couldInclude(edit), "before the window")
+        query.since = nil
+        query.until = Date(timeIntervalSince1970: 1_799_999_999)
+        XCTAssertFalse(query.couldInclude(edit), "after the window")
+        query.until = nil
+        query.onlyFindings = true
+        XCTAssertFalse(query.couldInclude(edit), "no active hit")
+    }
 }
