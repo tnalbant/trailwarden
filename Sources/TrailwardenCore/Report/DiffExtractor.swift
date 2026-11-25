@@ -39,21 +39,32 @@ public enum DiffExtractor {
         let changedRuns = longestChangedRun(in: lines)
         guard hasMarker || changedRuns >= 3 else { return nil }
 
-        return lines.map { line in
-            if line.hasPrefix("@@") || line.hasPrefix("*** ")
-                || line.hasPrefix("+++") || line.hasPrefix("---")
-                || line.hasPrefix("diff ") || line.hasPrefix("index ")
-            {
-                return DiffLine(kind: .header, text: line)
-            }
-            if line.hasPrefix("+") {
-                return DiffLine(kind: .addition, text: String(line.dropFirst()))
-            }
-            if line.hasPrefix("-") {
-                return DiffLine(kind: .removal, text: String(line.dropFirst()))
-            }
-            return DiffLine(kind: .context, text: line)
+        return lines.map(classify)
+    }
+
+    /// A diff the index stored for an edit. It always shows: text with no hunk
+    /// marker (the binary placeholder, a header-only diff) comes back as plain
+    /// lines instead of nothing. `nil` only for empty text.
+    public static func storedLines(_ text: String) -> [DiffLine]? {
+        guard !text.isEmpty else { return nil }
+        return diff(in: text) ?? text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { classify(String($0)) }
+    }
+
+    private static func classify(_ line: String) -> DiffLine {
+        if line.hasPrefix("@@") || line.hasPrefix("*** ")
+            || line.hasPrefix("+++") || line.hasPrefix("---")
+            || line.hasPrefix("diff ") || line.hasPrefix("index ")
+        {
+            return DiffLine(kind: .header, text: line)
         }
+        if line.hasPrefix("+") {
+            return DiffLine(kind: .addition, text: String(line.dropFirst()))
+        }
+        if line.hasPrefix("-") {
+            return DiffLine(kind: .removal, text: String(line.dropFirst()))
+        }
+        return DiffLine(kind: .context, text: line)
     }
 
     /// Codex wraps the patch in a JavaScript call:

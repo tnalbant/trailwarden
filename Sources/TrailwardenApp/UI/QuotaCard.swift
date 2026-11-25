@@ -21,6 +21,7 @@ struct QuotaSnapshot: Sendable, Equatable {
         for agent in [Agent.codex, .claudeCode] {
             snapshot.samples += (try? store.latestQuota(agent: agent)) ?? []
         }
+        snapshot.samples = snapshot.samples.withoutOldLimits(at: now)
         snapshot.hitsThisWeek = (try? store.limitHits(since: now.addingTimeInterval(-7 * 86400))) ?? 0
         return snapshot
     }

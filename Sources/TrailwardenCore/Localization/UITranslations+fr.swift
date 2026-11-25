@@ -352,7 +352,7 @@ extension UITranslations {
         .agentsCopied: "Copié",
         .agentsConfigAt: "Configuration : %@",
         .changeWhy: "Pourquoi ce changement",
-        .changePrompt: "Ta demande",
+        .changePrompt: "Votre demande",
         .changeExplanation: "L'agent a dit",
         .changedFiles: "Fichiers modifiés",
         .changedFileEdits: "%d modifications",

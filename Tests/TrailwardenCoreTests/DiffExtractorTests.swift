@@ -89,4 +89,21 @@ final class DiffExtractorTests: XCTestCase {
     func testEmptyText() {
         XCTAssertNil(DiffExtractor.diff(in: ""))
     }
+
+    /// A stored diff always shows: the binary placeholder and a header-only
+    /// diff have no hunk marker, so they come back as plain lines.
+    func testStoredDiffAlwaysShows() {
+        XCTAssertEqual(
+            DiffExtractor.storedLines("binary content, 12 bytes"),
+            [DiffLine(kind: .context, text: "binary content, 12 bytes")])
+        XCTAssertEqual(
+            DiffExtractor.storedLines("--- a/x.bin\n+++ b/x.bin\nbinary content, 5 bytes"),
+            [
+                DiffLine(kind: .header, text: "--- a/x.bin"), DiffLine(kind: .header, text: "+++ b/x.bin"),
+                DiffLine(kind: .context, text: "binary content, 5 bytes")
+            ])
+        let unified = "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b"
+        XCTAssertEqual(DiffExtractor.storedLines(unified), DiffExtractor.diff(in: unified))
+        XCTAssertNil(DiffExtractor.storedLines(""))
+    }
 }

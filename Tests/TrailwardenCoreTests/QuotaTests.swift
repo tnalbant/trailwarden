@@ -168,4 +168,21 @@ final class QuotaTests: XCTestCase {
         ]
         XCTAssertEqual(samples.current(at: now), [fresh])
     }
+
+    /// The card's rows: a Claude limit message older than a week says nothing
+    /// about now and is hidden; Codex windows are left to `current(at:)`.
+    func testOldLimitRowsAreHidden() {
+        let now = date("2026-11-25T12:00:00Z")
+        func limit(daysAgo: Double) -> QuotaSample {
+            QuotaSample(
+                agent: .claudeCode, sessionID: nil, ts: now.addingTimeInterval(-daysAgo * 86400),
+                window: .limit,
+                usedPercent: nil, windowMinutes: nil, resetsAt: nil, source: .claudeLimitMessage)
+        }
+        let window = QuotaSample(
+            agent: .codex, sessionID: nil, ts: now.addingTimeInterval(-30 * 86400), window: .primary,
+            usedPercent: 40, windowMinutes: 300, resetsAt: nil, source: .codexRateLimits)
+        let recent = limit(daysAgo: 6.9)
+        XCTAssertEqual([limit(daysAgo: 7.1), recent, window].withoutOldLimits(at: now), [recent, window])
+    }
 }

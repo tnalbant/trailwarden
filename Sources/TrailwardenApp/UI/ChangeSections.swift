@@ -50,8 +50,11 @@ struct EventChangeView: View {
                     stored = (try? store.event(id: target.id))?.diff
                     context = (try? ChangeContext.load(for: target, in: store)) ?? context
                 }
-                let text = stored.flatMap { $0.isEmpty ? nil : $0 } ?? target.command ?? target.preview ?? ""
-                return Loaded(eventID: target.id, lines: DiffExtractor.diff(in: text), context: context)
+                // A stored diff always shows, even the binary placeholder or a
+                // header-only diff; otherwise the command text may hold one.
+                let lines = stored.flatMap(DiffExtractor.storedLines)
+                    ?? DiffExtractor.diff(in: target.command ?? target.preview ?? "")
+                return Loaded(eventID: target.id, lines: lines, context: context)
             }.value
         }
     }

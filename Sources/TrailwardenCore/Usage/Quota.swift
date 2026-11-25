@@ -199,4 +199,11 @@ public extension [QuotaSample] {
             return sample.resetsAt.map { $0 > now } ?? true
         }
     }
+
+    /// The rows the quota card lists: a Claude limit message older than seven
+    /// days says nothing about the present and is left out.
+    func withoutOldLimits(at now: Date = Date()) -> [QuotaSample] {
+        let cutoff = now.addingTimeInterval(-7 * 86400)
+        return filter { $0.window != .limit || $0.ts >= cutoff }
+    }
 }
