@@ -127,4 +127,49 @@ final class SideEffectsTests: XCTestCase {
         XCTAssertEqual(Set(effects.map(\.kind)), [.globalInstall, .shellStartup])
         XCTAssertEqual(effects.count, 2)
     }
+
+    /// Writes are decided per command of a line: a read in one segment and a
+    /// harmless write in another is not a write to the file that was read.
+    func testWritesAreDecidedPerSegment() {
+        XCTAssertEqual(kinds(bash("source ~/.zshrc && npm test")), [])
+        XCTAssertEqual(kinds(bash(". ~/.zshrc; npm test")), [])
+        XCTAssertEqual(kinds(bash("cat ~/.zshrc; npm i")), [])
+        XCTAssertEqual(kinds(bash("jq . ~/.claude/settings.json")), [])
+        XCTAssertEqual(kinds(bash("plutil -p ~/.codex/config.toml | sort | uniq")), [])
+        XCTAssertEqual(kinds(bash("shasum ~/.zshrc; md5 ~/.zprofile; cmp ~/.zshrc ~/.bashrc")), [])
+        XCTAssertEqual(kinds(bash("cut -d= -f1 ~/.zshrc")), [])
+        XCTAssertEqual(kinds(bash("echo x >> ~/.zshrc && npm test")), [.shellStartup])
+        XCTAssertEqual(kinds(bash("cat ~/.zshrc > ~/.bashrc")), [.shellStartup])
+        XCTAssertEqual(kinds(bash("npm test && cp new.json ~/.claude/settings.json")), [.agentSettings])
+    }
+
+    func testEchoedPathsAndHeredocBodiesAreNotWrites() {
+        XCTAssertEqual(kinds(bash("echo 'see ~/.zshrc' && npm test")), [])
+        XCTAssertEqual(kinds(bash("cat <<EOF > notes.md\ncopy ~/.zshrc first\nEOF")), [])
+        XCTAssertEqual(kinds(bash("cat <<'EOF' >> ~/.zshrc\nexport A=1\nEOF")), [.shellStartup])
+    }
+
+    func testDeletingTemporaryFilesIsNotOutside() {
+        XCTAssertEqual(kinds(bash("rm -rf /tmp/build-123")), [])
+        XCTAssertEqual(kinds(bash("rm -rf /private/tmp/build-123 /var/folders/xy/T/abc")), [])
+        XCTAssertEqual(kinds(bash("rm /private/var/folders/xy/T/abc")), [])
+        XCTAssertEqual(kinds(bash("rm -rf /tmpfiles/x")), [.deleteOutside], "only the folder itself")
+        XCTAssertEqual(kinds(write("/tmp/scratch.txt", tool: "delete_file")), [])
+    }
+
+    /// One context per run: the home folder and the agent-settings paths are
+    /// worked out once, not per event.
+    func testSharedContextClassifiesTheSame() {
+        let context = SideEffects.Context(home: URL(fileURLWithPath: home))
+        let events = [
+            write("/Users/demo/.claude/settings.json", tool: "Edit"), bash("brew install jq"),
+            bash("echo x >> ~/.zshrc")
+        ]
+        for event in events {
+            XCTAssertEqual(
+                SideEffects.classify(event, context: context),
+                SideEffects.classify(event, home: URL(fileURLWithPath: home)))
+        }
+        XCTAssertEqual(SideEffects.classify(events[0], context: context).map(\.kind), [.agentSettings])
+    }
 }

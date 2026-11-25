@@ -39,11 +39,29 @@ public struct SideEffect: Sendable, Equatable {
 }
 
 public enum SideEffects {
+    /// What classifying needs beyond the event: the home folder and the agent
+    /// settings files under it. Built once per run, not once per event.
+    public struct Context: Sendable {
+        public let home: URL
+        let settings: Set<String>
+
+        public init(home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+            self.home = home
+            settings = Set(AgentSettingsScan.candidateFiles(home: home, sessionCwds: [])
+                .map { RuleEngine.normalizePathToken($0.path) })
+        }
+    }
+
     public static func classify(
         _ event: Event,
         home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [SideEffect]
     {
+        classify(event, context: Context(home: home))
+    }
+
+    public static func classify(_ event: Event, context: Context) -> [SideEffect] {
         guard event.kind == .toolCall || event.kind == .fileChange else { return [] }
+        let home = context.home
         var found: [SideEffect] = []
         var seen = Set<String>()
         func add(_ kind: SideEffectKind, _ display: String) {
@@ -52,21 +70,8 @@ public enum SideEffects {
             }
         }
 
-        let verb = EventPresentation.verb(for: event)
-        let reads = verb == .read || verb == .searched
-        let segments = commandSegments(event)
-        let readOnlyCommand = !segments.isEmpty && segments
-            .allSatisfy { readOnlyCommands.contains($0.command) && !$0.redirects }
-        let writes = !reads && !readOnlyCommand
-
-        let settings = Set(AgentSettingsScan.candidateFiles(home: home, sessionCwds: [])
-            .map { RuleEngine.normalizePathToken($0.path) })
         let cwd = event.cwd.flatMap { $0.isEmpty ? nil : expanded($0, home: home) }
-
-        // A heredoc's header line (`cat <<EOF >> ~/.zshrc`) is dropped by `pathCandidates`,
-        // so the targets of output redirects are read from the segments as well.
-        let candidates = RuleEngine.pathCandidates(for: event) + segments.flatMap(\.redirectTargets)
-        for candidate in candidates where isAbsolute(candidate) {
+        for (candidate, written) in pathCandidates(event) where isAbsolute(candidate) {
             let path = expanded(candidate, home: home)
             let shown = EventPresentation.displayPath(path, cwd: cwd, home: home.path)
             if cwd != nil, !shown.outsideProject {
@@ -76,26 +81,26 @@ public enum SideEffects {
             if secretPrefixes.contains(where: { matches(key, $0) }) {
                 add(.secretsFolder, shown.text)
             }
-            guard writes else { continue }
+            guard written else { continue }
             if launchPrefixes.contains(where: { key.hasPrefix($0) }) {
                 add(.launchItem, shown.text)
             }
             if shellFiles.contains(key) {
                 add(.shellStartup, shown.text)
             }
-            if settings.contains(key) {
+            if context.settings.contains(key) {
                 add(.agentSettings, shown.text)
             }
         }
 
-        for segment in segments {
+        for segment in commandSegments(event) where !segment.isHeredocBody {
             classifyCommand(segment, event: event, cwd: cwd, home: home, add: add)
         }
         if let tool = event.tool?.lowercased(), deleteTools.contains(tool), let cwd {
             for path in event.paths {
-                let shown = EventPresentation.displayPath(
-                    resolved(path, cwd: cwd, home: home), cwd: cwd, home: home.path)
-                if shown.outsideProject {
+                let target = resolved(path, cwd: cwd, home: home)
+                let shown = EventPresentation.displayPath(target, cwd: cwd, home: home.path)
+                if shown.outsideProject, !isTemporary(target) {
                     add(.deleteOutside, shown.text)
                 }
             }
@@ -110,9 +115,34 @@ public enum SideEffects {
     {
         var query = EventQuery(sessionIDs: [id], includeRawJSON: false)
         query.excludedKinds = Set(EventKind.allCases).subtracting([.toolCall, .fileChange])
+        let context = Context(home: home)
         return try store.events(matching: query)
             .sorted { $0.ts == $1.ts ? $0.id < $1.id : $0.ts < $1.ts }
-            .flatMap { classify($0, home: home) }
+            .flatMap { classify($0, context: context) }
+    }
+
+    /// Every path the event names, and whether it writes there. A command line
+    /// is judged per command: `cat ~/.zshrc; npm i` reads the file and writes
+    /// nothing outside, while `echo x >> ~/.zshrc && npm test` writes it. A
+    /// read-only command writes only to its redirect targets.
+    private static func pathCandidates(_ event: Event) -> [(path: String, written: Bool)] {
+        let segments = commandSegments(event)
+        guard !segments.isEmpty else {
+            let verb = EventPresentation.verb(for: event)
+            let written = verb != .read && verb != .searched
+            return RuleEngine.pathCandidates(for: event).map { ($0, written) }
+        }
+        // Structured paths of a shell event (a code-mode patch) are written
+        // unless every command of the line only reads.
+        let lineWrites = !segments.allSatisfy(\.readOnly)
+        var result = event.paths.map(RuleEngine.normalizePathToken).filter { !$0.isEmpty }
+            .map { ($0, lineWrites) }
+        for segment in segments where !segment.isHeredocBody {
+            let readOnly = readOnlyCommands.contains(segment.command)
+            result += segment.pathTokens.map { ($0, !readOnly) }
+            result += segment.redirectTargets.map { ($0, true) }
+        }
+        return result
     }
 
     // MARK: - Commands
@@ -121,12 +151,19 @@ public enum SideEffects {
         let command: String
         let words: [String]
         let text: String
+        /// Path-like words of this command alone; the quoted text of `echo`,
+        /// `printf` and `-m` is prose, not paths.
+        let pathTokens: [String]
         /// Files the command's output redirects write to; `/dev/null` and
         /// descriptor duplication (`2>&1`) are not files, and `>` inside quotes is text.
         let redirectTargets: [String]
+        /// A line of a heredoc that is file content, not a command.
+        let isHeredocBody: Bool
 
-        var redirects: Bool {
-            !redirectTargets.isEmpty
+        /// Reads and writes nothing: a read-only command without redirects, or
+        /// heredoc content.
+        var readOnly: Bool {
+            isHeredocBody || (SideEffects.readOnlyCommands.contains(command) && redirectTargets.isEmpty)
         }
 
         static func targets(in part: String) -> [String] {
@@ -157,8 +194,14 @@ public enum SideEffects {
     }
 
     private static let readOnlyCommands: Set<String> = [
-        "cat", "less", "more", "head", "tail", "grep", "rg", "ls", "stat", "wc", "diff", "file", "bat"
+        "cat", "less", "more", "head", "tail", "grep", "rg", "ls", "stat", "wc", "diff", "file", "bat",
+        "source", ".", "jq", "plutil", "sort", "uniq", "cut", "cmp", "shasum", "md5"
     ]
+    /// Scratch folders a delete may clean up without leaving the project in a
+    /// way worth reporting.
+    private static let temporaryFolders = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]
+    /// A heredoc fed to one of these is a script, so its lines are commands.
+    private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "ssh"]
     private static let deleteCommands: Set<String> = ["rm", "rmdir", "unlink", "trash", "shred", "srm"]
     private static let deleteTools: Set<String> = ["delete", "delete_file", "remove_file", "deletefile"]
     private static let shellFiles: Set<String> = [
@@ -178,6 +221,10 @@ public enum SideEffects {
         path.hasPrefix("/") || path.hasPrefix("~")
     }
 
+    private static func isTemporary(_ path: String) -> Bool {
+        temporaryFolders.contains { matches(path, $0) }
+    }
+
     private static func commandSegments(_ event: Event) -> [Segment] {
         guard let command = event.command, !command.isEmpty,
               RuleEngine.canonicalTool(event.tool) == "Bash" else { return [] }
@@ -185,9 +232,30 @@ public enum SideEffects {
         let plain = command
             .replacingOccurrences(of: #"\d*>&-?\d+"#, with: " ", options: .regularExpression)
             .replacingOccurrences(of: "&>", with: ">")
-        return plain
+        var result: [Segment] = []
+        var terminator: String?
+        for line in plain.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) {
+            if let end = terminator {
+                if line.trimmingCharacters(in: .whitespaces) == end {
+                    terminator = nil
+                } else {
+                    result += lineSegments(line, heredocBody: true)
+                }
+                continue
+            }
+            let parts = lineSegments(line, heredocBody: false)
+            result += parts
+            if let marker = heredocMarker(in: line), !parts.contains(where: { shells.contains($0.command) }) {
+                terminator = marker
+            }
+        }
+        return result
+    }
+
+    private static func lineSegments(_ line: String, heredocBody: Bool) -> [Segment] {
+        line
             .replacingOccurrences(of: "&&", with: ";").replacingOccurrences(of: "||", with: ";")
-            .split(whereSeparator: { $0 == ";" || $0 == "|" || $0 == "&" || $0 == "\n" })
+            .split(whereSeparator: { $0 == ";" || $0 == "|" || $0 == "&" })
             .compactMap { part -> Segment? in
                 var words = part.split(whereSeparator: \.isWhitespace).map(String.init)
                 while let first = words.first, first == "sudo" || first == "env" || first.contains("=") {
@@ -195,12 +263,24 @@ public enum SideEffects {
                 }
                 guard let command = words.first else { return nil }
                 let text = words.joined(separator: " ")
+                let tokens = RuleEngine.tokens(in: RuleEngine.strippingQuotedArguments(String(part)))
+                    .dropFirst()
+                    .filter { !$0.contains(">") && !$0.contains("<") }
+                    .map(RuleEngine.normalizePathToken)
                 return Segment(
                     command: (command as NSString).lastPathComponent,
                     words: Array(words.dropFirst()),
                     text: text.count > maxDisplay ? String(text.prefix(maxDisplay - 1)) + "…" : text,
-                    redirectTargets: Segment.targets(in: String(part)))
+                    pathTokens: heredocBody ? [] : tokens,
+                    redirectTargets: heredocBody ? [] : Segment.targets(in: String(part)),
+                    isHeredocBody: heredocBody)
             }
+    }
+
+    /// The terminator of a `<<WORD` (or `<<-'WORD'`) on this line, if any.
+    private static func heredocMarker(in line: String) -> String? {
+        guard let match = line.range(of: #"<<-?\s*['"]?\w+"#, options: .regularExpression) else { return nil }
+        return String(line[match].drop { !$0.isLetter && !$0.isNumber && $0 != "_" })
     }
 
     private static func classifyCommand(
@@ -233,9 +313,9 @@ public enum SideEffects {
             for word in words where !word.hasPrefix("-") {
                 let token = RuleEngine.normalizePathToken(word)
                 guard !token.isEmpty, !token.hasPrefix("$") else { continue }
-                let shown = EventPresentation.displayPath(
-                    resolved(token, cwd: cwd, home: home), cwd: cwd, home: home.path)
-                if shown.outsideProject {
+                let target = resolved(token, cwd: cwd, home: home)
+                let shown = EventPresentation.displayPath(target, cwd: cwd, home: home.path)
+                if shown.outsideProject, !isTemporary(target) {
                     add(.deleteOutside, shown.text)
                 }
             }

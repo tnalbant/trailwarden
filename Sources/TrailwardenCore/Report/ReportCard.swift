@@ -117,12 +117,13 @@ public struct ReportCard: Sendable, Equatable {
         var ruleCounts: [String: (Severity, Int)] = [:]
         var findings: [Event] = []
         var outsideCounts: [SideEffectKind: Int] = [:]
+        let outsideContext = SideEffects.Context()
 
         for event in events where event.kind == .toolCall {
             card.toolCalls += 1
             callsByAgent[event.agent, default: 0] += 1
             sessionsByAgent[event.agent, default: []].insert(event.sessionId)
-            for effect in SideEffects.classify(event) {
+            for effect in SideEffects.classify(event, context: outsideContext) {
                 outsideCounts[effect.kind, default: 0] += 1
             }
             allSessions.insert(event.sessionId)
