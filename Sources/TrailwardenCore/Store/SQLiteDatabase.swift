@@ -40,6 +40,9 @@ final class SQLiteDatabase {
             }
             throw StoreError.open(message)
         }
+        // Another connection may hold the write lock (the scanner, the MCP
+        // server, a second window): wait for it instead of failing at once.
+        sqlite3_busy_timeout(pointer, 5000)
         handle = pointer
     }
 

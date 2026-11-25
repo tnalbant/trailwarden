@@ -102,9 +102,9 @@ public final class EventStore {
 
     // MARK: - Schema
 
-    private func migrate() throws {
-        try database.execute("PRAGMA journal_mode = WAL")
-        try database.execute("PRAGMA synchronous = NORMAL")
+    /// Every schema step from an empty file to `schemaVersion`. Runs inside the
+    /// write transaction `migrate()` opens, and only when the index is behind.
+    func createOrUpgradeSchema() throws {
         try database.execute("""
         CREATE TABLE IF NOT EXISTS sessions (
             id TEXT PRIMARY KEY,
@@ -244,7 +244,6 @@ public final class EventStore {
         if try userVersion() < 10 {
             try migrateToTen()
         }
-        try database.execute("PRAGMA user_version = \(Self.schemaVersion)")
     }
 
     /// Row statements for the query layer; keeps the database handle private.
@@ -262,7 +261,7 @@ public final class EventStore {
         return false
     }
 
-    private func userVersion() throws -> Int {
+    func userVersion() throws -> Int {
         let statement = try database.prepare("PRAGMA user_version")
         return try statement.step() ? (statement.int(0) ?? 0) : 0
     }

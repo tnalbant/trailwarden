@@ -367,4 +367,27 @@ final class EditDiffTests: XCTestCase {
         XCTAssertEqual(try store.event(id: "b")?.diff, diff, "the placeholder survives the round trip")
         XCTAssertEqual(try store.event(id: "p")?.diff?.hasPrefix("binary content, "), true)
     }
+
+    func testNulLateInTheTextIsStillBinary() {
+        let text = String(repeating: "a", count: 10000) + "\u{0}tail\n"
+        XCTAssertTrue(EditDiff.looksBinary(text))
+        XCTAssertEqual(EditDiff.stored(text), "binary content, \(text.utf8.count) bytes")
+        XCTAssertFalse(EditDiff.looksBinary(String(repeating: "plain line\n", count: 2000)))
+    }
+
+    /// A list query never carries diffs (a turns load of thousands of edits);
+    /// the single-event reads that show a change do.
+    func testListQueriesLeaveTheDiffOut() throws {
+        let store = try EventStore(inMemory: true)
+        try store.insert(events: [
+            Event(
+                id: "d", ts: Date(timeIntervalSince1970: 1_800_000_000), agent: .claudeCode, sessionId: "s",
+                kind: .toolCall, tool: "Edit", rawJSON: "{}", diff: "--- a/x\n+++ b/x\n-a\n+b")
+        ])
+        let listed = try XCTUnwrap(store.events(matching: EventQuery()).first)
+        XCTAssertNil(listed.diff)
+        XCTAssertEqual(listed.rawJSON, "{}", "the raw line still comes with a full list query")
+        XCTAssertNotNil(try store.event(id: "d")?.diff)
+        XCTAssertNotNil(try store.events(ids: ["d"]).first?.diff)
+    }
 }

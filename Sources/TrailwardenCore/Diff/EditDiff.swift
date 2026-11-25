@@ -92,14 +92,16 @@ public enum EditDiff {
     /// The database binds text up to the first NUL, which would cut a diff
     /// without the truncation marker. Binary-looking content (a NUL, or many
     /// control characters) is therefore never diffed: one marked line instead.
+    /// The NUL check covers the whole text (a NUL anywhere cuts the bind); the
+    /// control-character ratio only looks at the first 8 KB.
     static func looksBinary(_ text: String) -> Bool {
+        if text.utf8.contains(0) {
+            return true
+        }
         var controls = 0
         var total = 0
         for byte in text.utf8.prefix(8192) {
             total += 1
-            if byte == 0 {
-                return true
-            }
             if byte < 0x20, byte != 0x0A, byte != 0x0D, byte != 0x09 {
                 controls += 1
             }

@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+import Foundation
+import SQLite3
+@testable import TrailwardenCore
+import XCTest
+
+/// Opening an index while another connection writes (the scanner, a second
+/// window, the MCP server) waits for the lock instead of failing at once.
+final class StoreLockingTests: XCTestCase {
+    private var temporaryDirectory: URL!
+
+    override func setUpWithError() throws {
+        temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("trailwarden-locking-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: temporaryDirectory)
+    }
+
+    /// Holds a write lock on `path` from another thread and releases it after
+    /// `seconds`. Returns once the lock is held.
+    private func holdWriteLock(on path: String, for seconds: Double) -> XCTestExpectation {
+        let released = expectation(description: "lock released")
+        let locked = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            var handle: OpaquePointer?
+            sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE, nil)
+            sqlite3_exec(handle, "BEGIN IMMEDIATE", nil, nil, nil)
+            locked.signal()
+            Thread.sleep(forTimeInterval: seconds)
+            sqlite3_exec(handle, "COMMIT", nil, nil, nil)
+            sqlite3_close_v2(handle)
+            released.fulfill()
+        }
+        locked.wait()
+        return released
+    }
+
+    func testOpenWaitsForAnotherWriter() throws {
+        let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
+        _ = try EventStore(url: url)
+
+        let released = holdWriteLock(on: url.path, for: 0.4)
+        let store = try EventStore(url: url)
+        XCTAssertEqual(try store.schemaVersion(), EventStore.schemaVersion)
+        wait(for: [released], timeout: 5)
+    }
+
+    func testUpgradeWaitsForAnotherWriter() throws {
+        let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
+        let old = try EventStore(url: url)
+        _ = try old.prepareRowStatement("PRAGMA user_version = 9").step()
+
+        let released = holdWriteLock(on: url.path, for: 0.4)
+        let store = try EventStore(url: url)
+        XCTAssertEqual(try store.schemaVersion(), EventStore.schemaVersion)
+        wait(for: [released], timeout: 5)
+    }
+
+    /// A second migration pass on an index that is already current changes
+    /// nothing: no reread is requested, the search index is not rebuilt.
+    func testMigratingACurrentIndexAgainIsANoOp() throws {
+        let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
+        let store = try EventStore(url: url)
+        try store.recordScan(
+            path: "/Users/demo/t.jsonl", agent: .claudeCode, size: 1, mtime: 1, sessionId: "s1", events: 1,
+            skipped: 0)
+        _ = try store.prepareRowStatement("DELETE FROM rereads").step()
+        try store.insert(events: [
+            Event(
+                id: "e1", ts: Date(timeIntervalSince1970: 1_700_000_000), agent: .claudeCode,
+                sessionId: "s1", kind: .message, preview: "kept in the index")
+        ])
+
+        try store.migrate()
+        let reopened = try EventStore(url: url)
+
+        let scanned = try reopened.prepareRowStatement("SELECT COUNT(*) FROM scanned_files")
+        XCTAssertTrue(try scanned.step())
+        XCTAssertEqual(scanned.int(0), 1, "no full reread on a current index")
+        let rereads = try reopened.prepareRowStatement("SELECT COUNT(*) FROM rereads")
+        XCTAssertTrue(try rereads.step())
+        XCTAssertEqual(rereads.int(0), 0)
+        XCTAssertEqual(try reopened.events(matching: EventQuery(search: "kept")).map(\.id), ["e1"])
+    }
+}

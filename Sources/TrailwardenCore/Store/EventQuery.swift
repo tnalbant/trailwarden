@@ -195,10 +195,12 @@ public extension EventStore {
     events.risk, NULL AS raw_json, events.role, NULL AS diff, \(usageColumns)
     """
 
+    /// List queries never load `events.diff` (a turns load can cover thousands
+    /// of edits); `event(id:)` and `events(ids:)` read it for one change.
     private static let eventColumns = """
     events.id, events.ts, events.agent, events.session_id, events.kind, events.cwd,
     events.git_branch, events.tool, events.command, events.paths, events.preview,
-    events.risk, events.raw_json, events.role, events.diff, \(usageColumns)
+    events.risk, events.raw_json, events.role, NULL AS diff, \(usageColumns)
     """
 
     /// Builds the shared FROM/WHERE part so the list and the count cannot drift.
