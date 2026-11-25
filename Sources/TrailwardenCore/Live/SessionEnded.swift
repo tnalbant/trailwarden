@@ -110,6 +110,16 @@ public enum SessionEnded {
         now: Date,
         prices: PriceTable) throws -> [SessionEndedSummary]
     {
+        try due(store: store, now: now, prices: { prices })
+    }
+
+    /// Same, but the price table is built only when some session is a candidate,
+    /// so a check every minute does not read price files for nothing.
+    public static func due(
+        store: EventStore,
+        now: Date,
+        prices: () -> PriceTable) throws -> [SessionEndedSummary]
+    {
         let candidates = try store.prepareRowStatement("""
         SELECT id FROM sessions
         WHERE ended_at >= ? AND ended_at <= ? AND ended_at - started_at >= ?
@@ -125,7 +135,9 @@ public enum SessionEnded {
                 ids.append(id)
             }
         }
-        return try ids.sorted().compactMap { try summary(for: $0, store: store, prices: prices) }
+        guard !ids.isEmpty else { return [] }
+        let table = prices()
+        return try ids.sorted().compactMap { try summary(for: $0, store: store, prices: table) }
     }
 
     /// Records that the note for everything up to `lastEventTs` was posted.
@@ -196,5 +208,72 @@ public enum SessionEnded {
             criticals: criticals,
             cost: estimate.flatMap { $0.pricedTokens > 0 ? $0.dollars : nil },
             lastEventTs: last)
+    }
+}
+
+/// Runs the check and posts the notes. It does no locking around the store:
+/// the caller serialises store access (the live worker holds its own lock
+/// while calling `check`). Its only state, `stopped`, sits behind a private
+/// leaf lock that is never held while anything else runs, so `stop()` can be
+/// called from any thread, including from inside `post`, and cannot deadlock.
+public final class SessionEndedNotifier: @unchecked Sendable {
+    /// A note older than this is history: enabling the setting, or starting the
+    /// app after a long absence, marks old sessions as covered without a banner.
+    public static let freshNote: TimeInterval = 60 * 60
+
+    private let store: EventStore
+    private let isEnabled: @Sendable () -> Bool
+    private let now: @Sendable () -> Date
+    private let prices: @Sendable () -> PriceTable
+    private let post: @Sendable (SessionEndedSummary) -> Void
+    private let flag = NSLock()
+    private var stopped = false
+
+    public init(
+        store: EventStore,
+        isEnabled: @escaping @Sendable () -> Bool,
+        now: @escaping @Sendable () -> Date = { Date() },
+        prices: @escaping @Sendable () -> PriceTable,
+        post: @escaping @Sendable (SessionEndedSummary) -> Void)
+    {
+        self.store = store
+        self.isEnabled = isEnabled
+        self.now = now
+        self.prices = prices
+        self.post = post
+    }
+
+    /// After this, `check` posts nothing, even one already past its first test.
+    public func stop() {
+        flag.lock()
+        stopped = true
+        flag.unlock()
+    }
+
+    private var isActive: Bool {
+        flag.lock()
+        let running = !stopped
+        flag.unlock()
+        return running && isEnabled()
+    }
+
+    /// Posts a note for each due session. The setting and `stop()` are read
+    /// again before every note, so a switch turned off mid-loop posts no more.
+    public func check() {
+        guard isActive else { return }
+        do {
+            let moment = now()
+            for summary in try SessionEnded.due(store: store, now: moment, prices: prices) {
+                guard isActive else { return }
+                // Mark first: a note that fails to post is lost, a note posted
+                // twice is noise, and the second is the worse error.
+                try SessionEnded.markNotified(summary, store: store)
+                if let last = summary.lastEventTs, moment.timeIntervalSince(last) <= Self.freshNote {
+                    post(summary)
+                }
+            }
+        } catch {
+            NSLog("Trailwarden could not check for finished sessions: %@", String(describing: error))
+        }
     }
 }

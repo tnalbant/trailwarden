@@ -162,6 +162,10 @@ final class LiveMonitor: ObservableObject {
 /// The part that runs off the main actor: one store connection, the rules it
 /// grades with and the guard's memory of what it already reported, all
 /// touched under `lock` only.
+///
+/// Locking: `lock` guards `store`, `guardState` and every use of the
+/// database; helpers never take it, only entry points (`start`, `pass`, the
+/// timer handler) do, and none calls another entry point while holding it.
 private final class LiveWorker: @unchecked Sendable {
     private let databaseURL: URL
     private let threshold: Severity
@@ -174,7 +178,12 @@ private final class LiveWorker: @unchecked Sendable {
     private let rules = CurrentRules()
     private let lock = NSLock()
     private let protection = ProtectionJudge()
+    /// `summaryTimer`, `notifier` and `stopRequested` are guarded by `timerLock`,
+    /// a leaf lock: nothing else is taken or run while it is held.
     private var summaryTimer: DispatchSourceTimer?
+    private var notifier: SessionEndedNotifier?
+    private var stopRequested = false
+    private let timerLock = NSLock()
 
     init(databaseURL: URL, threshold: Severity, didPass: @escaping @Sendable () -> Void) {
         self.databaseURL = databaseURL
@@ -210,6 +219,18 @@ private final class LiveWorker: @unchecked Sendable {
             }
             _ = try guardState.newFindings(in: store)
             self.store = store
+            let ended = SessionEndedNotifier(
+                store: store,
+                isEnabled: { UserDefaults.standard.bool(forKey: LiveMonitor.sessionSummaryKey) },
+                prices: { PriceTable.load().table },
+                post: { Self.notify(ended: $0) })
+            timerLock.lock()
+            notifier = ended
+            let alreadyStopped = stopRequested
+            timerLock.unlock()
+            if alreadyStopped {
+                ended.stop()
+            }
         } catch {
             NSLog("Trailwarden live guard could not start: %@", String(describing: error))
             return false
@@ -226,54 +247,48 @@ private final class LiveWorker: @unchecked Sendable {
     func stop() {
         watcher?.stop()
         watcher = nil
-        summaryTimer?.cancel()
+        // Without taking `lock`, which a pass may hold: after this a handler that
+        // is already running posts nothing.
+        timerLock.lock()
+        stopRequested = true
+        let timer = summaryTimer
+        let ended = notifier
         summaryTimer = nil
+        timerLock.unlock()
+        ended?.stop()
+        timer?.cancel()
     }
 
     /// A session goes quiet without writing anything, so the check cannot wait
-    /// for a pass: once a minute it looks again.
+    /// for a pass: once a minute it looks again. Called from `start()` with
+    /// `lock` held, so it must not take it.
     private func startSummaryTimer() {
         let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
         timer.schedule(deadline: .now() + 60, repeating: 60, leeway: .seconds(5))
-        timer.setEventHandler { [weak self] in self?.checkSessionsEnded() }
-        timer.resume()
-        lock.lock()
-        summaryTimer = timer
-        lock.unlock()
+        timer.setEventHandler { [weak self] in self?.summaryTick() }
+        timerLock.lock()
+        let stopped = stopRequested
+        if !stopped {
+            summaryTimer = timer
+        }
+        timerLock.unlock()
+        if stopped {
+            timer.cancel()
+        } else {
+            timer.resume()
+        }
     }
 
-    /// The timer's entry point; a pass, which already holds the lock, calls
-    /// `checkSessionsEndedLocked` instead.
-    private func checkSessionsEnded() {
-        guard UserDefaults.standard.bool(forKey: LiveMonitor.sessionSummaryKey) else { return }
+    private func summaryTick() {
         lock.lock()
         defer { lock.unlock() }
-        checkSessionsEndedLocked()
+        currentNotifier()?.check()
     }
 
-    /// A note older than this is history: when the reader turns the setting on,
-    /// or the app starts after a long absence, yesterday's sessions are marked
-    /// as covered without a banner.
-    private static let freshNote: TimeInterval = 60 * 60
-
-    /// Posts one note for each session that just finished a long unattended run,
-    /// when the reader asked for them. Caller holds `lock`.
-    private func checkSessionsEndedLocked() {
-        guard UserDefaults.standard.bool(forKey: LiveMonitor.sessionSummaryKey), let store else { return }
-        do {
-            let now = Date()
-            let due = try SessionEnded.due(store: store, now: now, prices: PriceTable.load().table)
-            for summary in due {
-                // Mark first: a note that fails to post is lost, a note that is
-                // posted twice is noise, and the second is the worse error.
-                try SessionEnded.markNotified(summary, store: store)
-                if let last = summary.lastEventTs, now.timeIntervalSince(last) <= Self.freshNote {
-                    Self.notify(ended: summary)
-                }
-            }
-        } catch {
-            NSLog("Trailwarden could not check for finished sessions: %@", String(describing: error))
-        }
+    private func currentNotifier() -> SessionEndedNotifier? {
+        timerLock.lock()
+        defer { timerLock.unlock() }
+        return notifier
     }
 
     private static func notify(ended summary: SessionEndedSummary) {
@@ -317,7 +332,7 @@ private final class LiveWorker: @unchecked Sendable {
         if report.eventsStored > 0 || !fresh.isEmpty {
             didPass()
         }
-        checkSessionsEndedLocked()
+        currentNotifier()?.check()
     }
 
     private static func notify(_ event: Event) {
