@@ -54,10 +54,19 @@ final class SessionSearchTests: XCTestCase {
             "NEAR(a b)",
             "-x *",
             "ğüşİ",
-            String(repeating: "a(", count: 1024)
+            String(repeating: "a(", count: 1024),
+            "project:%_\\",
+            "project:a'b",
+            "rule:\"x'",
+            "agent:unknown",
+            "since:abc",
+            "project:~/dev/%' OR 1=1 --"
         ]
         for input in inputs {
             XCTAssertNoThrow(try search(input), "input: \(input.prefix(20))")
+            // The timeline box runs the same text through the event list.
+            let timeline = SearchQuery.parse(input, now: now, calendar: .current).eventQuery(limit: 50)
+            XCTAssertNoThrow(try store.events(matching: timeline), "timeline input: \(input.prefix(20))")
         }
     }
 

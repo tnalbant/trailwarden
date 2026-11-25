@@ -26,6 +26,23 @@ final class SearchQueryTests: XCTestCase {
         XCTAssertEqual(query.text, ["retry", "loop"])
     }
 
+    func testProjectTildeIsTheHomeFolder() {
+        let home = URL(fileURLWithPath: "/Users/demo")
+        XCTAssertEqual(
+            SearchQuery.parse("project:~/dev/api", now: now, calendar: calendar, home: home).projects,
+            ["/Users/demo/dev/api"])
+        XCTAssertEqual(
+            SearchQuery.parse("project:~", now: now, calendar: calendar, home: home).projects,
+            ["/Users/demo"])
+        XCTAssertEqual(
+            SearchQuery.parse("project:~other", now: now, calendar: calendar, home: home).projects,
+            ["~other"],
+            "another user's home is left as typed")
+        XCTAssertEqual(
+            SearchQuery.parse("project:api", now: now, calendar: calendar, home: home).projects,
+            ["api"])
+    }
+
     func testQuotedPhraseIsOneTerm() {
         XCTAssertEqual(parse("\"retry loop\" never").text, ["retry loop", "never"])
         XCTAssertEqual(parse("\"unbalanced phrase").text, ["unbalanced phrase"])

@@ -30,12 +30,19 @@ public struct SearchQuery: Equatable, Sendable {
         self.since = since
     }
 
-    public static func parse(_ input: String, now: Date, calendar: Calendar) -> SearchQuery {
+    /// `home` turns `project:~/dev/api` into the folder's absolute path, the
+    /// form the index stores.
+    public static func parse(
+        _ input: String,
+        now: Date,
+        calendar: Calendar,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser) -> SearchQuery
+    {
         var query = SearchQuery()
         for token in tokens(in: input) {
             if token.quoted {
                 query.text.append(token.value)
-            } else if !query.apply(filter: token.value, now: now, calendar: calendar) {
+            } else if !query.apply(filter: token.value, now: now, calendar: calendar, home: home) {
                 query.text.append(token.value)
             }
         }
@@ -93,7 +100,7 @@ public struct SearchQuery: Equatable, Sendable {
         return result
     }
 
-    private mutating func apply(filter token: String, now: Date, calendar: Calendar) -> Bool {
+    private mutating func apply(filter token: String, now: Date, calendar: Calendar, home: URL) -> Bool {
         guard let colon = token.firstIndex(of: ":") else { return false }
         let key = token[..<colon].lowercased()
         let value = String(token[token.index(after: colon)...])
@@ -105,7 +112,7 @@ public struct SearchQuery: Equatable, Sendable {
                 agents.append(agent)
             }
         case "project":
-            projects.append(value)
+            projects.append(Self.expandingHome(value, home: home))
         case "rule":
             ruleIDs.append(value.uppercased())
         case "since":
@@ -115,6 +122,16 @@ public struct SearchQuery: Equatable, Sendable {
             return false
         }
         return true
+    }
+
+    private static func expandingHome(_ value: String, home: URL) -> String {
+        if value == "~" {
+            return home.path
+        }
+        if value.hasPrefix("~/") {
+            return home.path + value.dropFirst()
+        }
+        return value
     }
 
     private static func agent(named name: String) -> Agent? {
