@@ -344,6 +344,12 @@ extension UITranslations {
         .paletteHintSince: "since: 7d, 2w, 12h, today, yesterday ya da bir tarih (YYYY-AA-GG) alır",
         .paletteNoResults: "Eşleşen oturum yok",
         .paletteResume: "Devam et",
-        .paletteOpen: "Aç"
+        .paletteOpen: "Aç",
+        .agentsSection: "Ajanların için",
+        .agentsHint: "Bir ajanın geçmiş oturumlarında Trailwarden üzerinden arama yapabilmesini sağla. Ajanın için satırı kopyala ve kendin ekle: Trailwarden bu dosyaları asla düzenlemez. Bağlandıktan sonra ajan geçmiş oturumlarda arama yapabilir ve birini özetleyebilir.",
+        .agentsNoServer: "trailwarden-mcp bulunamadı. Komut satırı araçlarını kur (brew install trailwarden-cli), sonra kopyalanacak satırları görmek için Ayarlar'ı yeniden aç.",
+        .agentsCopy: "Kopyala",
+        .agentsCopied: "Kopyalandı",
+        .agentsConfigAt: "Kurulum: %@"
     ]
 }

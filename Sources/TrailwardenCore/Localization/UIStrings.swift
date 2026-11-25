@@ -120,6 +120,8 @@ public enum UIString: String, CaseIterable, Sendable {
     /// Search from anywhere: the palette
     case paletteMenuItem, palettePlaceholder, paletteHintTitle, paletteHintSince
     case paletteNoResults, paletteResume, paletteOpen
+    // For your agents (MCP setup)
+    case agentsSection, agentsHint, agentsNoServer, agentsCopy, agentsCopied, agentsConfigAt
 }
 
 public enum UITranslations {
@@ -460,6 +462,12 @@ public enum UITranslations {
         .paletteHintSince: "since: takes 7d, 2w, 12h, today, yesterday or a date (YYYY-MM-DD)",
         .paletteNoResults: "No session matches",
         .paletteResume: "Resume",
-        .paletteOpen: "Open"
+        .paletteOpen: "Open",
+        .agentsSection: "For your agents",
+        .agentsHint: "Let an agent search your past sessions through Trailwarden. Copy the line for your agent and add it yourself: Trailwarden never edits these files. Once connected, the agent can search past sessions and summarise one.",
+        .agentsNoServer: "trailwarden-mcp was not found. Install the command line tools (brew install trailwarden-cli), then reopen Settings to see the lines to copy.",
+        .agentsCopy: "Copy",
+        .agentsCopied: "Copied",
+        .agentsConfigAt: "Setup: %@"
     ]
 }

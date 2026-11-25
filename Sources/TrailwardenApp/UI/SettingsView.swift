@@ -58,6 +58,8 @@ struct SettingsView: View {
                 enabled: $liveEnabled,
                 threshold: $liveThreshold)
             Hairline()
+            AgentSetupSection()
+            Hairline()
             appearanceSection
             Hairline()
             languageSection

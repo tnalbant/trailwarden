@@ -344,6 +344,12 @@ extension UITranslations {
         .paletteHintSince: "since: accetta 7d, 2w, 12h, today, yesterday o una data (AAAA-MM-GG)",
         .paletteNoResults: "Nessuna sessione corrisponde",
         .paletteResume: "Riprendi",
-        .paletteOpen: "Apri"
+        .paletteOpen: "Apri",
+        .agentsSection: "Per i tuoi agenti",
+        .agentsHint: "Lascia che un agente cerchi nelle tue sessioni passate tramite Trailwarden. Copia la riga per il tuo agente e aggiungila tu: Trailwarden non modifica mai questi file. Una volta collegato, l'agente può cercare nelle sessioni passate e riassumerne una.",
+        .agentsNoServer: "trailwarden-mcp non è stato trovato. Installa gli strumenti da riga di comando (brew install trailwarden-cli), poi riapri Impostazioni per vedere le righe da copiare.",
+        .agentsCopy: "Copia",
+        .agentsCopied: "Copiato",
+        .agentsConfigAt: "Configurazione: %@"
     ]
 }
