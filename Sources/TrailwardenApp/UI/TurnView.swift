@@ -48,47 +48,37 @@ enum TurnText {
     }
 }
 
-/// One turn of a session: what was asked, a collapsed line for what the agent
-/// did, and what it said at the end. Expanding the actions shows the ordinary
-/// event rows.
-struct TurnView: View {
+/// One row of the conversation list. Rows are flat (prompt, actions line, each
+/// open action, reply) so the list stays lazy however long a turn is.
+struct TurnRowView: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
-    let turn: Turn
+    let row: TurnRow
     let expanded: Bool
     let selectedID: String?
-    let onToggle: () -> Void
+    let onToggle: (String) -> Void
     let onSelect: (Event) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let prompt = turn.prompt {
-                messageRow(label: .turnYou, event: prompt)
-            } else {
-                Text(L(.turnNoPrompt))
-                    .font(Tokens.Typography.font(.caption, weight: .medium))
-                    .foregroundStyle(Tokens.Palette.secondary)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-            }
-            if !turn.actions.isEmpty {
-                actionsRow
-                if expanded {
-                    ForEach(turn.actions) { event in
-                        EventRowView(event: event, selected: selectedID == event.id)
-                            .id(event.id)
-                            .padding(.leading, 12)
-                            .onTapGesture { onSelect(event) }
-                            .accessibilityAddTraits(selectedID == event
-                                .id ? [.isButton, .isSelected] : .isButton)
-                        Hairline().padding(.leading, 12)
-                    }
-                }
-            }
-            if let reply = turn.reply {
-                messageRow(label: .turnAgent, event: reply)
-            }
+        switch row {
+        case .noPrompt:
+            Text(L(.turnNoPrompt))
+                .font(Tokens.Typography.font(.caption, weight: .medium))
+                .foregroundStyle(Tokens.Palette.secondary)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+        case let .prompt(_, event):
+            messageRow(label: .turnYou, event: event)
+        case let .reply(_, event):
+            messageRow(label: .turnAgent, event: event)
+                .padding(.bottom, 6)
+        case let .actions(turn):
+            actionsRow(turn)
+        case let .action(_, event):
+            EventRowView(event: event, selected: selectedID == event.id)
+                .padding(.leading, 12)
+                .onTapGesture { onSelect(event) }
+                .accessibilityAddTraits(selectedID == event.id ? [.isButton, .isSelected] : .isButton)
         }
-        .padding(.bottom, 6)
     }
 
     private func messageRow(label: UIString, event: Event) -> some View {
@@ -109,18 +99,17 @@ struct TurnView: View {
         .padding(.vertical, 6)
         .background(selected ? Tokens.Palette.surface : Color.clear)
         .contentShape(Rectangle())
-        .id(event.id)
         .onTapGesture { onSelect(event) }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(L(label)): \(text)")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private var actionsRow: some View {
+    private func actionsRow(_ turn: Turn) -> some View {
         let visible = TurnText.summary(turn.summary)
         let spoken = TurnText.summary(turn.summary, spoken: true)
         let fallback = expanded ? L(.turnCollapse) : L(.turnExpand)
-        return Button(action: onToggle) {
+        return Button { onToggle(turn.id) } label: {
             HStack(spacing: 6) {
                 Image(systemName: expanded ? "chevron.down" : "chevron.right")
                     .font(.system(size: 9, weight: .semibold))

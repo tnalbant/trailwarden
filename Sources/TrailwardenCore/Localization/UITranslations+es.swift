@@ -377,6 +377,8 @@ extension UITranslations {
         .turnFindings: "%d hallazgos",
         .turnFindingOne: "1 hallazgo",
         .turnExpand: "Mostrar acciones",
-        .turnCollapse: "Ocultar acciones"
+        .turnCollapse: "Ocultar acciones",
+        .turnsCapped: "Mostrando los %d eventos más recientes de %d",
+        .turnsLoadEarlier: "Cargar anteriores"
     ]
 }

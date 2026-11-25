@@ -66,6 +66,8 @@ enum TimelineViewMode {
 @MainActor
 final class TimelineModel: ObservableObject {
     static let pageSize = 200
+    /// A session read as turns loads this many of its newest events at a time.
+    static let turnsPageSize = 3000
 
     @Published var selection: TimelineSelection = .all {
         didSet {
@@ -133,6 +135,8 @@ final class TimelineModel: ObservableObject {
     private var store: EventStore?
     private var searchTask: Task<Void, Never>?
     private var revealTask: Task<Void, Never>?
+    private var turnsTask: Task<Void, Never>?
+    private var turnsLimit = TimelineModel.turnsPageSize
 
     /// Set once a revealed event is in the loaded page; the list scrolls to it.
     @Published private(set) var scrollTarget: String?
@@ -163,39 +167,96 @@ final class TimelineModel: ObservableObject {
         do {
             projects = try store.projects()
             sessions = try store.sessions()
-            total = try store.eventCount(matching: makeQuery(offset: 0, paged: false))
-            // Turns need the whole session, not the newest page.
-            events = try store.events(matching: makeQuery(offset: 0, paged: !showsTurns))
-            turns = showsTurns ? Turns.build(events.reversed()) : []
-            // Open on something rather than an empty panel; a selection the user
-            // made and that is still in the page survives a reload.
-            if selectedEventID == nil || !events.contains(where: { $0.id == selectedEventID }) {
-                selectedEventID = events.first?.id
-                #if DEBUG
-                    // Screenshots open on a finding, so the inspector shows a rule.
-                    if ProcessInfo.processInfo.environment["TRAILWARDEN_SELECT_FINDING"] == "1",
-                       let finding = events.first(where: { !$0.activeRisk.isEmpty })
-                    {
-                        selectedEventID = finding.id
-                    }
-                #endif
+            if showsTurns {
+                reloadTurns()
+                return
             }
+            turnsTask?.cancel()
+            turns = []
+            total = try store.eventCount(matching: makeQuery(offset: 0, paged: false))
+            events = try store.events(matching: makeQuery(offset: 0))
+            keepSelection()
             errorMessage = nil
         } catch {
             errorMessage = TechnicalDetails.errorText(error)
         }
     }
 
+    /// Opens on something rather than an empty panel; a selection the user made
+    /// and that is still in the page survives a reload.
+    private func keepSelection() {
+        if selectedEventID == nil || !events.contains(where: { $0.id == selectedEventID }) {
+            selectedEventID = events.first?.id
+            #if DEBUG
+                // Screenshots open on a finding, so the inspector shows a rule.
+                if ProcessInfo.processInfo.environment["TRAILWARDEN_SELECT_FINDING"] == "1",
+                   let finding = events.first(where: { !$0.activeRisk.isEmpty })
+                {
+                    selectedEventID = finding.id
+                }
+            #endif
+        }
+    }
+
+    /// Reads the newest `turnsLimit` events of the session on a background
+    /// task and builds the turns there; a newer reload makes this one stale.
+    private func reloadTurns() {
+        turnsTask?.cancel()
+        let query = makeQuery(offset: 0, paged: false)
+        let limited: EventQuery = {
+            var copy = query
+            copy.limit = turnsLimit
+            return copy
+        }()
+        let url = databaseURL
+        turnsTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                TimelineModel.loadTurns(url: url, query: query, limited: limited)
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            switch result {
+            case let .success(value):
+                total = value.0
+                events = value.1
+                turns = value.2
+            case let .failure(error):
+                errorMessage = TechnicalDetails.errorText(error)
+                return
+            }
+            keepSelection()
+            errorMessage = nil
+        }
+    }
+
+    private nonisolated static func loadTurns(
+        url: URL, query: EventQuery, limited: EventQuery) -> Result<(Int, [Event], [Turn]), Error>
+    {
+        Result {
+            let store = try EventStore(url: url)
+            let count = try store.eventCount(matching: query)
+            let loaded = try store.events(matching: limited)
+            return (count, loaded, Turns.build(loaded.reversed()))
+        }
+    }
+
+    /// Reads another batch of older events into the turn list.
+    func loadEarlierTurns() {
+        turnsLimit += Self.turnsPageSize
+        reload()
+    }
+
+    /// True when the turn list holds only the newest part of the session.
+    var turnsAreCapped: Bool {
+        showsTurns && events.count < total
+    }
+
     func loadMore() {
-        guard let store, events.count < total, !isLoading else { return }
+        guard let store, events.count < total, !isLoading, !showsTurns else { return }
         isLoading = true
         defer { isLoading = false }
         do {
             let more = try store.events(matching: makeQuery(offset: events.count))
             events.append(contentsOf: more)
-            if showsTurns {
-                turns = Turns.build(events.reversed())
-            }
         } catch {
             errorMessage = TechnicalDetails.errorText(error)
         }

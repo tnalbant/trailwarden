@@ -89,3 +89,42 @@ final class TurnsTests: XCTestCase {
         XCTAssertEqual(Turns.build(events)[0].summary.findings, 1)
     }
 }
+
+extension TurnsTests {
+    func testConsecutiveUserMessagesAreOnePrompt() {
+        let events = [user("u1"), user("u1b"), make("a", .toolCall, tool: "Bash"), agent("r"), user("u2")]
+        let turns = Turns.build(events)
+
+        XCTAssertEqual(turns.map(\.id), ["u1", "u2"])
+        XCTAssertEqual(turns[0].actions.map(\.id), ["a"])
+        XCTAssertEqual(turns[0].reply?.id, "r")
+    }
+
+    func testRowsFollowExpansion() {
+        let events = [
+            user("u"),
+            make("a1", .toolCall, tool: "Bash"),
+            make("a2", .toolCall, tool: "Read"),
+            agent("r")
+        ]
+        let turns = Turns.build(events)
+
+        XCTAssertEqual(Turns.rows(turns, expanded: []).map(\.id), ["u", "ah-u", "r"])
+        XCTAssertEqual(Turns.rows(turns, expanded: ["u"]).map(\.id), ["u", "ah-u", "a1", "a2", "r"])
+    }
+
+    func testStepWalksVisibleEvents() {
+        let events = [user("u"), make("a1", .toolCall, tool: "Bash"), agent("r")]
+        let turns = Turns.build(events)
+        let closed = Turns.rows(turns, expanded: [])
+        let open = Turns.rows(turns, expanded: ["u"])
+
+        XCTAssertEqual(Turns.step(closed, from: "u", by: 1), "r", "hidden actions are skipped")
+        XCTAssertEqual(Turns.step(open, from: "u", by: 1), "a1")
+        XCTAssertEqual(Turns.step(open, from: "r", by: 1), "r", "stops at the end")
+        XCTAssertEqual(Turns.step(open, from: "u", by: -1), "u")
+        XCTAssertEqual(Turns.step(open, from: nil, by: 1), "u")
+        XCTAssertEqual(Turns.step(closed, from: "a1", by: -1), "r", "a hidden selection restarts at the edge")
+        XCTAssertNil(Turns.step([], from: nil, by: 1))
+    }
+}

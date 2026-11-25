@@ -326,8 +326,16 @@ struct TimelineView: View {
     /// loading the next page when moving down from the last row, and keeps
     /// the new row on screen.
     private func moveSelection(_ delta: Int, proxy: ScrollViewProxy) -> KeyPress.Result {
-        // Arrow keys step through the flat stream; turns are opened with the pointer.
-        guard !model.events.isEmpty, !model.showsTurns else { return .ignored }
+        if model.showsTurns {
+            // Steps through what is visible: prompts, open actions, replies.
+            guard let id = Turns.step(visibleTurnRows, from: model.selectedEventID, by: delta) else {
+                return .ignored
+            }
+            model.selectedEventID = id
+            proxy.scrollTo(id)
+            return .handled
+        }
+        guard !model.events.isEmpty else { return .ignored }
         var events = model.events
         let current = events.firstIndex { $0.id == model.selectedEventID }
         if delta > 0, let current, current == events.count - 1 {
@@ -384,24 +392,53 @@ struct TimelineView: View {
         .background(Tokens.Palette.paper)
     }
 
-    private var turnRows: some View {
-        ForEach(model.turns) { turn in
-            TurnView(
-                turn: turn,
-                expanded: model.expandedTurns.contains(turn.id),
+    @ViewBuilder private var turnRows: some View {
+        if model.turnsAreCapped {
+            HStack {
+                Text(Lf(.turnsCapped, [model.events.count, model.total]))
+                    .font(Tokens.Typography.font(.callout))
+                    .foregroundStyle(Tokens.Palette.secondary)
+                Spacer()
+                Button(L(.turnsLoadEarlier)) { model.loadEarlierTurns() }
+                    .buttonStyle(.plain)
+                    .font(Tokens.Typography.font(.callout, weight: .medium))
+                    .foregroundStyle(Tokens.Palette.accentText)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            Hairline()
+        }
+        ForEach(visibleTurnRows) { row in
+            TurnRowView(
+                row: row,
+                expanded: expanded(row),
                 selectedID: model.selectedEventID,
-                onToggle: {
-                    if model.expandedTurns.contains(turn.id) {
-                        model.expandedTurns.remove(turn.id)
-                    } else {
-                        model.expandedTurns.insert(turn.id)
-                    }
-                },
+                onToggle: { toggle($0) },
                 onSelect: { event in
                     model.selectedEventID = event.id
                     focusedPane = .list
                 })
+                .id(row.id)
             Hairline()
+        }
+    }
+
+    private var visibleTurnRows: [TurnRow] {
+        Turns.rows(model.turns, expanded: model.expandedTurns)
+    }
+
+    private func expanded(_ row: TurnRow) -> Bool {
+        if case let .actions(turn) = row {
+            return model.expandedTurns.contains(turn.id)
+        }
+        return false
+    }
+
+    private func toggle(_ turnID: String) {
+        if model.expandedTurns.contains(turnID) {
+            model.expandedTurns.remove(turnID)
+        } else {
+            model.expandedTurns.insert(turnID)
         }
     }
 

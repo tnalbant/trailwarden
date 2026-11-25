@@ -130,6 +130,7 @@ public enum UIString: String, CaseIterable, Sendable {
     // Conversation view
     case turnYou, turnAgent, turnNoPrompt, turnActions, turnActionOne, turnCommands, turnCommandOne
     case turnReads, turnReadOne, turnFindings, turnFindingOne, turnExpand, turnCollapse
+    case turnsCapped, turnsLoadEarlier
 }
 
 public enum UITranslations {
@@ -503,6 +504,8 @@ public enum UITranslations {
         .turnFindings: "%d findings",
         .turnFindingOne: "1 finding",
         .turnExpand: "Show actions",
-        .turnCollapse: "Hide actions"
+        .turnCollapse: "Hide actions",
+        .turnsCapped: "Showing the newest %d of %d events",
+        .turnsLoadEarlier: "Load earlier"
     ]
 }

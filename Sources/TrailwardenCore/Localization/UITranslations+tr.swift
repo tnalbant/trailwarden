@@ -377,6 +377,8 @@ extension UITranslations {
         .turnFindings: "%d bulgu",
         .turnFindingOne: "1 bulgu",
         .turnExpand: "Eylemleri göster",
-        .turnCollapse: "Eylemleri gizle"
+        .turnCollapse: "Eylemleri gizle",
+        .turnsCapped: "En yeni %d olay gösteriliyor (toplam %d)",
+        .turnsLoadEarlier: "Öncekini yükle"
     ]
 }

@@ -114,7 +114,10 @@ public struct ClaudeCodeParser: AgentParser {
             switch type {
             case "user", "assistant":
                 guard let message = object["message"] as? [String: Any] else { return }
-                let role: MessageRole = type == "user" ? .user : .assistant
+                // Meta user lines (slash-command caveats, local command output,
+                // injected skill text) are the harness talking, not a prompt.
+                let isMeta = type == "user" && object["isMeta"] as? Bool == true
+                let role: MessageRole? = type == "assistant" ? .assistant : (isMeta ? nil : .user)
                 if type == "user", object["isMeta"] as? Bool != true {
                     collector.firstMessage(Self.userText(message["content"]), session: sessionId)
                 }

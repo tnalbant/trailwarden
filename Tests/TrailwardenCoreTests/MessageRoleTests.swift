@@ -93,6 +93,21 @@ final class MessageRoleTests: XCTestCase {
         XCTAssertEqual(roles(events), [nil, nil, .assistant, .assistant], "only user and assistant are roles")
     }
 
+    func testClaudeMetaUserLinesCarryNoRole() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("claude-meta-\(UUID().uuidString).jsonl")
+        cleanup.append(url)
+        let base = #""sessionId":"sess-meta","cwd":"/tmp/demo","timestamp":"2026-11-14T09:00:0"#
+        let lines = [
+            "{\"type\":\"user\",\"isMeta\":true,\(base)1.000Z\",\"message\":{\"role\":\"user\",\"content\":\"caveat\"}}",
+            "{\"type\":\"user\",\(base)2.000Z\",\"message\":{\"role\":\"user\",\"content\":\"fix it\"}}",
+            "{\"type\":\"assistant\",\(base)3.000Z\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}}"
+        ]
+        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        let events = try ClaudeCodeParser().parse(file: url).events
+        XCTAssertEqual(roles(events), [nil, .user, .assistant])
+    }
+
     func testGeminiRoles() throws {
         let events = try GeminiCLIParser()
             .parse(file: fixture("gemini/session-2026-06-02T17-32-test.json")).events

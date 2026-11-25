@@ -43,7 +43,10 @@ public enum Turns {
         var turns: [Turn] = []
         var chunk: [Event] = []
         for event in events {
-            if event.kind == .message, event.role == .user, !chunk.isEmpty {
+            // Consecutive user messages (one record with several text blocks) are
+            // one prompt, not an empty turn followed by another.
+            let onlyPrompts = chunk.allSatisfy { $0.kind == .message && $0.role == .user }
+            if event.kind == .message, event.role == .user, !chunk.isEmpty, !onlyPrompts {
                 turns.append(makeTurn(chunk))
                 chunk = []
             }
@@ -61,6 +64,10 @@ public enum Turns {
         if let first = rest.first, first.kind == .message, first.role == .user {
             prompt = first
             rest.removeFirst()
+            // Further prompt blocks of the same record carry no action of their own.
+            while let next = rest.first, next.kind == .message, next.role == .user {
+                rest.removeFirst()
+            }
         }
         var reply: Event?
         if let index = rest.lastIndex(where: { $0.kind == .message && $0.role == .assistant }) {
@@ -84,5 +91,67 @@ public enum Turns {
         }
         return TurnSummary(
             edits: edits, commands: commands, reads: reads, findings: findings, total: total)
+    }
+}
+
+/// One line of the flattened conversation list. Flat rows let the list stay
+/// lazy even when a turn with thousands of actions is open.
+public enum TurnRow: Identifiable, Sendable {
+    case noPrompt(turn: String)
+    case prompt(turn: String, event: Event)
+    case actions(turn: Turn)
+    case action(turn: String, event: Event)
+    case reply(turn: String, event: Event)
+
+    public var id: String {
+        switch self {
+        case let .noPrompt(turn): "np-\(turn)"
+        case let .prompt(_, event), let .action(_, event), let .reply(_, event): event.id
+        case let .actions(turn): "ah-\(turn.id)"
+        }
+    }
+
+    /// The event a row stands for; header rows stand for none.
+    public var eventID: String? {
+        switch self {
+        case let .prompt(_, event), let .action(_, event), let .reply(_, event): event.id
+        case .noPrompt, .actions: nil
+        }
+    }
+}
+
+public extension Turns {
+    /// The visible rows: prompt, an actions line, the actions when the turn is
+    /// open, then the reply.
+    static func rows(_ turns: [Turn], expanded: Set<String>) -> [TurnRow] {
+        var rows: [TurnRow] = []
+        for turn in turns {
+            if let prompt = turn.prompt {
+                rows.append(.prompt(turn: turn.id, event: prompt))
+            } else {
+                rows.append(.noPrompt(turn: turn.id))
+            }
+            if !turn.actions.isEmpty {
+                rows.append(.actions(turn: turn))
+                if expanded.contains(turn.id) {
+                    rows.append(contentsOf: turn.actions.map { .action(turn: turn.id, event: $0) })
+                }
+            }
+            if let reply = turn.reply {
+                rows.append(.reply(turn: turn.id, event: reply))
+            }
+        }
+        return rows
+    }
+
+    /// The event one step up (-1) or down (+1) the visible rows. With nothing
+    /// selected (or the selection hidden) down picks the first and up the last.
+    static func step(_ rows: [TurnRow], from selected: String?, by delta: Int) -> String? {
+        let ids = rows.compactMap(\.eventID)
+        guard !ids.isEmpty else { return nil }
+        guard let selected, let index = ids.firstIndex(of: selected) else {
+            return delta > 0 ? ids.first : ids.last
+        }
+        return ids[min(max(index + delta, 0), ids.count - 1)]
     }
 }
