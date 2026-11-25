@@ -1,4 +1,37 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+# Trailwarden 0.5.0
+
+Check that your protections held, and know what to do when they did not. This release tells you when an agent ran something your own deny list should have stopped, shows which sessions ran without approval, adds recovery steps to every rule, watches risky sequences inside a session, can tell you when a long unattended session finishes, and adds a macOS theme.
+
+## New
+
+- **"Your protection did not apply" (R30).** Trailwarden reads the deny lists you set (Claude Code `permissions.deny`, Gemini CLI tool exclusions) and keeps a redacted snapshot of what was in effect and when. If an agent ran something that list should have stopped, and the entry is known to have been in effect at that time, the finding is critical and notifies by default. A refused or failed call never counts; when in doubt, there is no finding. An allowance silences it. Codex has no deny list, so it has no R30.
+- **A suggested deny list.** Critical R30 findings produce "Suggested deny list": entries you can copy into your Claude Code settings. Trailwarden shows the text and never edits the file.
+- **Session modes.** A badge shows a session that ran Unattended, in a Sandbox or on Auto (the usual mode shows none). The strongest mode seen in the session wins. Insights says what share of sessions, among those with a known mode, ran unattended. Gemini CLI shows no mode yet.
+- **"What now?" for every rule.** Each finding comes with plain steps to recover: git commands to run in the project folder, Time Machine snapshots, unloading a LaunchAgent (a LaunchDaemon says it needs administrator rights), rotating a leaked key. Some steps have a command with Copy. Trailwarden never runs them.
+- **Risky sequences.** R31: a secret was read, then a network command to a non-local host within 10 minutes. R32: 20 or more deletes or overwrites within 5 minutes. R33: 3 or more `mv` to the same target within 10 minutes. They warn and never notify.
+- **A note when a long session finishes (off by default).** Settings › Live guard › "Tell me when a long session finishes". When an unattended session of at least 30 minutes and 50 actions has been quiet for 10 minutes, you get one note: "<Agent> finished", with its commands, files changed, warnings and an estimated cost. Once per quiet period, never for a session you are watching, and only while the live guard runs.
+- **A macOS theme.** Settings › Appearance › Theme: Paper stays the default; macOS uses system colours and follows your accent colour and "Increase contrast". Serif headings stay with Paper.
+
+## Changed
+
+- **The index moves to schema 11.** The first start after the update re-reads every transcript once, so existing sessions gain their mode. Review states, allowances, titles, quota samples, diffs and roles are kept. The migration runs in one transaction.
+- **Protections are read, never written.** Trailwarden opens agent settings read-only and stores redacted snapshots. A snapshot counts only between the time it was first seen and the time it was last confirmed unchanged; a deleted or unreadable file ends it.
+- **The rule list stays at 28.** R29 to R33 are extra checks outside that catalogue.
+
+## Before publishing, check on a Mac
+
+Release checklist. None of this can run in CI; go through it once on a real Mac before the release is published.
+
+- **Upgrade from 0.4.** Open a 0.4 database with 0.5.0. Decisions are kept, a second launch does not re-read, and the first launch on a large index does not hit "database is locked" when a second window or the CLI is open.
+- **Real protections are read correctly.** A real Claude Code `permissions.deny` and a Codex `config.toml` show up as expected.
+- **`trailwarden doctor --formats` on real data.** The Gemini CLI approval-mode key in settings and transcripts (the Gemini mode badge stays off until this is confirmed); the Codex `turn_context` `approval_policy` and sandbox fields; the Claude Code permission-mode record shape, including newer modes such as "auto"; the Gemini `toolCalls` `status` values.
+- **R30 on a synthetic session.** Add `Bash(rm -rf:*)` to a test project's deny list and let Trailwarden see it. Run a matching command in a session that bypasses permissions: one notification titled with R30. A refused call: none.
+- **Session mode badges.** In the sidebar, and the unattended share line in Insights.
+- **Recovery steps.** The "What now?" Copy buttons copy the right text; VoiceOver reads the "What now?" section in a sensible order.
+- **Session-ended note.** With the setting on, one note for a long unattended session; with it off, none. Starting and stopping the live guard never hangs.
+- **macOS theme.** With "Increase contrast" and a non-default accent colour, including a light one such as yellow for accent-coloured text. Switching theme updates the main window and the menu bar at once (the Prices window on its next open).
+
 # Trailwarden 0.4.0
 
 Find what your agents did, and understand it. This release adds search across every message, a ⌘K palette, search and summaries for other agents over MCP, the request behind each edit, a turn-by-turn view of a session, and quota and cost from the transcripts.

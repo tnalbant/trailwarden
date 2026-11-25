@@ -24,7 +24,7 @@ maliyet tahmini için bu depodaki herkese açık `prices.json` dosyasını çeke
 GET'tir ve yalnızca sen tıkladığında yapılır. `Sources/` altında başka herhangi bir
 yerde ağ API'si görünürse CI başarısız olur.
 
-> Durum: **v0.4.0** — her mesajda arama, ⌘K, turlar, kota ve maliyet, İçgörüler, 28 kural.
+> Durum: **v0.5.0** — korumaların denetimi, oturum modları, şimdi ne yapmalı, macOS teması, arama, ⌘K, turlar, kota ve maliyet, İçgörüler, 28 kural.
 > Arayüz İngilizce (ABD), Türkçe, Almanca, İspanyolca, İtalyanca ve Fransızca.
 
 ![İçgörüler](docs/screenshots/report-light.tr.png)
@@ -67,6 +67,12 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
 - **Turlar** — Bir oturum "Sen: …", ardından gelen eylemler (düzenlemeler, komutlar, uyarılar) ve "Ajan: …" olarak okunur. Eylemleri görmek için bir turu aç; ham akış tek dokunuş uzakta.
 - **Değişiklikler** — Her düzenleme maskelenmiş bir fark (diff) olarak saklanır (en fazla 16 KB), onu doğuran istekle birlikte; oturum değiştirdiği dosyaları listeler.
 - **Proje klasörünün dışı** — LaunchAgent'lar, crontab, kabuk başlangıç dosyaları, `~/.ssh`, `~/.aws`, ajan ayarları, genel kurulumlar ve proje dışındaki silmeler; oturumda ve İçgörüler'de. Bildirim göndermez.
+- **Korumanız işledi mi?** — Trailwarden koyduğun yasak listelerini okur (Claude Code `permissions.deny`, Gemini CLI araç dışlamaları) ve neyin ne zaman geçerli olduğunun maskelenmiş bir anlık görüntüsünü tutar. Bir ajan kendi yasak listenin durdurması gereken bir şeyi çalıştırdıysa "Korumanız işlemedi" (R30) kritik olur ve varsayılan olarak bildirim gönderir; bir izin bunu susturur, "Önerilen yasak listesi" ise kopyalanacak metin olarak sunulur. Korumalar yalnızca okunur, asla yazılmaz. Codex'in yasak listesi yoktur, bu yüzden R30 de yoktur.
+- **Oturum modları** — bir rozet, oturumun Gözetimsiz, Kum havuzu içinde ya da Otomatik çalıştığını gösterir (olağan modda rozet yoktur); İçgörüler oturumların ne kadarının gözetimsiz çalıştığını söyler.
+- **Şimdi ne yapmalı?** — her bulgunun yanında toparlanmak için sade adımlar vardır, bazılarında kopyalanacak bir komut bulunur. Trailwarden bunları asla çalıştırmaz.
+- **Diziler** — bir sırrın okunup yerel olmayan bir sunucuya gönderilmesi, art arda çok sayıda silme, aynı yere tekrarlanan taşımalar: bir oturum içinde uyarıdır, asla bildirim değildir.
+- **Oturum bitti (varsayılan olarak kapalı)** — Ayarlar › Canlı bekçi › "Uzun bir oturum bitince haber ver": 30 dakika veya daha uzun süre gözetimsiz çalışan bir oturum susunca komutları, değişen dosyaları, uyarıları ve tahmini maliyetiyle tek bir not.
+- **macOS teması** — Ayarlar › Görünüm › Tema: Kâğıt (varsayılan) ya da vurgu rengini ve "Kontrastı artır" ayarını izleyen macOS.
 - **Canlı bekçi** — Bir ajan transkriptine satır eklediği anda FSEvents bunu
   Trailwarden'a bildirir. Yeni satırlar ayrıştırılır, kurallar çalışır ve kritik
   bir bulgu macOS bildirimine dönüşür. Bildirime tıklayınca Oturumlar o

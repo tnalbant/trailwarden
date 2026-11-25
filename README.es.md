@@ -23,7 +23,7 @@ Ajustes, como mucho una vez por semana o por mes (desactivado por defecto).
 la estimación de coste, y solo se hace cuando lo pulsas. La CI falla si aparece una
 API de red en cualquier otro punto de `Sources/`.
 
-> Estado: **v0.4.0** — búsqueda en cada mensaje, ⌘K, turnos, cuota y coste, Panorama, 28 reglas.
+> Estado: **v0.5.0** — tus protecciones comprobadas, modos de sesión, qué hacer ahora, un tema de macOS, búsqueda, ⌘K, turnos, cuota y coste, Panorama, 28 reglas.
 > Interfaz en inglés (EE. UU.), turco, alemán, español, italiano y francés.
 
 ![Panorama](docs/screenshots/report-light.png)
@@ -66,6 +66,12 @@ así que no aparece ningún proyecto real.
 - **Turnos** — una sesión se lee como «Tú: …», las acciones que siguieron (ediciones, comandos, avisos) y «Agente: …». Despliega un turno para ver sus acciones; el flujo en bruto queda a un toque.
 - **Cambios** — cada edición se guarda como un diff enmascarado (máximo 16 KB), con la petición que la provocó; una sesión lista los archivos que cambió.
 - **Fuera de la carpeta del proyecto** — LaunchAgents, crontab, archivos de arranque del shell, `~/.ssh`, `~/.aws`, ajustes de agentes, instalaciones globales y borrados fuera del proyecto, en la sesión y en Panorama. Nunca una notificación.
+- **¿Se aplicó tu protección?** — Trailwarden lee las listas de denegación que has definido (Claude Code `permissions.deny`, exclusiones de herramientas de Gemini CLI) y guarda una instantánea enmascarada de lo que estaba en vigor y cuándo. Si un agente ejecutó algo que tu propia lista debería haber detenido, "Tu protección no se aplicó" (R30) es crítica y avisa por defecto; una excepción la silencia, y se ofrece una "Lista de denegación sugerida" como texto para copiar. Las protecciones solo se leen, nunca se escriben. Codex no tiene lista de denegación, así que no tiene R30.
+- **Modos de sesión** — una insignia muestra si una sesión se ejecutó Sin supervisión, en un Sandbox o en Auto (el modo habitual no muestra ninguna); Panorama indica qué parte de las sesiones se ejecutó sin supervisión.
+- **¿Y ahora qué?** — cada hallazgo trae pasos sencillos para recuperarte, algunos con un comando para copiar. Trailwarden nunca los ejecuta.
+- **Secuencias** — un secreto leído y enviado a un host no local, una ráfaga de borrados, movimientos repetidos al mismo sitio: avisos dentro de una sesión, nunca una notificación.
+- **Sesión terminada (desactivado por defecto)** — Ajustes › Vigía en vivo › "Avisarme cuando termine una sesión larga": una nota cuando una sesión sin supervisión de 30 minutos o más se queda en silencio, con sus comandos, archivos cambiados, avisos y un coste estimado.
+- **Un tema de macOS** — Ajustes › Apariencia › Tema: Papel (por defecto) o macOS, que sigue tu color de énfasis y "Aumentar contraste".
 - **Vigía en vivo**: FSEvents avisa a Trailwarden en cuanto un agente añade algo a su
   transcripción; se analizan las líneas nuevas, se ejecutan las reglas y un hallazgo
   crítico se convierte en una notificación de macOS. Si haces clic en ella, Sesiones se abre en ese evento.

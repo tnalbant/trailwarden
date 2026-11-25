@@ -23,7 +23,7 @@ auf die öffentliche `prices.json` in diesem Repository, für die Kostenschätzu
 und nur per Klick. Die CI schlägt fehl, sobald irgendwo sonst in `Sources/` eine
 Netzwerk-API auftaucht.
 
-> Status: **v0.4.0** – Suche in jeder Nachricht, ⌘K, Gesprächsrunden, Kontingent und Kosten, Einblicke, 28 Regeln.
+> Status: **v0.5.0** – Prüfung deiner Schutzmaßnahmen, Sitzungsmodi, was jetzt zu tun ist, ein macOS-Design, Suche, ⌘K, Gesprächsrunden, Kontingent und Kosten, Einblicke, 28 Regeln.
 > Oberfläche auf Englisch (US), Türkisch, Deutsch, Spanisch, Italienisch und Französisch.
 
 ![Einblicke](docs/screenshots/report-light.png)
@@ -66,6 +66,12 @@ sodass darin kein echtes Projekt zu sehen ist.
 - **Runden** – eine Sitzung liest sich als „Du: …“, die darauf folgenden Aktionen (Änderungen, Befehle, Warnungen) und „Agent: …“. Klappe eine Runde auf, um ihre Aktionen zu sehen; der rohe Strom ist einen Klick entfernt.
 - **Änderungen** – jede Bearbeitung wird als geschwärzter Diff gespeichert (höchstens 16 KB), mit der Anfrage, die dazu geführt hat; eine Sitzung listet die geänderten Dateien.
 - **Außerhalb des Projektordners** – LaunchAgents, crontab, Shell-Startdateien, `~/.ssh`, `~/.aws`, Agent-Einstellungen, globale Installationen und Löschungen außerhalb des Projekts, in der Sitzung und in den Einblicken. Nie eine Benachrichtigung.
+- **Hat dein Schutz gegriffen?** – Trailwarden liest die Sperrlisten, die du gesetzt hast (Claude Code `permissions.deny`, Werkzeug-Ausschlüsse von Gemini CLI), und hält eine maskierte Momentaufnahme fest, was wann galt. Hat ein Agent etwas ausgeführt, das deine eigene Sperrliste hätte stoppen sollen, ist "Dein Schutz hat nicht gegriffen" (R30) kritisch und meldet sich standardmäßig; eine Ausnahme schaltet es stumm, und eine "Vorgeschlagene Sperrliste" gibt es als Text zum Kopieren. Schutzmaßnahmen werden nur gelesen, nie geschrieben. Codex hat keine Sperrliste, also auch kein R30.
+- **Sitzungsmodi** – ein Abzeichen zeigt, ob eine Sitzung Unbeaufsichtigt, in einer Sandbox oder Automatisch lief (der übliche Modus zeigt keines); Einblicke nennt den Anteil unbeaufsichtigter Sitzungen.
+- **Und jetzt?** – zu jedem Befund gibt es schlichte Schritte zur Wiederherstellung, manche mit einem Befehl zum Kopieren. Trailwarden führt sie nie aus.
+- **Abfolgen** – ein Geheimnis wird gelesen und an einen nicht lokalen Host geschickt, viele Löschungen in kurzer Zeit, wiederholte Verschiebungen an einen Ort: Warnungen innerhalb einer Sitzung, nie eine Benachrichtigung.
+- **Sitzung beendet (standardmäßig aus)** – Einstellungen › Live-Wächter › "Melden, wenn eine lange Sitzung endet": eine Meldung, wenn eine unbeaufsichtigte Sitzung von 30 Minuten oder mehr still wird, mit Befehlen, geänderten Dateien, Warnungen und geschätzten Kosten.
+- **Ein macOS-Design** – Einstellungen › Darstellung › Design: Papier (Standard) oder macOS, das deiner Akzentfarbe und "Kontrast erhöhen" folgt.
 - **Live-Wächter** – FSEvents meldet Trailwarden in dem Moment, in dem ein Agent an sein
   Transkript anhängt; die neuen Zeilen werden geparst, die Regeln laufen, und ein kritischer Befund
   wird zu einer macOS-Benachrichtigung. Ein Klick darauf öffnet „Sitzungen“ an diesem Ereignis.

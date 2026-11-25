@@ -23,7 +23,7 @@ défaut). « Mettre à jour les prix » est un GET pour le `prices.json` public 
 dépôt, utilisé pour l'estimation du coût, fait seulement quand tu cliques. La CI
 échoue si une API réseau apparaît ailleurs dans `Sources/`.
 
-> État : **v0.4.0** — recherche dans chaque message, ⌘K, tours, quota et coût, Aperçu, 28 règles.
+> État : **v0.5.0** — tes protections vérifiées, modes de session, que faire maintenant, un thème macOS, recherche, ⌘K, tours, quota et coût, Aperçu, 28 règles.
 > Interface en anglais (US), turc, allemand, espagnol, italien et français.
 
 ![Aperçu](docs/screenshots/report-light.png)
@@ -66,6 +66,12 @@ donc aucun vrai projet n'y apparaît.
 - **Tours** — une session se lit comme « Toi : … », les actions qui ont suivi (modifications, commandes, avertissements) et « Agent : … ». Déplie un tour pour voir ses actions ; le flux brut est à un clic.
 - **Modifications** — chaque modification est gardée comme un diff masqué (16 Ko au plus), avec la demande qui l'a provoquée ; une session liste les fichiers qu'elle a changés.
 - **Hors du dossier du projet** — LaunchAgents, crontab, fichiers de démarrage du shell, `~/.ssh`, `~/.aws`, réglages des agents, installations globales et suppressions hors du projet, dans la session et dans Aperçu. Jamais de notification.
+- **Ta protection s'est-elle appliquée ?** — Trailwarden lit les listes d'interdiction que tu as définies (Claude Code `permissions.deny`, exclusions d'outils de Gemini CLI) et garde un instantané masqué de ce qui était en vigueur et quand. Si un agent a exécuté quelque chose que ta propre liste aurait dû arrêter, « Votre protection ne s'est pas appliquée » (R30) est critique et notifie par défaut ; une exception la rend muette, et une « Liste d'interdiction suggérée » est proposée en texte à copier. Les protections sont seulement lues, jamais écrites. Codex n'a pas de liste d'interdiction, donc pas de R30.
+- **Modes de session** — un badge indique qu'une session s'est exécutée Sans surveillance, dans un Bac à sable ou en Auto (le mode habituel n'en montre aucun) ; Aperçu donne la part des sessions exécutées sans surveillance.
+- **Et maintenant ?** — chaque constat s'accompagne d'étapes simples pour se remettre, certaines avec une commande à copier. Trailwarden ne les exécute jamais.
+- **Enchaînements** — un secret lu puis envoyé vers un hôte non local, une rafale de suppressions, des déplacements répétés au même endroit : des avertissements dans une session, jamais une notification.
+- **Session terminée (désactivé par défaut)** — Réglages › Veille en direct › « Me prévenir quand une longue session se termine » : une note quand une session sans surveillance de 30 minutes ou plus devient silencieuse, avec ses commandes, fichiers modifiés, avertissements et un coût estimé.
+- **Un thème macOS** — Réglages › Apparence › Thème : Papier (par défaut) ou macOS, qui suit ta couleur d'accentuation et « Augmenter le contraste ».
 - **Veille en direct** — FSEvents prévient Trailwarden dès qu'un agent ajoute des lignes à sa
   transcription ; les nouvelles lignes sont analysées, les règles s'exécutent, et un constat
   critique devient une notification macOS. Clique dessus et Sessions s'ouvre sur cet événement.

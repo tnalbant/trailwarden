@@ -22,7 +22,7 @@ monthly (off by default). "Update prices" is one GET for the public
 `prices.json` in this repository, used for the cost estimate, made only when you
 click it. CI fails if a network API shows up anywhere else in `Sources/`.
 
-> Status: **v0.4.0** — search across every message, ⌘K, turns, quota and cost, Insights, 28 rules.
+> Status: **v0.5.0** — your protections checked, session modes, what to do next, a macOS theme, search, ⌘K, turns, quota and cost, Insights, 28 rules.
 > Interface in English (US), Turkish, German, Spanish, Italian and French.
 
 ![Insights](docs/screenshots/report-light.png)
@@ -65,6 +65,12 @@ so no real project appears in them.
 - **Turns** — a session reads as "You: …", the actions that followed (edits, commands, warnings), and "Agent: …". Expand a turn for its actions; the raw stream is one chip away.
 - **Changes** — each edit is kept as a redacted diff (at most 16 KB), with the request that led to it, and a session lists the files it changed.
 - **Outside the project folder** — LaunchAgents, crontab, shell startup files, `~/.ssh`, `~/.aws`, agent settings, global installs and deletes beyond the project, in the session and in Insights. Never a notification.
+- **Did your protection apply?** — Trailwarden reads the deny lists you set (Claude Code `permissions.deny`, Gemini CLI tool exclusions) and keeps a redacted snapshot of what was in effect and when. If an agent ran something your own deny list should have stopped, "Your protection did not apply" (R30) is critical and notifies by default; an allowance silences it, and a "Suggested deny list" is offered as text to copy. Protections are only read, never written. Codex has no deny list, so it has no R30.
+- **Session modes** — a badge shows a session that ran Unattended, in a Sandbox or on Auto (the usual mode shows none), and Insights says what share of sessions ran unattended.
+- **What now?** — every finding comes with plain steps to recover, some with a command to copy. Trailwarden never runs them.
+- **Sequences** — a secret read and then sent to a non-local host, a burst of deletes, repeated moves to one place: warnings inside a session, never a notification.
+- **Session finished (off by default)** — Settings › Live guard › "Tell me when a long session finishes": one note when an unattended session of 30 minutes or more goes quiet, with its commands, files changed, warnings and an estimated cost.
+- **A macOS theme** — Settings › Appearance › Theme: Paper (the default) or macOS, which follows your accent colour and "Increase contrast".
 - **Live guard** — FSEvents tells Trailwarden the moment an agent appends to its
   transcript; the new lines are parsed, the rules run, and a critical finding
   becomes a macOS notification. Click it and Sessions opens on that event.
