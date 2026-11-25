@@ -1,136 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 tnalbant
 
-import AppKit
 import SwiftUI
 import TrailwardenCore
 
-/// The report card: a month of agent work on one page. It is what a new reader
-/// sees after the first scan — the answer to "what have these agents been doing
-/// on my Mac?" — and the page people screenshot.
-struct ReportView: View {
+/// The report's parts, shown inside the Insights tab and, together, as the
+/// shareable snapshot. Each one is handed the card it draws.
+struct ReportSummarySection: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @ObservedObject var model: AppModel
     @Environment(\.openWindow) private var openWindow
     @EnvironmentObject private var router: DashboardRouter
-    @State private var days = 30
-    @State private var card: ReportCard?
-    @State private var copied = false
-    /// A snapshot renders without a scroll view, which an image renderer cannot draw.
-    private let scrolls: Bool
-
-    init(model: AppModel, preloaded: ReportCard? = nil, scrolls: Bool = true) {
-        self.model = model
-        self.scrolls = scrolls
-        _card = State(initialValue: preloaded)
-    }
+    let card: ReportCard
 
     var body: some View {
-        Group {
-            if scrolls {
-                ScrollView { page }
-            } else {
-                page
-            }
-        }
-        .frame(minWidth: 720, minHeight: 560)
-        .background(Tokens.Palette.paper)
-        .foregroundStyle(Tokens.Palette.ink)
-        .tint(Tokens.Palette.accent)
-        .task(id: days) { await load() }
-        .onChange(of: model.snapshot) { _, _ in
-            Task { await load() }
-        }
-    }
-
-    private var page: some View {
         VStack(alignment: .leading, spacing: 18) {
-            header
-            if let card {
-                if card.isEmpty {
-                    Text(L(.reportEmpty))
-                        .font(Tokens.Typography.font(.body))
-                        .foregroundStyle(Tokens.Palette.secondary)
-                } else {
-                    content(card)
-                }
-            } else {
-                ProgressView()
-                    .controlSize(.small)
-            }
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    // MARK: - Header
-
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(Lf(.reportTitle, [days]))
-                    .font(Tokens.Typography.font(.display, weight: .semibold))
-                if let card, !card.isEmpty {
-                    Text(Lf(.reportWork, [card.toolCalls, card.sessions, card.projects]))
-                        .font(Tokens.Typography.font(.body))
-                        .foregroundStyle(Tokens.Palette.secondary)
-                }
-            }
-            Spacer()
-            if !scrolls {
-                // Snapshot: the segmented control does not render off screen.
-                Text("\(days)d")
-                    .font(Tokens.Typography.font(.code))
-                    .foregroundStyle(Tokens.Palette.secondary)
-            }
-            Picker(L(.rangePickerLabel), selection: $days) {
-                Text(L(.rangeWeek)).tag(7)
-                Text(L(.rangeMonth)).tag(30)
-                Text(L(.range90Days)).tag(90)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 210)
-            .opacity(scrolls ? 1 : 0)
-            .frame(width: scrolls ? 210 : 0)
-            Button {
-                copySummary()
-            } label: {
-                Label(
-                    copied ? L(.copied) : L(.reportCopySummary),
-                    systemImage: copied ? "checkmark" : "doc.on.doc")
-                    .font(Tokens.Typography.font(.body, weight: .medium))
-            }
-            .disabled(card?.isEmpty ?? true)
-            .help(L(.reportSummaryHint))
-        }
-    }
-
-    // MARK: - Body
-
-    @ViewBuilder
-    private func content(_ card: ReportCard) -> some View {
-        tiles(card)
-        Hairline()
-        HStack(alignment: .top, spacing: 28) {
-            agents(card)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            hotFiles(card)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        Hairline()
-        findings(card)
-        if !card.outside.isEmpty {
+            tiles(card)
             Hairline()
-            outside(card)
-        }
-        if !card.rules.isEmpty {
+            HStack(alignment: .top, spacing: 28) {
+                agents(card)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                hotFiles(card)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Hairline()
-            rules(card)
+            findings(card)
         }
-        Text(L(.reportSummaryHint))
-            .font(Tokens.Typography.font(.callout))
-            .foregroundStyle(Tokens.Palette.tertiary)
     }
 
     private func criticalTint(_ card: ReportCard) -> Color? {
@@ -219,22 +114,6 @@ struct ReportView: View {
         }
     }
 
-    private func outside(_ card: ReportCard) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: L(.sideEffectsTitle))
-            ForEach(card.outside) { item in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(item.count)")
-                        .font(Tokens.Typography.font(.code, weight: .semibold))
-                        .fixedSize()
-                        .frame(minWidth: Tokens.Metrics.scaled(30), alignment: .trailing)
-                    Text(item.kind.label(LocalizationStore.current))
-                        .font(Tokens.Typography.font(.body))
-                }
-            }
-        }
-    }
-
     private func findings(_ card: ReportCard) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: L(.reportWorthALook))
@@ -246,7 +125,7 @@ struct ReportView: View {
             ForEach(card.worthALook) { event in
                 Button {
                     model.openEvent(event.id, in: event.sessionId)
-                    router.show(.timeline)
+                    router.show(.sessions)
                     openWindow(id: "main")
                 } label: {
                     findingRow(event)
@@ -297,8 +176,36 @@ struct ReportView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
     }
+}
 
-    private func rules(_ card: ReportCard) -> some View {
+/// Side effects outside the project folder; draws nothing when there were none.
+struct OutsideSection: View {
+    @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
+    let card: ReportCard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: L(.sideEffectsTitle))
+            ForEach(card.outside) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(item.count)")
+                        .font(Tokens.Typography.font(.code, weight: .semibold))
+                        .fixedSize()
+                        .frame(minWidth: Tokens.Metrics.scaled(30), alignment: .trailing)
+                    Text(item.kind.label(LocalizationStore.current))
+                        .font(Tokens.Typography.font(.body))
+                }
+            }
+        }
+    }
+}
+
+/// Which rules fired in the period, as chips.
+struct RulesActivitySection: View {
+    @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
+    let card: ReportCard
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: L(.reportRules))
             let localizer = LocalizationStore.current
@@ -320,31 +227,6 @@ struct ReportView: View {
                     .clipShape(Capsule())
                 }
             }
-        }
-    }
-
-    // MARK: - Actions
-
-    private func load() async {
-        let url = model.databaseURL
-        let span = days
-        let loaded = await Task.detached(priority: .userInitiated) { () -> ReportCard? in
-            guard let store = try? EventStore(url: url) else { return nil }
-            return try? ReportCard.build(from: store, days: span)
-        }.value
-        card = loaded ?? ReportCard(since: Date(), until: Date())
-    }
-
-    private func copySummary() {
-        guard let card else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(
-            card.shareableSummary(localizer: LocalizationStore.current),
-            forType: .string)
-        copied = true
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            copied = false
         }
     }
 }
@@ -391,5 +273,40 @@ private struct FlowRow: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+/// The report as one image for sharing (debug snapshot): the same parts the
+/// Insights tab shows, without the scroll view an image renderer cannot draw.
+struct ReportView: View {
+    @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
+    @ObservedObject var model: AppModel
+    let card: ReportCard
+    let days: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(Lf(.reportTitle, [days]))
+                .font(Tokens.Typography.font(.display, weight: .semibold))
+            if card.isEmpty {
+                Text(L(.reportEmpty))
+                    .font(Tokens.Typography.font(.body))
+                    .foregroundStyle(Tokens.Palette.secondary)
+            } else {
+                ReportSummarySection(model: model, card: card)
+                if !card.outside.isEmpty {
+                    Hairline()
+                    OutsideSection(card: card)
+                }
+                if !card.rules.isEmpty {
+                    Hairline()
+                    RulesActivitySection(card: card)
+                }
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tokens.Palette.paper)
+        .foregroundStyle(Tokens.Palette.ink)
     }
 }

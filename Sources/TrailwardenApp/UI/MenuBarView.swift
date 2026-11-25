@@ -446,8 +446,7 @@ struct MenuBarView: View {
     /// supported style in a menu bar window and came out as a "no entry" glyph.
     private var destinations: some View {
         VStack(alignment: .leading, spacing: 0) {
-            destinationRow(L(.windowReport), tab: .report)
-            destinationRow(L(.windowUsage), tab: .usage)
+            destinationRow(L(.insightsTab), tab: .insights)
             destinationRow(L(.windowRules), tab: .rules)
             destinationRow(L(.windowSettings), tab: .settings)
             Divider()

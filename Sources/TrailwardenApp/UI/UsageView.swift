@@ -12,39 +12,33 @@ struct UsageView: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @AppStorage(TechnicalDetails.storageKey) private var technical = false
     @ObservedObject var model: AppModel
-    @State private var days = 30
+    /// The Insights tab's period, in days (it passes a very large number for "all").
+    let days: Int
+    /// Whether the period is "all", which words the summary line differently.
+    let isAllTime: Bool
     @State private var dailyByAgent: [DailyAgentTokens] = []
-    private let ranges = [7, 30, 90]
 
     private var total: Int {
         model.usage.values.reduce(0) { $0.saturatingAdd($1.processed) }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                Hairline()
-                QuotaCard(databaseURL: model.databaseURL, version: model.indexVersion)
-                chart
-                Hairline()
-                agents
-                Hairline()
-                models
-                Hairline()
-                ProjectCostSection(
-                    databaseURL: model.databaseURL,
-                    days: days,
-                    token: "\(model.indexVersion)|\(model.usageUpdatedAt?.timeIntervalSince1970 ?? 0)")
-                footnote
-            }
-            .padding(20)
+        VStack(alignment: .leading, spacing: 18) {
+            summary
+            chart
+            Hairline()
+            ProjectCostSection(
+                databaseURL: model.databaseURL,
+                days: days,
+                token: "\(model.indexVersion)|\(model.usageUpdatedAt?.timeIntervalSince1970 ?? 0)")
+            agents
+            Hairline()
+            models
+            Hairline()
+            footnote
         }
-        .frame(minWidth: 640, minHeight: 520)
-        .background(Tokens.Palette.paper)
-        .foregroundStyle(Tokens.Palette.ink)
         .tint(Tokens.Palette.accent)
-        .onAppear { Task { await model.loadUsage(days: days) } }
+        .task(id: days) { await model.loadUsage(days: days) }
         .task(id: "\(days)|\(model.indexVersion)") { await loadDailyByAgent() }
     }
 
@@ -63,11 +57,9 @@ struct UsageView: View {
         Tokens.Palette.diffHeader, Tokens.Palette.diffAddition, Tokens.Palette.diffRemoval
     ]
 
-    private var header: some View {
+    private var summary: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(L(.windowUsage))
-                .font(Tokens.Typography.font(.title, weight: .semibold))
-            Text(Lf(.usageSummary, [days, Self.tokens(total), Lf(.activeDays, [model.dailyUsage.count])]))
+            Text(summaryLine)
                 .font(Tokens.Typography.font(.code))
                 .foregroundStyle(Tokens.Palette.secondary)
             if model.costEstimate.pricedTokens > 0 {
@@ -77,19 +69,13 @@ struct UsageView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .topTrailing) {
-            Picker(L(.rangePickerLabel), selection: $days) {
-                ForEach(ranges, id: \.self) { value in
-                    Text(Lf(.daysLeft, [value])).tag(value)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 200)
-            .onChange(of: days) { _, value in
-                Task { await model.loadUsage(days: value) }
-            }
-        }
+    }
+
+    private var summaryLine: String {
+        let active = Lf(.activeDays, [model.dailyUsage.count])
+        return isAllTime
+            ? Lf(.usageSummaryAll, [Self.tokens(total), active])
+            : Lf(.usageSummary, [days, Self.tokens(total), active])
     }
 
     private var chart: some View {

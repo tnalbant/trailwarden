@@ -392,6 +392,10 @@ extension UITranslations {
         .quotaHitOnceWeek: "Limite atteinte une fois cette semaine",
         .costByProject: "Coût par projet",
         .quotaPanelSetting: "Afficher le quota d’utilisation dans ce panneau",
-        .quotaPanelLine: "%@: %@ utilisé · d’après les transcriptions, estimé"
+        .quotaPanelLine: "%@: %@ utilisé · d’après les transcriptions, estimé",
+        .insightsTab: "Aperçu",
+        .sessionsTab: "Sessions",
+        .reportTitleAll: "Vos agents, depuis toujours",
+        .usageSummaryAll: "Depuis toujours · %@ tokens · %@"
     ]
 }

@@ -392,6 +392,10 @@ extension UITranslations {
         .quotaHitOnceWeek: "Bu hafta bir kez sınıra ulaştın",
         .costByProject: "Projeye göre maliyet",
         .quotaPanelSetting: "Kullanım hakkını bu panelde göster",
-        .quotaPanelLine: "%@: %@ dolu · kayıtlardan, tahmini"
+        .quotaPanelLine: "%@: %@ dolu · kayıtlardan, tahmini",
+        .insightsTab: "İçgörüler",
+        .sessionsTab: "Oturumlar",
+        .reportTitleAll: "Ajanların, tüm zamanlar",
+        .usageSummaryAll: "Tüm zamanlar · %@ token · %@"
     ]
 }

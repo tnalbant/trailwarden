@@ -126,14 +126,14 @@ private struct MenuBarLabel: View {
                 openWindow(id: "main")
             }
             if ProcessInfo.processInfo.environment["TRAILWARDEN_OPEN_REPORT"] == "1" {
-                router.tab = .report
+                router.tab = .insights
                 openWindow(id: "main")
             }
             if ProcessInfo.processInfo.environment["TRAILWARDEN_OPEN_PRICES"] == "1" {
                 openWindow(id: PricesWindow.id)
             }
             if ProcessInfo.processInfo.environment["TRAILWARDEN_OPEN_USAGE"] == "1" {
-                router.tab = .usage
+                router.tab = .insights
                 openWindow(id: "main")
             }
             if ProcessInfo.processInfo.environment["TRAILWARDEN_CHECK_UPDATES"] == "1" {
@@ -146,7 +146,7 @@ private struct MenuBarLabel: View {
                let card = try? ReportCard.build(from: store)
             {
                 let renderer = ImageRenderer(
-                    content: ReportView(model: model, preloaded: card, scrolls: false)
+                    content: ReportView(model: model, card: card, days: 30)
                         .environmentObject(router)
                         .frame(width: 860))
                 renderer.scale = 2

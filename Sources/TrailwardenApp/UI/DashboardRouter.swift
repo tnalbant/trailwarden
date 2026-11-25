@@ -9,9 +9,8 @@ import SwiftUI
 /// story is told.
 enum DashboardTab: String, CaseIterable, Identifiable {
     case inbox
-    case timeline
-    case report
-    case usage
+    case sessions
+    case insights
     case rules
     case settings
 
@@ -19,20 +18,30 @@ enum DashboardTab: String, CaseIterable, Identifiable {
         rawValue
     }
 
+    /// Maps a tab name stored by an earlier version onto today's tabs: Timeline
+    /// became Sessions, Report and Usage became Insights. Nothing is stored today;
+    /// this is what any saved value goes through.
+    init?(storedValue: String) {
+        switch storedValue {
+        case "timeline": self = .sessions
+        case "report", "usage": self = .insights
+        default: self.init(rawValue: storedValue)
+        }
+    }
+
     var title: String {
         switch self {
         case .inbox: L(.inboxTab)
-        case .timeline: L(.timelineTab)
-        case .report: L(.windowReport)
-        case .usage: L(.windowUsage)
+        case .sessions: L(.sessionsTab)
+        case .insights: L(.insightsTab)
         case .rules: L(.windowRules)
         case .settings: L(.windowSettings)
         }
     }
 
-    /// The five sections the View menu offers with ⌘1…⌘5. Settings keeps ⌘,.
+    /// The four sections the View menu offers with ⌘1…⌘4. Settings keeps ⌘,.
     static var menuTabs: [DashboardTab] {
-        [.inbox, .timeline, .report, .usage, .rules]
+        [.inbox, .sessions, .insights, .rules]
     }
 }
 

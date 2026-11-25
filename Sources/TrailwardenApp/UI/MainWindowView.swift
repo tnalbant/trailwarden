@@ -60,7 +60,7 @@ struct MainWindowView: View {
                 // Release builds never see this.
                 let environment = ProcessInfo.processInfo.environment
                 if environment["TRAILWARDEN_OPEN_MODE"] == "timeline" {
-                    router.tab = .timeline
+                    router.tab = .sessions
                 }
                 if environment["TRAILWARDEN_OPEN_MODE"] == "prices" {
                     router.tab = .settings
@@ -133,7 +133,7 @@ struct MainWindowView: View {
         HStack(spacing: 12) {
             tabBar
 
-            if router.tab == .timeline {
+            if router.tab == .sessions {
                 selectionLabel
                 if case let .session(id) = timeline.selection {
                     SessionCostLabel(databaseURL: model.databaseURL, sessionID: id)
@@ -284,12 +284,10 @@ struct MainWindowView: View {
             }, onOpenActivity: { item in
                 open(item.sessionID, event: item.id)
             })
-        case .timeline:
+        case .sessions:
             timelineView
-        case .report:
-            ReportView(model: model)
-        case .usage:
-            UsageView(model: model)
+        case .insights:
+            InsightsView(model: model)
         case .rules:
             RulesView(model: model)
         case .settings:
@@ -329,7 +327,7 @@ struct MainWindowView: View {
         timeline.search = ""
         timeline.window = .day
         timeline.findingsOnly = true
-        router.tab = .timeline
+        router.tab = .sessions
     }
 
     /// Jumping to a session always means the timeline: the feed is a digest, the
@@ -346,6 +344,6 @@ struct MainWindowView: View {
         if let eventID {
             timeline.reveal(eventID)
         }
-        router.tab = .timeline
+        router.tab = .sessions
     }
 }

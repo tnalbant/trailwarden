@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+import AppKit
+import SwiftUI
+import TrailwardenCore
+
+/// The period every section of the Insights tab answers for.
+enum InsightsPeriod: Int, CaseIterable, Identifiable {
+    case week = 7
+    case month = 30
+    case quarter = 90
+    /// The models take a number of days, so "all" is a span longer than any index.
+    case all = 3650
+
+    var id: Int {
+        rawValue
+    }
+
+    var label: String {
+        self == .all ? L(.rangeAll) : Lf(.daysLeft, [rawValue])
+    }
+}
+
+/// What the agents did and what it cost, on one page: the report summary, the
+/// usage allowance, the token chart, cost by project, the rules that fired and
+/// what happened outside the project folder. One period picker drives them all.
+struct InsightsView: View {
+    @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
+    @ObservedObject var model: AppModel
+    @State private var period = InsightsPeriod.month
+    @State private var card: ReportCard?
+    @State private var copied = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                if let card {
+                    if card.isEmpty {
+                        Text(L(.reportEmpty))
+                            .font(Tokens.Typography.font(.body))
+                            .foregroundStyle(Tokens.Palette.secondary)
+                    } else {
+                        ReportSummarySection(model: model, card: card)
+                        Hairline()
+                    }
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                QuotaCard(databaseURL: model.databaseURL, version: model.indexVersion)
+                UsageView(model: model, days: period.rawValue, isAllTime: period == .all)
+                if let card, !card.isEmpty {
+                    if !card.rules.isEmpty {
+                        Hairline()
+                        RulesActivitySection(card: card)
+                    }
+                    if !card.outside.isEmpty {
+                        Hairline()
+                        OutsideSection(card: card)
+                    }
+                    Text(L(.reportSummaryHint))
+                        .font(Tokens.Typography.font(.callout))
+                        .foregroundStyle(Tokens.Palette.tertiary)
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minWidth: 720, minHeight: 560)
+        .background(Tokens.Palette.paper)
+        .foregroundStyle(Tokens.Palette.ink)
+        .tint(Tokens.Palette.accent)
+        .task(id: period) { await load() }
+        .onChange(of: model.snapshot) { _, _ in
+            Task { await load() }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(period == .all ? L(.reportTitleAll) : Lf(.reportTitle, [period.rawValue]))
+                    .font(Tokens.Typography.font(.display, weight: .semibold))
+                if let card, !card.isEmpty {
+                    Text(Lf(.reportWork, [card.toolCalls, card.sessions, card.projects]))
+                        .font(Tokens.Typography.font(.body))
+                        .foregroundStyle(Tokens.Palette.secondary)
+                }
+            }
+            Spacer()
+            Picker(L(.rangePickerLabel), selection: $period) {
+                ForEach(InsightsPeriod.allCases) { value in
+                    Text(value.label).tag(value)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 290)
+            Button {
+                copySummary()
+            } label: {
+                Label(
+                    copied ? L(.copied) : L(.reportCopySummary),
+                    systemImage: copied ? "checkmark" : "doc.on.doc")
+                    .font(Tokens.Typography.font(.body, weight: .medium))
+            }
+            .disabled(card?.isEmpty ?? true)
+            .help(L(.reportSummaryHint))
+        }
+    }
+
+    private func load() async {
+        let url = model.databaseURL
+        let span = period.rawValue
+        let loaded = await Task.detached(priority: .userInitiated) { () -> ReportCard? in
+            guard let store = try? EventStore(url: url) else { return nil }
+            return try? ReportCard.build(from: store, days: span)
+        }.value
+        card = loaded ?? ReportCard(since: Date(), until: Date())
+    }
+
+    private func copySummary() {
+        guard let card else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(
+            card.shareableSummary(localizer: LocalizationStore.current),
+            forType: .string)
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
+        }
+    }
+}

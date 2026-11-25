@@ -60,7 +60,7 @@ struct OnboardingView: View {
                     await model.scan()
                     model.finishOnboarding()
                     // The first thing after the first scan: what the agents did.
-                    router.show(.report)
+                    router.show(.insights)
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
