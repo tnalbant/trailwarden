@@ -35,8 +35,9 @@ final class GeminiCLIParserTests: XCTestCase {
     func testCallsKeepTheirOwnNameAndOutcome() throws {
         let result = try GeminiCLIParser().parse(file: fixtureURL)
         let shell = try XCTUnwrap(result.events.first { $0.command == "brew upgrade gemini-cli" })
-        // The fixture's call carries a result and no status: a clean result counts as success.
-        XCTAssertEqual(shell.rawJSON, #"{"name":"run_shell_command","status":"success"}"#)
+        // The fixture's call carries a result and no status: only Gemini's own
+        // status says how a call ended, so nothing is inferred from the result.
+        XCTAssertEqual(shell.rawJSON, #"{"name":"run_shell_command"}"#)
         // A call with no recorded outcome says nothing.
         let read = try XCTUnwrap(result.events.first { $0.tool == "Read" })
         XCTAssertEqual(read.rawJSON, #"{"name":"read_file"}"#)
@@ -47,6 +48,12 @@ final class GeminiCLIParserTests: XCTestCase {
         XCTAssertEqual(
             GeminiCLIParser.outcomeJSON(["result": [["error": "boom"]]], name: "glob"),
             #"{"name":"glob"}"#)
+        XCTAssertEqual(
+            GeminiCLIParser.outcomeJSON(["result": [["output": "ok"]]], name: "glob"),
+            #"{"name":"glob"}"#)
+        XCTAssertEqual(
+            GeminiCLIParser.outcomeJSON(["status": "Success"], name: "glob"),
+            #"{"name":"glob","status":"success"}"#)
     }
 
     func testInfoMessagesAreNotEvents() throws {

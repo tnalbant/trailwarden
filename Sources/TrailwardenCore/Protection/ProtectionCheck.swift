@@ -95,7 +95,7 @@ public enum ProtectionCheck {
                 var all: [DenyPattern] = []
                 for key in keys {
                     for (_, snapshot) in try store.snapshots(path: key) where snapshot.agent == event.agent {
-                        all += snapshot.deny.compactMap(pattern(snapshot.agent, event.cwd))
+                        all += snapshot.deny.compactMap(pattern(snapshot.agent, event.cwd, key))
                     }
                 }
                 everHeld[cwdKey] = all
@@ -107,7 +107,7 @@ public enum ProtectionCheck {
             for key in keys {
                 guard let snapshot = try store.snapshot(in: event.ts, path: key),
                       snapshot.present, snapshot.agent == event.agent else { continue }
-                inForce += snapshot.deny.compactMap(pattern(snapshot.agent, event.cwd))
+                inForce += snapshot.deny.compactMap(pattern(snapshot.agent, event.cwd, key))
             }
             guard ProtectionCheck.matches(inForce, event) else { return nil }
             return RiskHit(
@@ -116,8 +116,11 @@ public enum ProtectionCheck {
                 message: "An entry in your deny list forbids this, and it ran anyway")
         }
 
-        private func pattern(_ agent: Agent, _ cwd: String?) -> (String) -> DenyPattern? {
-            { DenyPattern($0, agent: agent, cwd: cwd, home: home.path) }
+        /// Entries read the way the agent reads them: `/x` against the project of
+        /// the settings file `key` names, never the session's folder.
+        private func pattern(_ agent: Agent, _ cwd: String?, _ key: String) -> (String) -> DenyPattern? {
+            let root = ProtectionReader.projectRoot(forKey: key, home: home)
+            return { DenyPattern($0, agent: agent, cwd: cwd, root: root, home: home.path) }
         }
     }
 

@@ -19,12 +19,16 @@ final class ProtectionReaderTests: XCTestCase {
         try? FileManager.default.removeItem(at: home)
     }
 
+    /// Writes a settings file last modified before any refresh time these tests
+    /// use: a file modified after Trailwarden last saw it is a new snapshot.
     @discardableResult
     private func write(_ relative: String, _ body: String) throws -> URL {
         let url = home.appendingPathComponent(relative)
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try body.write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: url.path)
         return url
     }
 

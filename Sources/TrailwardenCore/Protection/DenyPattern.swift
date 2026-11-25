@@ -26,12 +26,17 @@ public struct DenyPattern: Sendable {
     private let family: String
     private let agent: Agent
     private let cwd: String?
+    private let root: String?
     private let home: String
 
+    /// `cwd` is the session's folder, for relative entries. `root` is the project
+    /// folder of the settings file the entry came from, for `/x` entries; nil for
+    /// a user-level file, whose `/x` entries are not judged.
     public init?(
         _ entry: String,
         agent: Agent,
         cwd: String? = nil,
+        root: String? = nil,
         home: String = NSHomeDirectory())
     {
         let text = entry.trimmingCharacters(in: .whitespaces)
@@ -52,6 +57,7 @@ public struct DenyPattern: Sendable {
         family = tool
         self.agent = agent
         self.cwd = cwd
+        self.root = root
         self.home = home
         guard let spec, !spec.isEmpty, spec != "*" else {
             kind = .anyUse
@@ -69,7 +75,9 @@ public struct DenyPattern: Sendable {
                 kind = .commandExact(Self.collapse(spec))
             }
         case "Read", "Edit", "Write":
-            guard agent == .claudeCode else { return nil }
+            // `/x` stands for a folder only a project-level file names.
+            let rooted = spec.hasPrefix("/") && !spec.hasPrefix("//")
+            guard agent == .claudeCode, !rooted || root != nil else { return nil }
             kind = .path(glob: spec)
         default:
             return nil
@@ -146,9 +154,10 @@ public struct DenyPattern: Sendable {
     }
 
     /// The absolute spelling a deny glob stands for, in Claude's notation: `//x` is
-    /// absolute, `~/x` is under home, `/x` is under the project's folder and
-    /// anything else is relative to the session's folder. Nothing is guessed: a
-    /// relative entry with no folder to resolve against matches nothing.
+    /// absolute, `~/x` is under home, `/x` is under the folder of the project whose
+    /// settings file holds the entry, and anything else is relative to the
+    /// session's folder. Nothing is guessed: an entry with no folder to resolve
+    /// against matches nothing.
     private func globs(_ raw: String) -> [String] {
         if raw.hasPrefix("//") {
             return [normalised(String(raw.dropFirst()))]
@@ -156,10 +165,10 @@ public struct DenyPattern: Sendable {
         if raw == "~" || raw.hasPrefix("~/") {
             return [normalised(home + raw.dropFirst())]
         }
-        guard let cwd else { return [] }
         if raw.hasPrefix("/") {
-            return [normalised(cwd + raw)]
+            return root.map { [normalised($0 + raw)] } ?? []
         }
+        guard let cwd else { return [] }
         return [normalised(cwd + "/" + raw)]
     }
 

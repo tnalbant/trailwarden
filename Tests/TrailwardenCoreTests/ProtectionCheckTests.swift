@@ -38,6 +38,9 @@ final class ProtectionCheckTests: XCTestCase {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try body.write(to: url, atomically: true, encoding: .utf8)
+        // Written before Trailwarden first looks, whatever today's date is.
+        try FileManager.default.setAttributes(
+            [.modificationDate: t0.addingTimeInterval(-3600)], ofItemAtPath: url.path)
     }
 
     private func denying(_ entries: String...) -> String {

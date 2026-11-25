@@ -9,7 +9,7 @@ final class DenyPatternTests: XCTestCase {
     private let cwd = "/Users/demo/app"
 
     private func claude(_ entry: String) throws -> DenyPattern {
-        try XCTUnwrap(DenyPattern(entry, agent: .claudeCode, cwd: cwd, home: "/Users/demo"))
+        try XCTUnwrap(DenyPattern(entry, agent: .claudeCode, cwd: cwd, root: cwd, home: "/Users/demo"))
     }
 
     func testClaudeBashPrefix() throws {
@@ -62,6 +62,20 @@ final class DenyPatternTests: XCTestCase {
         // No folder to resolve a relative entry against: no match.
         let loose = try XCTUnwrap(DenyPattern("Read(./.env)", agent: .claudeCode))
         XCTAssertFalse(loose.matches(tool: "Read", target: "/Users/demo/app/.env"))
+    }
+
+    func testRootedEntryNeedsTheSettingsProjectFolder() throws {
+        // A user-level file has no project folder: `/x` there says nothing Trailwarden can judge.
+        XCTAssertNil(DenyPattern("Read(/etc/**)", agent: .claudeCode, cwd: cwd, home: "/Users/demo"))
+        // A project-level file's `/x` is under that project's folder, not the session's.
+        let project = try XCTUnwrap(DenyPattern(
+            "Read(/etc/**)", agent: .claudeCode, cwd: "/Users/demo/app/sub", root: cwd, home: "/Users/demo"))
+        XCTAssertTrue(project.matches(tool: "Read", target: "/Users/demo/app/etc/config"))
+        XCTAssertFalse(project.matches(tool: "Read", target: "/Users/demo/app/sub/etc/config"))
+        XCTAssertFalse(project.matches(tool: "Read", target: "/etc/config"))
+        // Other spellings do not depend on the folder of the settings file.
+        XCTAssertNotNil(DenyPattern("Read(//etc/hosts)", agent: .claudeCode, home: "/Users/demo"))
+        XCTAssertNotNil(DenyPattern("Read(~/.ssh/**)", agent: .claudeCode, home: "/Users/demo"))
     }
 
     func testQuotesAndHeredocsAreNotCommands() throws {

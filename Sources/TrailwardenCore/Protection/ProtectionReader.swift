@@ -27,7 +27,8 @@ public enum ProtectionReader {
     }
 
     /// Snapshots every candidate settings file whose content changed since the
-    /// newest stored snapshot of that path. Returns the number written.
+    /// newest stored snapshot of that path, or that was modified after Trailwarden
+    /// last saw it. Returns the number written.
     public static func refresh(
         store: EventStore,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -47,7 +48,9 @@ public enum ProtectionReader {
             } else {
                 continue
             }
-            if try store.recordSnapshot(snapshot, path: path, at: now) {
+            let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate
+            if try store.recordSnapshot(snapshot, path: path, at: now, modifiedAt: modified) {
                 written += 1
             }
         }
@@ -58,6 +61,19 @@ public enum ProtectionReader {
     /// plus that cwd's project-level files. Task 17 looks snapshots up with these.
     public static func pathKeys(forCwd cwd: String, home: URL) -> [String] {
         candidates(home: home, sessionCwds: [cwd]).map(\.key)
+    }
+
+    /// The project folder a stored key's `/x` deny entries stand under:
+    /// `~/dev/app/.claude/settings.json` gives `<home>/dev/app`. Nil for the
+    /// user-level files, which belong to no project.
+    public static func projectRoot(forKey key: String, home: URL) -> String? {
+        let userKeys = Set(candidates(home: home, sessionCwds: []).map(\.key))
+        guard !userKeys.contains(key),
+              key.hasSuffix("/.claude/settings.json") || key.hasSuffix("/.claude/settings.local.json")
+        else { return nil }
+        let full = key.hasPrefix("~/") ? home.path + key.dropFirst() : key
+        let root = URL(fileURLWithPath: full).deletingLastPathComponent().deletingLastPathComponent().path
+        return root.hasPrefix("/") ? root : nil
     }
 
     private static func candidates(home: URL, sessionCwds: [String]) -> [(file: URL, key: String)] {
