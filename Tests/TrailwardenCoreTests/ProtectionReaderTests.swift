@@ -139,13 +139,87 @@ final class ProtectionReaderTests: XCTestCase {
         let path = "~/.claude/settings.json"
         try write(".claude/settings.json", claudeJSON)
         _ = try ProtectionReader.refresh(store: store, home: home, sessionCwds: [], now: t1)
+        _ = try ProtectionReader.refresh(store: store, home: home, sessionCwds: [], now: t1 + 100)
         try write(".claude/settings.json", #"{"permissions": {"deny": ["X"]}}"#)
         _ = try ProtectionReader.refresh(store: store, home: home, sessionCwds: [], now: t2)
+        _ = try ProtectionReader.refresh(store: store, home: home, sessionCwds: [], now: t2 + 100)
 
         XCTAssertNil(try store.snapshot(in: t1 - 1, path: path))
         XCTAssertEqual(try store.snapshot(in: t1 + 0.5, path: path)?.deny.count, 2)
-        XCTAssertEqual(try store.snapshot(in: t2 - 0.5, path: path)?.deny.count, 2)
+        XCTAssertEqual(try store.snapshot(in: t1 + 100, path: path)?.deny.count, 2)
+        // Between the last confirmation of the old file and the change: unknown.
+        XCTAssertNil(try store.snapshot(in: t1 + 500, path: path))
         XCTAssertEqual(try store.snapshot(in: t2, path: path)?.deny, ["X"])
-        XCTAssertEqual(try store.snapshot(in: t2 + 9999, path: path)?.deny, ["X"])
+        XCTAssertEqual(try store.snapshot(in: t2 + 100, path: path)?.deny, ["X"])
+        // After the last confirmation nothing is known.
+        XCTAssertNil(try store.snapshot(in: t2 + 9999, path: path))
+    }
+
+    func testUnchangedRefreshExtendsConfirmation() throws {
+        let store = try EventStore(inMemory: true)
+        let path = "~/.claude/settings.json"
+        try write(".claude/settings.json", claudeJSON)
+        _ = try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [], now: Date(timeIntervalSince1970: 1000))
+        XCTAssertNil(try store.snapshot(in: Date(timeIntervalSince1970: 1500), path: path))
+        _ = try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [], now: Date(timeIntervalSince1970: 2000))
+        XCTAssertNotNil(try store.snapshot(in: Date(timeIntervalSince1970: 1500), path: path))
+        XCTAssertNil(try store.snapshot(in: Date(timeIntervalSince1970: 2001), path: path))
+    }
+
+    func testDeletedFileEndsTheSnapshot() throws {
+        let store = try EventStore(inMemory: true)
+        let path = "~/.claude/settings.json"
+        let file = try write(".claude/settings.json", claudeJSON)
+        _ = try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [], now: Date(timeIntervalSince1970: 1000))
+        try FileManager.default.removeItem(at: file)
+        XCTAssertEqual(try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [], now: Date(timeIntervalSince1970: 2000)), 1)
+        XCTAssertTrue(try store.snapshot(in: Date(timeIntervalSince1970: 2500), path: path)?.deny
+            .isEmpty ?? true)
+        // Still missing: confirmed again, no new row.
+        XCTAssertEqual(try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [], now: Date(timeIntervalSince1970: 3000)), 0)
+        XCTAssertEqual(try store.snapshots(path: path).count, 2)
+    }
+
+    func testUnparsableFileEndsTheSnapshot() throws {
+        let store = try EventStore(inMemory: true)
+        let path = "~/.claude/settings.json"
+        try write(".claude/settings.json", claudeJSON)
+        _ = try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [], now: Date(timeIntervalSince1970: 1000))
+        try write(".claude/settings.json", "{ broken")
+        _ = try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [], now: Date(timeIntervalSince1970: 2000))
+        _ = try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [], now: Date(timeIntervalSince1970: 3000))
+        let later = try store.snapshot(in: Date(timeIntervalSince1970: 2100), path: path)
+        XCTAssertEqual(later?.deny, [])
+        XCTAssertEqual(later?.present, false)
+    }
+
+    func testAgentComesFromTheParentDirectory() throws {
+        let store = try EventStore(inMemory: true)
+        let cwd = home.appendingPathComponent(".codex/app").path
+        try write(".codex/app/.claude/settings.json", claudeJSON)
+        _ = try ProtectionReader.refresh(store: store, home: home, sessionCwds: [cwd], now: Date())
+        let key = try XCTUnwrap(ProtectionReader.pathKeys(forCwd: cwd, home: home)
+            .first { $0.hasSuffix("app/.claude/settings.json") })
+        XCTAssertEqual(try store.snapshots(path: key).first?.snapshot.agent, .claudeCode)
+        XCTAssertEqual(try store.snapshots(path: key).first?.snapshot.deny.count, 2)
+    }
+
+    func testPathKeysMatchWhatRefreshStores() throws {
+        let store = try EventStore(inMemory: true)
+        let cwd = home.appendingPathComponent("dev/app").path
+        try write("dev/app/.claude/settings.json", claudeJSON)
+        _ = try ProtectionReader.refresh(store: store, home: home, sessionCwds: [cwd], now: Date())
+        let keys = ProtectionReader.pathKeys(forCwd: cwd, home: home)
+        XCTAssertTrue(keys.contains("~/.claude/settings.json"))
+        XCTAssertTrue(keys.contains("~/dev/app/.claude/settings.json"))
+        XCTAssertEqual(try store.snapshots(path: "~/dev/app/.claude/settings.json").count, 1)
     }
 }

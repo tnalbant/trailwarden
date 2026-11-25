@@ -23,9 +23,14 @@ extension EventStore {
             captured_at REAL NOT NULL,
             digest TEXT NOT NULL,
             snapshot TEXT NOT NULL,
+            confirmed_at REAL,
             PRIMARY KEY (path, captured_at)
         )
         """)
+        // The last time the file still said the same thing; NULL means `captured_at`.
+        if try !columnExists("confirmed_at", in: "protection_snapshots") {
+            try database.execute("ALTER TABLE protection_snapshots ADD COLUMN confirmed_at REAL")
+        }
         // Existing sessions have no mode yet: every source is read once more.
         // Rows of sources that no longer exist are kept.
         try requestFullReread()

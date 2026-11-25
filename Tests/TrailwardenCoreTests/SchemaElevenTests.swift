@@ -54,7 +54,7 @@ final class SchemaElevenTests: XCTestCase {
         XCTAssertEqual(EventStore.schemaVersion, 11)
         XCTAssertTrue(try store.columnExists("mode", in: "sessions"))
         XCTAssertTrue(try tableExists(store, "protection_snapshots"))
-        for column in ["path", "agent", "captured_at", "digest", "snapshot"] {
+        for column in ["path", "agent", "captured_at", "digest", "snapshot", "confirmed_at"] {
             XCTAssertTrue(try store.columnExists(column, in: "protection_snapshots"), column)
         }
         // `mode` is nullable: a session row written without it is valid.
@@ -66,13 +66,13 @@ final class SchemaElevenTests: XCTestCase {
             1)
         // The primary key is (path, captured_at).
         try run(store, """
-        INSERT INTO protection_snapshots VALUES ('~/.claude/settings.json', 'claude-code', 5, 'd', '{}')
+        INSERT INTO protection_snapshots (path, agent, captured_at, digest, snapshot) VALUES ('~/.claude/settings.json', 'claude-code', 5, 'd', '{}')
         """)
         try run(store, """
-        INSERT INTO protection_snapshots VALUES ('~/.claude/settings.json', 'claude-code', 6, 'd', '{}')
+        INSERT INTO protection_snapshots (path, agent, captured_at, digest, snapshot) VALUES ('~/.claude/settings.json', 'claude-code', 6, 'd', '{}')
         """)
         XCTAssertThrowsError(try run(store, """
-        INSERT INTO protection_snapshots VALUES ('~/.claude/settings.json', 'claude-code', 6, 'e', '{}')
+        INSERT INTO protection_snapshots (path, agent, captured_at, digest, snapshot) VALUES ('~/.claude/settings.json', 'claude-code', 6, 'e', '{}')
         """))
     }
 

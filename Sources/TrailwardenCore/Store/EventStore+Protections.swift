@@ -14,18 +14,31 @@ public extension EventStore {
         """)
         try newest.bind([.text(path)])
         if try newest.step(), newest.text(0) == digest {
+            // Same content seen again: it is still in effect now.
+            let confirm = try database.prepare("""
+            UPDATE protection_snapshots SET confirmed_at = MAX(COALESCE(confirmed_at, captured_at), ?)
+            WHERE path = ? AND captured_at = (SELECT MAX(captured_at) FROM protection_snapshots WHERE path = ?)
+            """)
+            try confirm.bind([.double(at.timeIntervalSince1970), .text(path), .text(path)])
+            try confirm.step()
             return false
         }
         let insert = try database.prepare("""
-        INSERT OR REPLACE INTO protection_snapshots (path, agent, captured_at, digest, snapshot)
-        VALUES (?,?,?,?,?)
+        INSERT OR REPLACE INTO protection_snapshots (path, agent, captured_at, digest, snapshot, confirmed_at)
+        VALUES (?,?,?,?,?,?)
         """)
         try insert.bind([
             .text(path), .text(snapshot.agent.rawValue), .double(at.timeIntervalSince1970),
-            .text(digest), .text(json)
+            .text(digest), .text(json), .double(at.timeIntervalSince1970)
         ])
         try insert.step()
         return true
+    }
+
+    func hasSnapshots(path: String) throws -> Bool {
+        let select = try database.prepare("SELECT 1 FROM protection_snapshots WHERE path = ? LIMIT 1")
+        try select.bind([.text(path)])
+        return try select.step()
     }
 
     /// Every snapshot of one settings file, oldest first.
@@ -45,14 +58,18 @@ public extension EventStore {
         return rows
     }
 
-    /// The newest snapshot with `captured_at <= effectAt`; nil before the first.
+    /// The newest snapshot with `captured_at <= effectAt`, only while
+    /// `effectAt <= confirmed_at` (NULL counts as `captured_at`): a snapshot is
+    /// known to hold only until Trailwarden last saw the file unchanged.
     func snapshot(in effectAt: Date, path: String) throws -> ProtectionSnapshot? {
         let select = try database.prepare("""
-        SELECT snapshot FROM protection_snapshots
+        SELECT snapshot, COALESCE(confirmed_at, captured_at) FROM protection_snapshots
         WHERE path = ? AND captured_at <= ? ORDER BY captured_at DESC LIMIT 1
         """)
         try select.bind([.text(path), .double(effectAt.timeIntervalSince1970)])
-        guard try select.step(), let json = select.text(0) else { return nil }
+        guard try select.step(), let json = select.text(0), let confirmed = select.double(1),
+              effectAt.timeIntervalSince1970 <= confirmed
+        else { return nil }
         return try? JSONDecoder().decode(ProtectionSnapshot.self, from: Data(json.utf8))
     }
 }

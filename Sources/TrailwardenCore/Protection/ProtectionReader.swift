@@ -35,11 +35,18 @@ public enum ProtectionReader {
         now: Date) throws -> Int
     {
         var written = 0
-        for file in AgentSettingsScan.candidateFiles(home: home, sessionCwds: sessionCwds) {
-            guard let agent = agent(for: file),
-                  let snapshot = read(file, agent: agent)
-            else { continue }
-            let path = AgentSettingsScan.shortPath(file, home: home)
+        for (file, path) in candidates(home: home, sessionCwds: sessionCwds) {
+            guard let agent = agent(for: file) else { continue }
+            let snapshot: ProtectionSnapshot
+            if let read = read(file, agent: agent) {
+                snapshot = read
+            } else if try store.hasSnapshots(path: path) {
+                // The file is gone or unparsable: the agent ignores it, so what it
+                // said no longer applies.
+                snapshot = .absent(agent)
+            } else {
+                continue
+            }
             if try store.recordSnapshot(snapshot, path: path, at: now) {
                 written += 1
             }
@@ -47,22 +54,28 @@ public enum ProtectionReader {
         return written
     }
 
+    /// The keys `refresh` stores under for one project: the user-level files
+    /// plus that cwd's project-level files. Task 17 looks snapshots up with these.
+    public static func pathKeys(forCwd cwd: String, home: URL) -> [String] {
+        candidates(home: home, sessionCwds: [cwd]).map(\.key)
+    }
+
+    private static func candidates(home: URL, sessionCwds: [String]) -> [(file: URL, key: String)] {
+        AgentSettingsScan.candidateFiles(home: home, sessionCwds: sessionCwds)
+            .map { ($0, AgentSettingsScan.shortPath($0, home: home)) }
+    }
+
     static func digest(of json: String) -> String {
         SHA256.hash(data: Data(json.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     private static func agent(for file: URL) -> Agent? {
-        let path = file.path
-        if path.contains("/.codex/") {
-            return .codex
+        switch file.deletingLastPathComponent().lastPathComponent {
+        case ".codex": .codex
+        case ".gemini": .gemini
+        case ".claude": .claudeCode
+        default: nil
         }
-        if path.contains("/.gemini/") {
-            return .gemini
-        }
-        if path.contains("/.claude/") {
-            return .claudeCode
-        }
-        return nil
     }
 
     private static func object(_ data: Data) -> [String: Any]? {
