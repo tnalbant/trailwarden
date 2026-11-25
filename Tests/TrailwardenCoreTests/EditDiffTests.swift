@@ -335,4 +335,36 @@ final class EditDiffTests: XCTestCase {
             "copies keep the diff")
         XCTAssertEqual(try store.event(id: "d")?.withCwd("/x").diff?.hasSuffix("+y"), true)
     }
+
+    func testBinaryLookingWriteIsStoredMarked() throws {
+        let binary = "MZ\u{0}\u{1}\u{2}header\nafter the nul, a line that must not vanish silently\n"
+        let diff = try XCTUnwrap(EditDiff.fromToolInput(
+            ["file_path": "/Users/demo/dev/app/tool.bin", "content": binary],
+            path: "/Users/demo/dev/app/tool.bin"))
+        XCTAssertFalse(diff.contains("\u{0}"))
+        XCTAssertTrue(diff.hasSuffix("binary content, \(binary.utf8.count) bytes"))
+
+        let patch = "*** Begin Patch\n*** Add File: x.bin\n+a\u{0}b\n*** End Patch"
+        XCTAssertEqual(CodexParser.patchDiff(patch)?.hasPrefix("binary content, "), true)
+
+        let store = try EventStore(inMemory: true)
+        try store.insert(events: [
+            Event(
+                id: "b",
+                ts: Date(timeIntervalSince1970: 1_800_000_000),
+                agent: .claudeCode,
+                sessionId: "s",
+                kind: .toolCall,
+                diff: diff),
+            Event(
+                id: "p",
+                ts: Date(timeIntervalSince1970: 1_800_000_000),
+                agent: .codex,
+                sessionId: "s",
+                kind: .toolCall,
+                diff: CodexParser.patchDiff(patch))
+        ])
+        XCTAssertEqual(try store.event(id: "b")?.diff, diff, "the placeholder survives the round trip")
+        XCTAssertEqual(try store.event(id: "p")?.diff?.hasPrefix("binary content, "), true)
+    }
 }

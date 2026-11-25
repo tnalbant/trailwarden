@@ -77,12 +77,46 @@ public enum EditDiff {
 
     /// What parsers store: old and new redacted, diffed, capped.
     static func edit(path: String, old: String, new: String) -> String {
-        capped(unified(path: path, old: redactor.redact(old), new: redactor.redact(new))).text
+        capped(redactedUnified(path: path, old: old, new: new)).text
     }
 
-    /// A patch or diff text as the stored form: redacted, capped.
+    /// A patch or diff text as the stored form: redacted, capped. Binary-looking
+    /// text becomes a placeholder.
     static func stored(_ text: String) -> String {
-        capped(redactor.redact(text)).text
+        if looksBinary(text) {
+            return placeholder(bytes: text.utf8.count)
+        }
+        return capped(redactor.redact(text)).text
+    }
+
+    /// The database binds text up to the first NUL, which would cut a diff
+    /// without the truncation marker. Binary-looking content (a NUL, or many
+    /// control characters) is therefore never diffed: one marked line instead.
+    static func looksBinary(_ text: String) -> Bool {
+        var controls = 0
+        var total = 0
+        for byte in text.utf8.prefix(8192) {
+            total += 1
+            if byte == 0 {
+                return true
+            }
+            if byte < 0x20, byte != 0x0A, byte != 0x0D, byte != 0x09 {
+                controls += 1
+            }
+        }
+        return total > 0 && controls * 10 > total
+    }
+
+    static func placeholder(bytes: Int) -> String {
+        "binary content, \(bytes) bytes"
+    }
+
+    private static func redactedUnified(path: String, old: String, new: String) -> String {
+        if looksBinary(old) || looksBinary(new) {
+            let size = max(old.utf8.count, new.utf8.count)
+            return "--- a/\(path)\n+++ b/\(path)\n" + placeholder(bytes: size)
+        }
+        return unified(path: path, old: redactor.redact(old), new: redactor.redact(new))
     }
 
     // MARK: - Line matching
@@ -212,10 +246,7 @@ extension EditDiff {
         if let edits = input["edits"] as? [[String: Any]] {
             let diffs = edits.compactMap { edit -> String? in
                 guard let new = string(newKeys, in: edit) else { return nil }
-                return unified(
-                    path: path,
-                    old: redactor.redact(string(oldKeys, in: edit) ?? ""),
-                    new: redactor.redact(new))
+                return redactedUnified(path: path, old: string(oldKeys, in: edit) ?? "", new: new)
             }
             return diffs.isEmpty ? nil : capped(joined(diffs)).text
         }
