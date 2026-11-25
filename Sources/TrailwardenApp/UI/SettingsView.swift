@@ -13,6 +13,7 @@ struct SettingsView: View {
     @ObservedObject var loginItem: LoginItem
 
     @AppStorage(TechnicalDetails.storageKey) private var technicalDetails = false
+    @AppStorage(QuotaPanelLine.settingKey) private var quotaPanelLine = false
     @AppStorage(AppearanceMode.storageKey) private var appearance = AppearanceMode.system.rawValue
     @AppStorage(TextSize.storageKey) private var textSize = TextSize.standard.rawValue
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
@@ -129,6 +130,9 @@ struct SettingsView: View {
                 .font(Tokens.Typography.font(.caption))
                 .foregroundStyle(Tokens.Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Toggle(L(.quotaPanelSetting), isOn: $quotaPanelLine)
+                .toggleStyle(.switch)
+                .controlSize(.small)
         }
     }
 

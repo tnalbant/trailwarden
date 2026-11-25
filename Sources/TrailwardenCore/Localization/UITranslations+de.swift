@@ -379,6 +379,19 @@ extension UITranslations {
         .turnExpand: "Aktionen anzeigen",
         .turnCollapse: "Aktionen ausblenden",
         .turnsCapped: "Die neuesten %d von %d Ereignissen",
-        .turnsLoadEarlier: "Frühere laden"
+        .turnsLoadEarlier: "Frühere laden",
+        .quotaTitle: "Nutzungskontingent",
+        .quotaFromTranscripts: "aus den Protokollen, geschätzt",
+        .quotaPrimary: "Kurzes Fenster",
+        .quotaSecondary: "Langes Fenster",
+        .quotaLimitReached: "Limit erreicht",
+        .quotaUsedPercent: "%@ verbraucht",
+        .quotaResets: "wird %@ zurückgesetzt",
+        .quotaAsOf: "Stand %@",
+        .quotaHitsWeek: "Diese Woche %d-mal am Limit",
+        .quotaHitOnceWeek: "Diese Woche einmal am Limit",
+        .costByProject: "Kosten pro Projekt",
+        .quotaPanelSetting: "Nutzungskontingent in diesem Panel zeigen",
+        .quotaPanelLine: "%@: %@ verbraucht"
     ]
 }

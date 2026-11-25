@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+@testable import TrailwardenCore
+import XCTest
+
+/// Quota is read from what the agents wrote, never asked of a server. Shapes
+/// pinned here: Codex CLI 0.60 (`event_msg` `token_count` carries
+/// `rate_limits.primary|secondary` with `resets_in_seconds` or `resets_at`) and
+/// Claude Code 2.0 (assistant or system text "usage limit reached|<unix>" or
+/// "limit reached ∙ resets <time>"). Fixtures are synthetic.
+final class QuotaTests: XCTestCase {
+    private func fixture(_ path: String) -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/\(path)")
+    }
+
+    private func date(_ iso: String) -> Date {
+        ISO8601DateFormatter().date(from: iso)!
+    }
+
+    func testCodexRateLimitsBothResetForms() throws {
+        let result = try CodexParser().parse(file: fixture("codex/rate-limits.jsonl"))
+        // The line with an unknown rate_limits shape adds nothing, and no error.
+        XCTAssertEqual(result.quota.count, 4)
+        let first = result.quota[0]
+        XCTAssertEqual(first.agent, .codex)
+        // Codex names the session after the rollout file.
+        XCTAssertEqual(first.sessionID, "rate-limits")
+        XCTAssertEqual(first.window, .primary)
+        XCTAssertEqual(first.usedPercent, 42.0)
+        XCTAssertEqual(first.windowMinutes, 300)
+        XCTAssertEqual(first.source, .codexRateLimits)
+        // resets_in_seconds is relative to the record's own timestamp.
+        XCTAssertEqual(first.resetsAt, date("2026-11-25T10:00:08Z"))
+        let secondary = result.quota[1]
+        XCTAssertEqual(secondary.window, .secondary)
+        XCTAssertEqual(secondary.windowMinutes, 10080)
+        XCTAssertEqual(secondary.resetsAt, Date(timeIntervalSince1970: 1_767_225_600))
+        // A token_count with `info: null` still carries limits.
+        XCTAssertEqual(result.quota[2].usedPercent, 55.5)
+    }
+
+    func testClaudeLimitMessageBothForms() throws {
+        let result = try ClaudeCodeParser().parse(file: fixture("claude/usage-limit.jsonl"))
+        // Prose that merely mentions the phrase, and a user's own text, are not hits.
+        XCTAssertEqual(result.quota.count, 2)
+        XCTAssertTrue(result.quota.allSatisfy { $0.window == .limit && $0.source == .claudeLimitMessage })
+        XCTAssertTrue(result.quota.allSatisfy { $0.agent == .claudeCode && $0.sessionID == "sess-limit" })
+        XCTAssertEqual(result.quota[0].resetsAt, Date(timeIntervalSince1970: 1_795_600_000))
+        // "resets 3pm (UTC)": the next 3pm after the message.
+        XCTAssertEqual(result.quota[1].resetsAt, date("2026-11-25T15:00:00Z"))
+        XCTAssertNil(result.quota[1].usedPercent)
+    }
+
+    func testLimitMessageWithoutResetTimeStillCounts() {
+        let sample = ClaudeLimitMessage.sample(
+            text: "Claude usage limit reached", ts: date("2026-11-25T08:00:00Z"), sessionID: "s")
+        XCTAssertEqual(sample?.window, .limit)
+        XCTAssertNil(sample?.resetsAt)
+        XCTAssertNil(ClaudeLimitMessage.sample(text: "all good", ts: Date(), sessionID: "s"))
+    }
+
+    func testNoRecordsMeansNoQuota() throws {
+        let store = try EventStore()
+        XCTAssertEqual(try store.latestQuota(agent: .codex), [])
+        XCTAssertEqual(try store.latestQuota(agent: .claudeCode), [])
+        XCTAssertEqual(try store.limitHits(since: .distantPast), 0)
+    }
+
+    func testStoredSamplesKeepTheLatestPerWindowAndNeverDuplicate() throws {
+        let store = try EventStore()
+        let result = try CodexParser().parse(file: fixture("codex/rate-limits.jsonl"))
+        try store.insertQuota(result.quota)
+        try store.insertQuota(result.quota) // a rescan
+        let latest = try store.latestQuota(agent: .codex)
+        XCTAssertEqual(latest.map(\.window), [.primary, .secondary])
+        XCTAssertEqual(latest[0].usedPercent, 55.5)
+        XCTAssertEqual(latest[0].ts, date("2026-11-25T09:30:00Z"))
+        XCTAssertEqual(latest[1].usedPercent, 11.0)
+        XCTAssertEqual(try store.latestQuota(agent: .claudeCode), [])
+    }
+
+    func testLimitHitsThisWeek() throws {
+        let store = try EventStore()
+        let now = date("2026-11-25T12:00:00Z")
+        func hit(_ ts: Date) -> QuotaSample {
+            QuotaSample(
+                agent: .claudeCode, sessionID: "s", ts: ts, window: .limit, usedPercent: nil,
+                windowMinutes: nil, resetsAt: nil, source: .claudeLimitMessage)
+        }
+        func codex(_ ts: Date, percent: Double, resets: Date) -> QuotaSample {
+            QuotaSample(
+                agent: .codex, sessionID: "c", ts: ts, window: .primary, usedPercent: percent,
+                windowMinutes: 300, resetsAt: resets, source: .codexRateLimits)
+        }
+        try store.insertQuota([
+            hit(now.addingTimeInterval(-3600)),
+            hit(now.addingTimeInterval(-2 * 86400)),
+            hit(now.addingTimeInterval(-9 * 86400)), // last week: not counted
+            // One Codex window pinned at 100% across many records is one hit.
+            codex(now.addingTimeInterval(-600), percent: 100, resets: now.addingTimeInterval(3000)),
+            codex(now.addingTimeInterval(-500), percent: 100, resets: now.addingTimeInterval(3001)),
+            codex(now.addingTimeInterval(-400), percent: 99, resets: now.addingTimeInterval(3002))
+        ])
+        XCTAssertEqual(try store.limitHits(since: now.addingTimeInterval(-7 * 86400)), 3)
+        XCTAssertEqual(try store.limitHits(since: now.addingTimeInterval(-86400)), 2)
+    }
+
+    func testScannerStoresSamplesAndRescanDoesNotDuplicate() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("trailwarden-quota-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.copyItem(
+            at: fixture("claude/usage-limit.jsonl"), to: directory.appendingPathComponent("s.jsonl"))
+        let store = try EventStore()
+        let scanner = TranscriptScanner(store: store, redactor: Redactor(level: .normal))
+        let roots = [ScanRoot(directory: directory, parser: ClaudeCodeParser())]
+        _ = try scanner.scan(roots: roots)
+        _ = try scanner.scan(roots: roots)
+        XCTAssertEqual(try store.limitHits(since: .distantPast), 2)
+        XCTAssertEqual(try store.latestQuota(agent: .claudeCode).count, 1)
+    }
+}

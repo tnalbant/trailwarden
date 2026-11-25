@@ -379,6 +379,19 @@ extension UITranslations {
         .turnExpand: "Afficher les actions",
         .turnCollapse: "Masquer les actions",
         .turnsCapped: "Les %d événements les plus récents sur %d",
-        .turnsLoadEarlier: "Charger les précédents"
+        .turnsLoadEarlier: "Charger les précédents",
+        .quotaTitle: "Quota d’utilisation",
+        .quotaFromTranscripts: "d’après les transcriptions, estimé",
+        .quotaPrimary: "Fenêtre courte",
+        .quotaSecondary: "Fenêtre longue",
+        .quotaLimitReached: "Limite atteinte",
+        .quotaUsedPercent: "%@ utilisé",
+        .quotaResets: "se réinitialise %@",
+        .quotaAsOf: "au %@",
+        .quotaHitsWeek: "Limite atteinte %d fois cette semaine",
+        .quotaHitOnceWeek: "Limite atteinte une fois cette semaine",
+        .costByProject: "Coût par projet",
+        .quotaPanelSetting: "Afficher le quota d’utilisation dans ce panneau",
+        .quotaPanelLine: "%@: %@ utilisé"
     ]
 }

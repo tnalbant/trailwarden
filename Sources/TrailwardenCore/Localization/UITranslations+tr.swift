@@ -379,6 +379,19 @@ extension UITranslations {
         .turnExpand: "Eylemleri göster",
         .turnCollapse: "Eylemleri gizle",
         .turnsCapped: "En yeni %d olay gösteriliyor (toplam %d)",
-        .turnsLoadEarlier: "Öncekini yükle"
+        .turnsLoadEarlier: "Öncekini yükle",
+        .quotaTitle: "Kullanım hakkı",
+        .quotaFromTranscripts: "kayıtlardan, tahmini",
+        .quotaPrimary: "Kısa pencere",
+        .quotaSecondary: "Uzun pencere",
+        .quotaLimitReached: "Sınıra ulaşıldı",
+        .quotaUsedPercent: "%@ dolu",
+        .quotaResets: "%@ sıfırlanır",
+        .quotaAsOf: "%@ itibarıyla",
+        .quotaHitsWeek: "Bu hafta %d kez sınıra ulaştın",
+        .quotaHitOnceWeek: "Bu hafta bir kez sınıra ulaştın",
+        .costByProject: "Projeye göre maliyet",
+        .quotaPanelSetting: "Kullanım hakkını bu panelde göster",
+        .quotaPanelLine: "%@: %@ dolu"
     ]
 }

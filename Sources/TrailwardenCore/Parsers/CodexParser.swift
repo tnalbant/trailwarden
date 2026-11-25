@@ -45,6 +45,7 @@ public struct CodexParser: AgentParser {
         var indexInLine = 0
         var tokens = TokenTracker()
         var collector = TitleCollector()
+        var quota: [QuotaSample] = []
 
         let source = Self.logicalPath(of: file)
         let fallbackTimestamp = Self.modificationDate(of: file) ?? Date(timeIntervalSince1970: 0)
@@ -195,6 +196,9 @@ public struct CodexParser: AgentParser {
                 }
 
             case "turn_context", "event_msg", "token_usage_record":
+                if type == "event_msg", payloadType == "token_count" {
+                    quota += CodexRateLimits.samples(payload: payload, ts: timestamp, sessionID: sessionId)
+                }
                 if let count = tokens.handle(type, payload) {
                     add(.tokenUsage, preview: count.preview, usage: count)
                     if type == "token_usage_record", let id = events.last?.id {
@@ -213,7 +217,7 @@ public struct CodexParser: AgentParser {
         if tokens.sawRunningTotal, !tokens.recordIDs.isEmpty {
             events.removeAll { tokens.recordIDs.contains($0.id) }
         }
-        return ParseResult(events: events, skippedLines: skippedLines, titles: collector.titles)
+        return ParseResult(events: events, skippedLines: skippedLines, titles: collector.titles, quota: quota)
     }
 
     /// What a rollout has said about tokens so far.

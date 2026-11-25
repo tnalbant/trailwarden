@@ -35,6 +35,7 @@ public struct ClaudeCodeParser: AgentParser {
         var usageByRequest: [String: PendingUsage] = [:]
         var requestOrder: [String] = []
         var collector = TitleCollector()
+        var quota: [QuotaSample] = []
         // Title records often come before the first line that names the session.
         var agentTitle: (text: String, session: String?)?
 
@@ -76,6 +77,11 @@ public struct ClaudeCodeParser: AgentParser {
             }
 
             let timestamp = lastTimestamp ?? fallbackTimestamp
+            if let hit = ClaudeLimitMessage.sample(
+                object: object, type: type, ts: timestamp, sessionID: sessionId)
+            {
+                quota.append(hit)
+            }
 
             func add(
                 _ kind: EventKind,
@@ -199,7 +205,7 @@ public struct ClaudeCodeParser: AgentParser {
         if let agentTitle {
             collector.summary(agentTitle.text, session: agentTitle.session ?? sessionId)
         }
-        return ParseResult(events: events, skippedLines: skippedLines, titles: collector.titles)
+        return ParseResult(events: events, skippedLines: skippedLines, titles: collector.titles, quota: quota)
     }
 
     /// The typed text of a user line: a string, or its text blocks. Tool

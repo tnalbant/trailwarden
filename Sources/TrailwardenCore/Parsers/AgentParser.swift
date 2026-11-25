@@ -35,10 +35,18 @@ public struct ParseResult: Sendable, Equatable {
     /// Session id to the best title found in this file; an agent-written
     /// title beats the first user message.
     public let titles: [String: SessionTitle]
+    /// Usage-allowance readings the transcript carried; empty for most agents.
+    public let quota: [QuotaSample]
 
-    public init(events: [Event], skippedLines: Int, titles: [String: SessionTitle] = [:]) {
+    public init(
+        events: [Event],
+        skippedLines: Int,
+        titles: [String: SessionTitle] = [:],
+        quota: [QuotaSample] = [])
+    {
         self.events = events
         self.skippedLines = skippedLines
         self.titles = titles
+        self.quota = quota
     }
 }

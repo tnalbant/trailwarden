@@ -13,6 +13,7 @@ struct UsageView: View {
     @AppStorage(TechnicalDetails.storageKey) private var technical = false
     @ObservedObject var model: AppModel
     @State private var days = 30
+    @State private var dailyByAgent: [DailyAgentTokens] = []
     private let ranges = [7, 30, 90]
 
     private var total: Int {
@@ -24,12 +25,17 @@ struct UsageView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 Hairline()
+                QuotaCard(databaseURL: model.databaseURL, version: model.indexVersion)
                 chart
                 Hairline()
                 agents
                 Hairline()
                 models
                 Hairline()
+                ProjectCostSection(
+                    databaseURL: model.databaseURL,
+                    days: days,
+                    token: "\(model.indexVersion)|\(model.usageUpdatedAt?.timeIntervalSince1970 ?? 0)")
                 footnote
             }
             .padding(20)
@@ -39,7 +45,23 @@ struct UsageView: View {
         .foregroundStyle(Tokens.Palette.ink)
         .tint(Tokens.Palette.accent)
         .onAppear { Task { await model.loadUsage(days: days) } }
+        .task(id: "\(days)|\(model.indexVersion)") { await loadDailyByAgent() }
     }
+
+    private func loadDailyByAgent() async {
+        let url = model.databaseURL
+        let since = Date().addingTimeInterval(-Double(days) * 86400)
+        dailyByAgent = await Task.detached(priority: .utility) {
+            guard let store = try? EventStore(url: url) else { return [DailyAgentTokens]() }
+            return (try? store.dailyTokensByAgent(since: since)) ?? []
+        }.value
+    }
+
+    /// One colour per agent from the paper-and-ink palette; the legend names them.
+    private static let agentColors: [Color] = [
+        Tokens.Palette.accent, Tokens.Palette.ink, Tokens.Palette.secondary, Tokens.Palette.tertiary,
+        Tokens.Palette.diffHeader, Tokens.Palette.diffAddition, Tokens.Palette.diffRemoval
+    ]
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -78,13 +100,15 @@ struct UsageView: View {
                     .font(Tokens.Typography.font(.body))
                     .foregroundStyle(Tokens.Palette.secondary)
             } else {
-                Chart(model.dailyUsage) { day in
+                Chart(dailyByAgent) { day in
                     BarMark(
                         x: .value(L(.axisDay), day.day, unit: .day),
                         y: .value("Token", day.tokens))
-                        .foregroundStyle(Tokens.Palette.accent.opacity(0.85))
-                        .cornerRadius(3)
+                        .foregroundStyle(by: .value(L(.byAgent), EventFormatting.agentLabel(day.agent)))
                 }
+                .chartForegroundStyleScale(
+                    domain: Agent.allCases.map(EventFormatting.agentLabel),
+                    range: Self.agentColors)
                 .chartXAxis {
                     AxisMarks(values: .stride(by: .day, count: max(2, model.dailyUsage.count / 4))) { _ in
                         AxisGridLine().foregroundStyle(Tokens.Palette.hairline)

@@ -184,6 +184,7 @@ public struct TranscriptScanner {
             let events = annotated.map { redactor.redact($0) }
             let stored = try store.insert(events: events)
             try store.setSessionTitles(result.titles)
+            try store.insertQuota(result.quota)
             try store.markReread(agent: source.agent)
             report.filesParsed += 1
             report.eventsStored += stored
@@ -262,6 +263,7 @@ public struct TranscriptScanner {
             let events = annotated.map { redactor.redact($0) }
             let stored = try store.insert(events: events)
             try store.setSessionTitles(result.titles)
+            try store.insertQuota(result.quota)
             // Before the signature is saved: a failed copy is retried next pass.
             archiveCopy(url, agent: root.agent, sessionID: events.first?.sessionId, report: &report)
             try store.recordScan(

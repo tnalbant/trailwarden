@@ -135,6 +135,9 @@ struct MainWindowView: View {
 
             if router.tab == .timeline {
                 selectionLabel
+                if case let .session(id) = timeline.selection {
+                    SessionCostLabel(databaseURL: model.databaseURL, sessionID: id)
+                }
                 searchField
             }
 

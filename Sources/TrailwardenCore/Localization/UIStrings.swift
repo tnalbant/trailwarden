@@ -131,6 +131,10 @@ public enum UIString: String, CaseIterable, Sendable {
     case turnYou, turnAgent, turnNoPrompt, turnActions, turnActionOne, turnCommands, turnCommandOne
     case turnReads, turnReadOne, turnFindings, turnFindingOne, turnExpand, turnCollapse
     case turnsCapped, turnsLoadEarlier
+    // Quota and cost
+    case quotaTitle, quotaFromTranscripts, quotaPrimary, quotaSecondary, quotaLimitReached
+    case quotaUsedPercent, quotaResets, quotaAsOf, quotaHitsWeek, quotaHitOnceWeek, costByProject
+    case quotaPanelSetting, quotaPanelLine
 }
 
 public enum UITranslations {
@@ -506,6 +510,19 @@ public enum UITranslations {
         .turnExpand: "Show actions",
         .turnCollapse: "Hide actions",
         .turnsCapped: "Showing the newest %d of %d events",
-        .turnsLoadEarlier: "Load earlier"
+        .turnsLoadEarlier: "Load earlier",
+        .quotaTitle: "Usage allowance",
+        .quotaFromTranscripts: "from transcripts, estimated",
+        .quotaPrimary: "Short window",
+        .quotaSecondary: "Long window",
+        .quotaLimitReached: "Limit reached",
+        .quotaUsedPercent: "%@ used",
+        .quotaResets: "resets %@",
+        .quotaAsOf: "as of %@",
+        .quotaHitsWeek: "Hit the limit %d times this week",
+        .quotaHitOnceWeek: "Hit the limit once this week",
+        .costByProject: "Cost by project",
+        .quotaPanelSetting: "Show usage allowance in this panel",
+        .quotaPanelLine: "%@: %@ used"
     ]
 }

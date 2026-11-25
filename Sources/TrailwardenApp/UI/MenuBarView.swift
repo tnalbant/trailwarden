@@ -15,6 +15,7 @@ struct MenuBarView: View {
     @AppStorage(TextSize.storageKey) private var textSize = TextSize.standard.rawValue
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @AppStorage(TechnicalDetails.storageKey) private var technical = false
+    @AppStorage(QuotaPanelLine.settingKey) private var quotaLine = false
     @ObservedObject var model: AppModel
     @ObservedObject var updates: UpdateChecker
     @ObservedObject var live: LiveMonitor
@@ -58,6 +59,9 @@ struct MenuBarView: View {
             if model.onboardingDone {
                 status
                 Hairline()
+                if quotaLine {
+                    QuotaPanelLine(databaseURL: model.databaseURL, version: model.indexVersion)
+                }
                 activity
             } else {
                 OnboardingView(model: model, loginItem: loginItem)
