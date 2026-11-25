@@ -31,7 +31,7 @@ public enum ProtectionCheck {
         query.includeRawJSON = true
         let session = try store.events(matching: query)
         var judge = Judge(store: store, home: home)
-        return try judge.hit(for: event, outcomes: Outcomes(events: session)).map { [$0] } ?? []
+        return try judge.hit(for: event) { Outcomes(events: session) }.map { [$0] } ?? []
     }
 
     /// Deny entries that would have stopped what these critical findings did.
@@ -85,9 +85,11 @@ public enum ProtectionCheck {
             self.home = home
         }
 
-        mutating func hit(for event: Event, outcomes: Outcomes) throws -> RiskHit? {
-            guard ProtectionCheck.isCandidate(event), outcomes.executed(event),
-                  ProtectionCheck.toolName(of: event) != nil
+        /// `outcomes` is asked for only once an entry in force forbids the call:
+        /// reading how calls ended parses the session's results, and most calls
+        /// are settled before that by having no entry that could match.
+        mutating func hit(for event: Event, outcomes: () -> Outcomes) throws -> RiskHit? {
+            guard ProtectionCheck.isCandidate(event), ProtectionCheck.toolName(of: event) != nil
             else { return nil }
             let keys = ProtectionReader.pathKeys(forCwd: event.cwd ?? "", home: home)
             let cwdKey = event.cwd ?? ""
@@ -109,7 +111,7 @@ public enum ProtectionCheck {
                       snapshot.present, snapshot.agent == event.agent else { continue }
                 inForce += snapshot.deny.compactMap(pattern(snapshot.agent, event.cwd, key))
             }
-            guard ProtectionCheck.matches(inForce, event) else { return nil }
+            guard ProtectionCheck.matches(inForce, event), outcomes().executed(event) else { return nil }
             return RiskHit(
                 ruleId: ProtectionCheck.ruleID,
                 severity: .critical,

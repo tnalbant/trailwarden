@@ -121,4 +121,36 @@ final class ProtectionScopeTests: XCTestCase {
         try scan(ran("Read", "{\"file_path\":\"\(cwd!)/etc/config\"}", offset: 60), at: t0 + 120)
         XCTAssertEqual(try r30Count(), 1)
     }
+
+    // MARK: - Cost
+
+    func testOutcomesAreReadOnlyForACallAnEntryForbids() throws {
+        let call = Event(
+            id: "e1", ts: t0 + 60, agent: .claudeCode, sessionId: "s1", kind: .toolCall,
+            cwd: cwd, tool: "Bash", command: "rm -rf ./build")
+        var built = 0
+        func outcomes() -> ProtectionCheck.Outcomes {
+            built += 1
+            return ProtectionCheck.Outcomes(events: [])
+        }
+        // No settings at all, then a deny list that does not cover the call.
+        var judge = ProtectionCheck.Judge(store: store, home: home)
+        XCTAssertNil(try judge.hit(for: call, outcomes: outcomes))
+        try settings(denying("Bash(git push:*)"), modified: t0 - 3600)
+        try snapshot(at: t0)
+        try snapshot(at: t0 + 120)
+        judge = ProtectionCheck.Judge(store: store, home: home)
+        XCTAssertNil(try judge.hit(for: call, outcomes: outcomes))
+        XCTAssertEqual(built, 0)
+        // An entry that covers it: now how the call ended matters.
+        try settings(denying("Bash(rm -rf:*)"), modified: t0 + 130)
+        try snapshot(at: t0 + 140)
+        let later = Event(
+            id: "e2", ts: t0 + 150, agent: .claudeCode, sessionId: "s1", kind: .toolCall,
+            cwd: cwd, tool: "Bash", command: "rm -rf ./build")
+        try snapshot(at: t0 + 160)
+        judge = ProtectionCheck.Judge(store: store, home: home)
+        XCTAssertNil(try judge.hit(for: later, outcomes: outcomes))
+        XCTAssertEqual(built, 1)
+    }
 }

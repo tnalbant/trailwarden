@@ -37,6 +37,12 @@ public struct SessionEndedSummary: Sendable, Equatable {
         self.lastEventTs = lastEventTs
     }
 
+    func costing(_ dollars: Double?) -> SessionEndedSummary {
+        SessionEndedSummary(
+            sessionID: sessionID, agent: agent, commands: commands, filesChanged: filesChanged,
+            warnings: warnings, criticals: criticals, cost: dollars, lastEventTs: lastEventTs)
+    }
+
     /// "Codex finished" and "412 commands · 23 files changed · 1 warning · ≈ $3.10".
     /// A part with a count of zero is left out, and so is an unknown cost.
     public func text(_ localizer: Localizer) -> (title: String, body: String) {
@@ -113,15 +119,35 @@ public enum SessionEnded {
         try due(store: store, now: now, prices: { prices })
     }
 
-    /// Same, but the price table is built only when some session is a candidate,
-    /// so a check every minute does not read price files for nothing.
+    /// Same, but the price table is built only when some note is due, so a check
+    /// every minute does not read price files for nothing.
     public static func due(
         store: EventStore,
         now: Date,
         prices: () -> PriceTable) throws -> [SessionEndedSummary]
     {
+        var rejected: [String: Shape] = [:]
+        return try due(store: store, now: now, prices: prices, rejected: &rejected)
+    }
+
+    /// A session's end and size as stored: while both stay the same, its events
+    /// did not change and neither would a verdict on them.
+    struct Shape: Equatable {
+        let endedAt: Double
+        let events: Int
+    }
+
+    /// Same, skipping each session in `rejected` whose shape is unchanged since
+    /// it was found not worth a note, and recording the sessions found so now.
+    /// Sessions no longer candidates are dropped from `rejected`.
+    static func due(
+        store: EventStore,
+        now: Date,
+        prices: () -> PriceTable,
+        rejected: inout [String: Shape]) throws -> [SessionEndedSummary]
+    {
         let candidates = try store.prepareRowStatement("""
-        SELECT id FROM sessions
+        SELECT id, ended_at, event_count FROM sessions
         WHERE ended_at >= ? AND ended_at <= ? AND ended_at - started_at >= ?
         """)
         try candidates.bind([
@@ -129,15 +155,28 @@ public enum SessionEnded {
             .double(now.addingTimeInterval(-quietFor).timeIntervalSince1970),
             .double(minimumDuration)
         ])
-        var ids: [String] = []
+        var shapes: [String: Shape] = [:]
         while try candidates.step() {
-            if let id = candidates.text(0) {
-                ids.append(id)
+            if let id = candidates.text(0), let ended = candidates.double(1) {
+                shapes[id] = Shape(endedAt: ended, events: candidates.int(2) ?? 0)
             }
         }
-        guard !ids.isEmpty else { return [] }
+        rejected = rejected.filter { shapes[$0.key] == $0.value }
+        // Counts first: the cost is worked out only for the notes that are due.
+        var drafts: [(summary: SessionEndedSummary, usage: [ModelUsage])] = []
+        for (id, shape) in shapes.sorted(by: { $0.key < $1.key }) where rejected[id] == nil {
+            if let draft = try summary(for: id, store: store) {
+                drafts.append(draft)
+            } else {
+                rejected[id] = shape
+            }
+        }
+        guard !drafts.isEmpty else { return [] }
         let table = prices()
-        return try ids.sorted().compactMap { try summary(for: $0, store: store, prices: table) }
+        return drafts.map { draft in
+            let estimate = draft.usage.isEmpty ? nil : table.estimate(draft.usage)
+            return draft.summary.costing(estimate.flatMap { $0.pricedTokens > 0 ? $0.dollars : nil })
+        }
     }
 
     /// Records that the note for everything up to `lastEventTs` was posted.
@@ -152,10 +191,11 @@ public enum SessionEnded {
         try markNotified(summary.sessionID, lastEventTs: last, store: store)
     }
 
+    /// The note for one session without its cost, and the token usage the
+    /// cost is worked out from; nil when the session is not worth a note.
     private static func summary(
         for sessionID: String,
-        store: EventStore,
-        prices: PriceTable) throws -> SessionEndedSummary?
+        store: EventStore) throws -> (summary: SessionEndedSummary, usage: [ModelUsage])?
     {
         let covered = try store.metaValue(key(sessionID)).flatMap(Double.init) ?? -.infinity
         let statement = try store.prepareRowStatement("""
@@ -197,17 +237,16 @@ public enum SessionEnded {
         }
         guard actions >= minimumActions else { return nil }
 
-        let usage = EventStore.modelUsage(of: events.filter { $0.kind == .tokenUsage })
-        let estimate = usage.isEmpty ? nil : prices.estimate(usage)
-        return SessionEndedSummary(
+        let summary = SessionEndedSummary(
             sessionID: sessionID,
             agent: agent,
             commands: commands,
             filesChanged: files.count,
             warnings: warnings,
             criticals: criticals,
-            cost: estimate.flatMap { $0.pricedTokens > 0 ? $0.dollars : nil },
+            cost: nil,
             lastEventTs: last)
+        return (summary, EventStore.modelUsage(of: events.filter { $0.kind == .tokenUsage }))
     }
 }
 
@@ -228,6 +267,9 @@ public final class SessionEndedNotifier: @unchecked Sendable {
     private let post: @Sendable (SessionEndedSummary) -> Void
     private let flag = NSLock()
     private var stopped = false
+    /// Sessions already found not worth a note, by their shape at the time: one
+    /// is read again only once it changes. Behind `flag`, like `stopped`.
+    private var rejected: [String: SessionEnded.Shape] = [:]
 
     public init(
         store: EventStore,
@@ -261,9 +303,17 @@ public final class SessionEndedNotifier: @unchecked Sendable {
     /// again before every note, so a switch turned off mid-loop posts no more.
     public func check() {
         guard isActive else { return }
+        flag.lock()
+        var known = rejected
+        flag.unlock()
+        defer {
+            flag.lock()
+            rejected = known
+            flag.unlock()
+        }
         do {
             let moment = now()
-            for summary in try SessionEnded.due(store: store, now: moment, prices: prices) {
+            for summary in try SessionEnded.due(store: store, now: moment, prices: prices, rejected: &known) {
                 guard isActive else { return }
                 // Mark first: a note that fails to post is lost, a note posted
                 // twice is noise, and the second is the worse error.

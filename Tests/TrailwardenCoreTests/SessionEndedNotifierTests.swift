@@ -29,7 +29,9 @@ final class SessionEndedNotifierTests: XCTestCase {
 
     private let now = Date(timeIntervalSince1970: 1_795_000_000)
 
-    private func store(sessions: Int, quietFor: Double = 15) throws -> EventStore {
+    /// `sessions` sessions of 60 events over 45 minutes, quiet for `quietFor`
+    /// minutes; the first `messages` events of each are messages, not actions.
+    private func store(sessions: Int, quietFor: Double = 15, messages: Int = 0) throws -> EventStore {
         let store = try EventStore()
         var events: [Event] = []
         for session in 0 ..< sessions {
@@ -39,7 +41,7 @@ final class SessionEndedNotifierTests: XCTestCase {
                 let ts = first.addingTimeInterval(last.timeIntervalSince(first) * Double(index) / 59)
                 events.append(Event(
                     id: "n\(session)-\(index)", ts: ts, agent: .codex, sessionId: "n\(session)",
-                    kind: .toolCall, tool: "Bash", command: "ls", preview: "x"))
+                    kind: index < messages ? .message : .toolCall, tool: "Bash", command: "ls", preview: "x"))
             }
         }
         try store.insert(events: events)
@@ -150,5 +152,45 @@ final class SessionEndedNotifierTests: XCTestCase {
         sut.check()
         XCTAssertTrue(posted.get.isEmpty)
         XCTAssertNotNil(try store.metaValue(SessionEnded.key("n0")))
+    }
+
+    // MARK: - Sessions already found not worth a note
+
+    func testARejectedSessionIsNotReadAgainUntilItChanges() throws {
+        // 40 actions and 20 messages: too little for a note.
+        let posted = Box<[String]>([])
+        let prices = Box(0)
+        let store = try store(sessions: 1, messages: 20)
+        let sut = notifier(store, posted: posted, priceCalls: prices)
+        sut.check()
+        XCTAssertTrue(posted.get.isEmpty)
+        XCTAssertEqual(prices.get, 0, "prices are built only once a note is due")
+
+        // The stored events change but the session's end and size do not: it is
+        // not read again, so the verdict stands.
+        try store.database.execute("UPDATE events SET kind = 'tool_call' WHERE session_id = 'n0'")
+        sut.check()
+        XCTAssertTrue(posted.get.isEmpty)
+        XCTAssertEqual(prices.get, 0)
+
+        // A new launch has no such memory and reads it.
+        notifier(store, posted: posted).check()
+        XCTAssertEqual(posted.get, ["n0"])
+    }
+
+    func testARejectedSessionIsReadAgainOnceItGrows() throws {
+        let posted = Box<[String]>([])
+        let store = try store(sessions: 1, messages: 20)
+        let sut = notifier(store, posted: posted)
+        sut.check()
+        XCTAssertTrue(posted.get.isEmpty)
+        // Ten more actions, still quiet for ten minutes: now long enough.
+        try store.insert(events: (0 ..< 10).map { index in
+            Event(
+                id: "more-\(index)", ts: now.addingTimeInterval(-12 * 60 + Double(index)), agent: .codex,
+                sessionId: "n0", kind: .toolCall, tool: "Bash", command: "ls", preview: "x")
+        })
+        sut.check()
+        XCTAssertEqual(posted.get, ["n0"])
     }
 }

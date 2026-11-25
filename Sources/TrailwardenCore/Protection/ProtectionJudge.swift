@@ -27,8 +27,20 @@ public final class ProtectionJudge: @unchecked Sendable {
         let candidates = events.filter(ProtectionCheck.isCandidate)
         guard !candidates.isEmpty else { return events }
         try refresh(for: candidates, store: store)
+        // No deny entry was ever seen for these projects: nothing to judge and,
+        // since snapshots are never deleted, no earlier R30 hit to keep.
+        guard try anyDenyEntry(for: candidates, store: store) else { return events }
 
-        let outcomes = ProtectionCheck.Outcomes(events: events)
+        // Built once, and only when some call meets an entry that forbids it.
+        var outcomes: ProtectionCheck.Outcomes?
+        func readOutcomes() -> ProtectionCheck.Outcomes {
+            if let outcomes {
+                return outcomes
+            }
+            let read = ProtectionCheck.Outcomes(events: events)
+            outcomes = read
+            return read
+        }
         let kept = try store.storedProtectionHits(sessionIDs: Array(Set(candidates.map(\.sessionId))))
         var judge = ProtectionCheck.Judge(store: store, home: home)
         var result: [Event] = []
@@ -38,7 +50,7 @@ public final class ProtectionJudge: @unchecked Sendable {
                 result.append(event)
                 continue
             }
-            let hit = try judge.hit(for: event, outcomes: outcomes) ?? kept[event.id]
+            let hit = try judge.hit(for: event, outcomes: readOutcomes) ?? kept[event.id]
             guard let hit else {
                 result.append(event)
                 continue
@@ -47,6 +59,17 @@ public final class ProtectionJudge: @unchecked Sendable {
             result.append(event.withRisk(rules?.carrying(hit, with: base, for: event) ?? base + [hit]))
         }
         return result
+    }
+
+    /// Whether any stored snapshot of the settings files these events' projects
+    /// read ever held a deny entry.
+    private func anyDenyEntry(for events: [Event], store: EventStore) throws -> Bool {
+        let keys = Set(Set(events.map { $0.cwd ?? "" }).flatMap {
+            ProtectionReader.pathKeys(forCwd: $0, home: home)
+        })
+        return try keys.contains { key in
+            try store.snapshots(path: key).contains { !$0.snapshot.deny.isEmpty }
+        }
     }
 
     private func refresh(for events: [Event], store: EventStore) throws {
