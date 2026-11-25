@@ -82,8 +82,8 @@ final class SchemaTenTests: XCTestCase {
         let url = try makeSchemaNineFile()
 
         let store = try EventStore(url: url)
-        XCTAssertEqual(try store.schemaVersion(), 10)
-        XCTAssertEqual(EventStore.schemaVersion, 10)
+        XCTAssertEqual(try store.schemaVersion(), 11)
+        XCTAssertEqual(EventStore.schemaVersion, 11)
         XCTAssertTrue(try store.columnExists("role", in: "events"))
         XCTAssertTrue(try store.columnExists("diff", in: "events"))
         XCTAssertTrue(try tableExists(store, "quota_samples"))
@@ -166,7 +166,7 @@ final class SchemaTenTests: XCTestCase {
         XCTAssertEqual(try scanner.scan(roots: roots).filesParsed, 1, "the reread happens once")
 
         let reopened = try EventStore(url: url)
-        XCTAssertEqual(try reopened.schemaVersion(), 10)
+        XCTAssertEqual(try reopened.schemaVersion(), 11)
         let second = TranscriptScanner(store: reopened, redactor: Redactor(level: .normal))
         let report = try second.scan(roots: roots)
         XCTAssertEqual(report.filesParsed, 0, "a second launch does not read again")

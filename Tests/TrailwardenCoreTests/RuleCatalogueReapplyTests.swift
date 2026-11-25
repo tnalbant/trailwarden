@@ -96,8 +96,8 @@ final class RuleCatalogueReapplyTests: XCTestCase {
         }
 
         let store = try EventStore(url: url)
-        XCTAssertEqual(try store.schemaVersion(), 10)
-        XCTAssertEqual(EventStore.schemaVersion, 10)
+        XCTAssertEqual(try store.schemaVersion(), 11)
+        XCTAssertEqual(EventStore.schemaVersion, 11)
         XCTAssertNil(try store.metaValue(EventStore.ruleCatalogueKey))
         XCTAssertTrue(try store.reapplyRulesIfCatalogueChanged(engine: RuleEngine.builtIn()))
         XCTAssertEqual(try ruleIDs(store, "e1"), ["R1"])

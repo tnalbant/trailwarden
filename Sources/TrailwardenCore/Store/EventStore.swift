@@ -71,7 +71,7 @@ public final class EventStore {
     }
 
     /// The schema `migrate()` brings an index to; `doctor` compares against it.
-    public static let schemaVersion = 10
+    public static let schemaVersion = 11
 
     public convenience init(url: URL) throws {
         let fileManager = FileManager.default
@@ -243,6 +243,10 @@ public final class EventStore {
         // and an upgraded one end with the same search index.
         if try userVersion() < 10 {
             try migrateToTen()
+        }
+        // v11: the session safety mode and protection snapshots (0.5).
+        if try userVersion() < 11 {
+            try migrateToEleven()
         }
     }
 
