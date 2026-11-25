@@ -10,7 +10,7 @@ import Foundation
 /// without spawning a process. `main.swift` only moves bytes.
 public struct MCPRouter: @unchecked Sendable {
     public static let protocolVersion = "2025-06-18"
-    private let store: EventStore
+    let store: EventStore
 
     public init(store: EventStore) {
         self.store = store
@@ -121,7 +121,7 @@ public struct MCPRouter: @unchecked Sendable {
                 "properties": ["since_days": ["type": "integer", "description": "default 30"]]
             ]
         ]
-    ]
+    ] + recallTools
 
     private func call(name: String, arguments: [String: Any], id: Any?) -> String? {
         switch name {
@@ -130,6 +130,8 @@ public struct MCPRouter: @unchecked Sendable {
         case "get_event": getEvent(arguments, id: id)
         case "audit_summary": auditSummary(arguments, id: id)
         case "file_history": fileHistory(arguments, id: id)
+        case "search_sessions": searchSessions(arguments, id: id)
+        case "session_summary": sessionSummary(arguments, id: id)
         default:
             Self.error(id: id, code: -32602, message: "unknown tool \(name)")
         }
