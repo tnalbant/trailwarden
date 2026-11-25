@@ -25,11 +25,12 @@ public extension RuleEngine {
         let events = try store.eventsForReevaluation()
         var changed: [String: [RiskHit]] = [:]
 
-        for event in events {
-            let hits = carryingProtectionHit(hits(for: event), for: event)
-            if !Self.sameHits(hits, event.risk) {
-                changed[event.id] = hits
-            }
+        // Sequences are judged afresh from the new hits of every event (a rule that
+        // is off no longer makes a secret read), not carried like R30.
+        let rejudged = events.map { $0.withRisk(carryingProtectionHit(hits(for: $0), for: $0)) }
+        let updated = applySequences(to: rejudged)
+        for (event, new) in zip(events, updated) where !Self.sameHits(new.risk, event.risk) {
+            changed[event.id] = new.risk
         }
 
         try store.replaceRisk(changed)

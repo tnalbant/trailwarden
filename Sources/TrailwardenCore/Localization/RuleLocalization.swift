@@ -23,6 +23,7 @@ public enum RuleLocalization {
     /// Built-in rules from the first release; the rest live in
     /// `RuleLocalization+Added.swift` so neither table grows past a screenful of review.
     static let allEntries = entries.merging(addedEntries) { first, _ in first }
+        .merging(sequenceEntries) { first, _ in first }
 
     static let entries: [String: [AppLanguage: RuleText]] = [
         "R1": [

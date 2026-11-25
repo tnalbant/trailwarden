@@ -5,9 +5,9 @@
 import XCTest
 
 final class RecoveryTests: XCTestCase {
-    /// The catalogue plus the checks that live outside it; Task 19 adds R31-R33.
+    /// The catalogue plus the checks that live outside it.
     private func allRuleIDs() throws -> [String] {
-        try RuleCatalog.builtIn().map(\.id) + ["R29", "R30"]
+        try RuleCatalog.builtIn().map(\.id) + ["R29", "R30"] + SequenceRules.ids
     }
 
     private func event(
@@ -31,7 +31,7 @@ final class RecoveryTests: XCTestCase {
 
     func testEveryRuleHasRecoveryInEveryLanguage() throws {
         let ids = try allRuleIDs()
-        XCTAssertTrue(ids.contains("R1") && ids.contains("R28") && ids.contains("R30"))
+        XCTAssertTrue(ids.contains("R1") && ids.contains("R28") && ids.contains("R30") && ids.contains("R33"))
         for id in ids {
             XCTAssertNotNil(RuleRecovery.table[id], "\(id) is missing from the recovery table")
             for language in AppLanguage.translated {

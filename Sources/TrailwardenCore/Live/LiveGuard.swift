@@ -58,11 +58,13 @@ public struct LiveGuard: Sendable {
 }
 
 private extension LiveGuard {
-    /// The findings of an event that reach the threshold.
+    /// The findings of an event that reach the threshold. R31-R33 never notify:
+    /// they are a pattern to look at in the timeline, not an alarm.
     func keys(of event: Event) -> Set<String> {
-        Set(event.activeRisk.filter { $0.severity >= threshold }.map { FindingKey.event(
-            event.id,
-            rule: $0.ruleId) })
+        Set(event.activeRisk.filter { $0.severity >= threshold && !SequenceRules.ids.contains($0.ruleId) }
+            .map { FindingKey.event(
+                event.id,
+                rule: $0.ruleId) })
     }
 }
 
@@ -86,13 +88,14 @@ public struct LiveAlert: Sendable, Equatable {
 
     public init(event: Event, localizer: Localizer) {
         // "Your protection did not apply" says more than the command's own rule.
-        let worst = event.activeRisk.first { $0.ruleId == ProtectionCheck.ruleID } ?? event.activeRisk
+        let alarming = event.activeRisk.filter { !SequenceRules.ids.contains($0.ruleId) }
+        let worst = alarming.first { $0.ruleId == ProtectionCheck.ruleID } ?? alarming
             .max { lhs, rhs in
                 lhs.severity == rhs.severity ? lhs.ruleId > rhs.ruleId : lhs.severity < rhs.severity
             }
         findingKey = worst.map { FindingKey.event(event.id, rule: $0.ruleId) }
         var seen = Set<String>()
-        findingKeys = event.activeRisk
+        findingKeys = alarming
             .sorted { $0.severity == $1.severity ? $0.ruleId < $1.ruleId : $0.severity > $1.severity }
             .map { FindingKey.event(event.id, rule: $0.ruleId) }
             .filter { seen.insert($0).inserted }

@@ -184,7 +184,8 @@ public struct TranscriptScanner {
                 return
             }
             let annotated = rules?.annotate(result.events) ?? result.events
-            let events = annotated.map { redactor.redact($0) }
+            let masked = annotated.map { redactor.redact($0) }
+            let events = try rules?.annotateSequences(masked, store: store) ?? masked
             let stored = try store.insert(events: events)
             try store.setSessionTitles(result.titles)
             try store.insertQuota(result.quota)
@@ -266,7 +267,9 @@ public struct TranscriptScanner {
             let annotated = rules?.annotate(result.events) ?? result.events
             let masked = annotated.map { redactor.redact($0) }
             // After the rules and the masking: R30 reads the snapshots, not the secrets.
-            let events = try protection?.annotate(masked, store: store, rules: rules) ?? masked
+            let guarded = try protection?.annotate(masked, store: store, rules: rules) ?? masked
+            // Last: a sequence reads the hits the rules and R30 have settled.
+            let events = try rules?.annotateSequences(guarded, store: store) ?? guarded
             let stored = try store.insert(events: events)
             try store.setSessionTitles(result.titles)
             try store.insertQuota(result.quota)

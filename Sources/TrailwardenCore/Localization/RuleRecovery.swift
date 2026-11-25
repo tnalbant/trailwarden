@@ -179,7 +179,10 @@ public enum RuleRecovery {
         "R27": [.rotateKey, .providerDashboard, .reviewRan],
         "R28": [.dbRestore, .cloudCheck, .backup],
         "R29": [.rotateKey, .providerDashboard, .moveSecret],
-        "R30": [.checkDenyList, .reviewRan, .gitStatus, .backup]
+        "R30": [.checkDenyList, .reviewRan, .gitStatus, .backup],
+        "R31": [.reviewRan, .rotateKey, .providerDashboard],
+        "R32": [.gitStatus, .snapshots, .backup, .reviewRan],
+        "R33": [.reviewRan, .gitStatus, .snapshots]
     ]
 }
 
