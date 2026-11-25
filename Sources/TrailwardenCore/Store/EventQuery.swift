@@ -35,6 +35,13 @@ public struct EventQuery: Sendable {
     public var sessionIDs: Set<String>?
     /// Full-text search over the preview, the command and the tool name.
     public var search: String?
+    /// Search terms from the search box; a term with spaces is one phrase.
+    /// Takes the place of `search` when set.
+    public var searchTerms: [String]?
+    /// Project names (last path component) or path prefixes, from `project:`.
+    public var projectFilters: [String]?
+    /// Only events with a hit of one of these rules that no allowance covers.
+    public var ruleIDs: [String]?
     /// Event kinds to leave out — token counters and session markers are noise
     /// in a timeline of what the agent did.
     public var excludedKinds: Set<EventKind>?
@@ -82,15 +89,20 @@ public struct EventQuery: Sendable {
     /// as one token sequence and the exact ending of the last one, which is not how
     /// people search a list.
     var ftsPhrase: String? {
-        guard let search else { return nil }
-        let words = search
-            .split(whereSeparator: \.isWhitespace)
-            .map(String.init)
+        let words: [String]
+        if let searchTerms {
+            words = searchTerms.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        } else if let search {
+            words = search.split(whereSeparator: \.isWhitespace).map(String.init)
+        } else {
+            return nil
+        }
+        let usable = words
             // Punctuation alone carries no tokens, and an empty quoted phrase is an
             // FTS syntax error rather than an empty result.
             .filter { $0.contains { $0.isLetter || $0.isNumber } }
-        guard !words.isEmpty else { return nil }
-        return words
+        guard !usable.isEmpty else { return nil }
+        return usable
             .map { "\"\($0.replacingOccurrences(of: "\"", with: "\"\""))\"*" }
             .joined(separator: " ")
     }
@@ -190,7 +202,7 @@ public extension EventStore {
     """
 
     /// Builds the shared FROM/WHERE part so the list and the count cannot drift.
-    private func timelineSQL(_ query: EventQuery, columns: String) throws -> (String, [SQLValue]) {
+    internal func timelineSQL(_ query: EventQuery, columns: String) throws -> (String, [SQLValue]) {
         var conditions: [String] = []
         var values: [SQLValue] = []
 
@@ -229,6 +241,11 @@ public extension EventStore {
             let placeholders = excluded.map { _ in "?" }.joined(separator: ",")
             conditions.append("events.kind NOT IN (\(placeholders))")
             values.append(contentsOf: excluded.map { .text($0.rawValue) })
+        }
+
+        for extra in query.searchConditions() {
+            conditions.append(extra.sql)
+            values.append(contentsOf: extra.values)
         }
 
         var from = "FROM events"
