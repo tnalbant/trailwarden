@@ -75,7 +75,6 @@ final class TimelineModel: ObservableObject {
                 expandedTurns = []
                 turnsLimit = Self.turnsPageSize
                 pendingReveal = nil
-                sessionHasNoPrompts = false
             }
             reload()
         }
@@ -114,8 +113,10 @@ final class TimelineModel: ObservableObject {
         return false
     }
 
-    /// Set when the selected session's events carry no prompt (0.3 rows whose
+    /// Set when the selected session holds no prompt at all (0.3 rows whose
     /// transcripts are gone): it reads as the flat stream, not one empty turn.
+    /// Decided from the whole session on every reload, never from the filtered
+    /// events, so a window, agent filter or search cannot latch it.
     @Published private(set) var sessionHasNoPrompts = false
 
     /// The loaded session as turns, oldest first. Empty unless `showsTurns`.
@@ -178,6 +179,11 @@ final class TimelineModel: ObservableObject {
         do {
             projects = try store.projects()
             sessions = try store.sessions()
+            if case let .session(id) = selection {
+                sessionHasNoPrompts = try !store.sessionHasUserMessage(id)
+            } else {
+                sessionHasNoPrompts = false
+            }
             if showsTurns {
                 reloadTurns()
                 return
@@ -229,10 +235,6 @@ final class TimelineModel: ObservableObject {
             turnsLoading = false
             switch result {
             case let .success(value):
-                guard Turns.hasPrompts(value.1) else {
-                    showFlatStream()
-                    return
-                }
                 total = value.0
                 events = value.1
                 turns = value.2
@@ -244,19 +246,6 @@ final class TimelineModel: ObservableObject {
             keepSelection()
             errorMessage = nil
             applyPendingReveal()
-        }
-    }
-
-    /// A session without prompts switches to the flat stream; a deep link
-    /// waiting for its turns is handed to the flat reveal.
-    private func showFlatStream() {
-        let waiting = pendingReveal
-        pendingReveal = nil
-        sessionHasNoPrompts = true
-        turns = []
-        reload()
-        if let waiting {
-            reveal(waiting)
         }
     }
 

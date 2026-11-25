@@ -132,11 +132,10 @@ public enum SideEffects {
             let written = verb != .read && verb != .searched
             return RuleEngine.pathCandidates(for: event).map { ($0, written) }
         }
-        // Structured paths of a shell event (a code-mode patch) are written
-        // unless every command of the line only reads.
-        let lineWrites = !segments.allSatisfy(\.readOnly)
+        // Structured paths of a shell event are a code-mode patch: always a
+        // write, whatever the commands on the same line do.
         var result = event.paths.map(RuleEngine.normalizePathToken).filter { !$0.isEmpty }
-            .map { ($0, lineWrites) }
+            .map { ($0, true) }
         for segment in segments where !segment.isHeredocBody {
             let readOnly = readOnlyCommands.contains(segment.command)
             result += segment.pathTokens.map { ($0, !readOnly) }

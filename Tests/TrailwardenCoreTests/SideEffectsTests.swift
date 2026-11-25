@@ -24,6 +24,13 @@ final class SideEffectsTests: XCTestCase {
         SideEffects.classify(event, home: URL(fileURLWithPath: home)).map(\.kind)
     }
 
+    func testPatchedPathsAlwaysCountAsWritesEvenWhenEveryCommandReads() {
+        let event = Event(
+            id: "p", ts: Date(timeIntervalSince1970: 1_800_000_000), agent: .codex, sessionId: "s",
+            kind: .toolCall, cwd: repo, tool: "exec", command: "cat x", paths: ["/Users/demo/.zshrc"])
+        XCTAssertEqual(kinds(event), [.shellStartup])
+    }
+
     func testLaunchItem() {
         XCTAssertEqual(kinds(write("/Users/demo/Library/LaunchAgents/x.plist")), [.launchItem])
         XCTAssertEqual(kinds(bash("launchctl load -w ~/Library/LaunchAgents/x.plist")), [.launchItem])
