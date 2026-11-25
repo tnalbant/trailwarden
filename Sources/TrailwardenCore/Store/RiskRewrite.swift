@@ -10,7 +10,7 @@ public extension EventStore {
         let statement = try prepareRowStatement("""
         SELECT events.id, events.ts, events.agent, events.session_id, events.kind, events.cwd,
                events.git_branch, events.tool, events.command, events.paths, events.preview,
-               events.risk, NULL AS raw_json
+               events.risk, NULL AS raw_json, events.role
         FROM events
         ORDER BY events.ts DESC, events.id ASC
         """)

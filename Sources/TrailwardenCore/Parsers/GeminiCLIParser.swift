@@ -95,7 +95,8 @@ public struct GeminiCLIParser: AgentParser {
                         kind: .message,
                         preview: text,
                         risk: [],
-                        rawJSON: nil))
+                        rawJSON: nil,
+                        role: .user))
                 }
                 for (callIndex, call) in (message["toolCalls"] as? [[String: Any]] ?? []).enumerated() {
                     guard let event = Self.event(
@@ -124,7 +125,8 @@ public struct GeminiCLIParser: AgentParser {
                         kind: .message,
                         preview: text,
                         risk: [],
-                        rawJSON: nil))
+                        rawJSON: nil,
+                        role: .assistant))
                 }
             default:
                 skipped += 1

@@ -149,7 +149,8 @@ public struct HermesDatabaseParser: DatabaseAgentParser {
                     cwd: cwd,
                     preview: Self.trim(content),
                     risk: [],
-                    rawJSON: nil))
+                    rawJSON: nil,
+                    role: .user))
                 return
             }
 

@@ -91,7 +91,8 @@ public struct CodexParser: AgentParser {
                 command: String? = nil,
                 paths: [String] = [],
                 preview: String? = nil,
-                usage: TokenCount? = nil)
+                usage: TokenCount? = nil,
+                role: MessageRole? = nil)
             {
                 indexInLine += 1
                 events.append(
@@ -114,7 +115,8 @@ public struct CodexParser: AgentParser {
                         preview: preview.map(Self.cap),
                         risk: [],
                         rawJSON: line,
-                        usage: usage))
+                        usage: usage,
+                        role: role))
             }
 
             switch type {
@@ -136,7 +138,7 @@ public struct CodexParser: AgentParser {
                         if role == "user" {
                             collector.firstMessage(text, session: sessionId)
                         }
-                        add(.message, preview: text)
+                        add(.message, preview: text, role: role == "user" ? .user : .assistant)
                     }
 
                 case "reasoning":

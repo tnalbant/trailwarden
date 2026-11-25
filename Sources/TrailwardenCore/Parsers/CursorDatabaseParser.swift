@@ -133,7 +133,8 @@ public struct CursorDatabaseParser: DatabaseAgentParser {
             paths: [String] = [],
             preview: String?,
             raw: [String: Any]? = nil,
-            usage: TokenCount? = nil) -> Event
+            usage: TokenCount? = nil,
+            role: MessageRole? = nil) -> Event
         {
             Event(
                 id: "cursor:\(composerID):\(key):\(index)",
@@ -147,7 +148,8 @@ public struct CursorDatabaseParser: DatabaseAgentParser {
                 paths: paths,
                 preview: preview.map(CodexParser.cap),
                 rawJSON: raw.flatMap(compactJSON),
-                usage: usage)
+                usage: usage,
+                role: role)
         }
 
         if let created = number(composer["createdAt"]), created >= cutoffMillis {
@@ -200,7 +202,7 @@ public struct CursorDatabaseParser: DatabaseAgentParser {
             guard type == 1 || type == 2 else { continue }
             result.append(make(
                 bubble.key, 0, .message, millis: bubble.millis, preview: text,
-                raw: ["type": type, "text": text]))
+                raw: ["type": type, "text": text], role: type == 1 ? .user : .assistant))
         }
 
         // Cursor reports no cache split, so its input is all fresh input.

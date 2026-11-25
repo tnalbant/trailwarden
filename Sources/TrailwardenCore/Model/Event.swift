@@ -26,6 +26,12 @@ public enum EventKind: String, Codable, Sendable, CaseIterable {
     case tokenUsage = "token_usage"
 }
 
+/// Who said a message.
+public enum MessageRole: String, Codable, Sendable {
+    case user
+    case assistant
+}
+
 /// How much attention a rule hit deserves.
 public enum Severity: String, Codable, Sendable, Comparable, CaseIterable {
     case info
@@ -97,6 +103,9 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
     /// Token counts, on `.tokenUsage` events only. Stored in their own columns,
     /// so usage and cost never depend on parsing the preview text.
     public let usage: TokenCount?
+    /// Who said it, on `.message` events. Nil for every other kind, and for
+    /// agents whose format does not say.
+    public let role: MessageRole?
 
     public init(
         id: String,
@@ -112,7 +121,8 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
         preview: String? = nil,
         risk: [RiskHit] = [],
         rawJSON: String? = nil,
-        usage: TokenCount? = nil)
+        usage: TokenCount? = nil,
+        role: MessageRole? = nil)
     {
         self.id = id
         self.ts = ts
@@ -128,6 +138,7 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
         self.risk = risk
         self.rawJSON = rawJSON
         self.usage = usage
+        self.role = role
     }
 
     /// The hits no allowance covers: what counts as a finding.
@@ -151,7 +162,8 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
             preview: preview,
             risk: risk,
             rawJSON: rawJSON,
-            usage: usage)
+            usage: usage,
+            role: role)
     }
 
     /// A copy that knows which folder it happened in, when the agent did not
@@ -171,7 +183,8 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
             preview: preview,
             risk: risk,
             rawJSON: rawJSON,
-            usage: usage)
+            usage: usage,
+            role: role)
     }
 
     /// Stable identity for an event: the same transcript parsed twice yields

@@ -156,7 +156,8 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
             command: String? = nil,
             paths: [String] = [],
             preview: String?,
-            at time: Date = ts) -> Event
+            at time: Date = ts,
+            role: MessageRole? = nil) -> Event
         {
             Event(
                 id: "opencode:\(messageID):\(index)",
@@ -168,12 +169,13 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                 tool: tool,
                 command: command,
                 paths: paths,
-                preview: preview.map { String($0.prefix(previewLimit)) })
+                preview: preview.map { String($0.prefix(previewLimit)) },
+                role: role)
         }
 
         if type == "user" {
             guard let text = data["text"] as? String, !text.isEmpty else { return [] }
-            return [make(0, .message, preview: text)]
+            return [make(0, .message, preview: text, role: .user)]
         }
 
         var result: [Event] = []
@@ -184,7 +186,7 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
             switch part["type"] as? String {
             case "text":
                 if let text = part["text"] as? String, !text.isEmpty {
-                    result.append(make(index, .message, preview: text, at: time))
+                    result.append(make(index, .message, preview: text, at: time, role: .assistant))
                 }
             case "tool":
                 guard let name = part["name"] as? String else { continue }

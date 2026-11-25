@@ -220,7 +220,8 @@ public struct Redactor: Sendable {
             preview: event.preview.map(redact),
             risk: event.risk,
             rawJSON: event.rawJSON.map(redact),
-            usage: event.usage)
+            usage: event.usage,
+            role: event.role)
     }
 
     /// What leaves the machine: secrets masked *and* the user name in home paths
@@ -242,6 +243,7 @@ public struct Redactor: Sendable {
             preview: base.preview.map(shortenHome),
             risk: base.risk,
             rawJSON: base.rawJSON,
-            usage: base.usage)
+            usage: base.usage,
+            role: base.role)
     }
 }

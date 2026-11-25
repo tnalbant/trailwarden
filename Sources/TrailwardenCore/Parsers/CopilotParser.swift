@@ -73,7 +73,8 @@ public struct CopilotParser: AgentParser {
                 command: String? = nil,
                 paths: [String] = [],
                 preview: String?,
-                usage: TokenCount? = nil)
+                usage: TokenCount? = nil,
+                role: MessageRole? = nil)
             {
                 index += 1
                 events.append(Event(
@@ -94,7 +95,8 @@ public struct CopilotParser: AgentParser {
                     paths: paths,
                     preview: preview.map(CodexParser.cap),
                     rawJSON: line,
-                    usage: usage))
+                    usage: usage,
+                    role: role))
             }
 
             switch type {
@@ -107,14 +109,14 @@ public struct CopilotParser: AgentParser {
             case "user.message":
                 if let text = payload["content"] as? String, !text.isEmpty {
                     collector.firstMessage(text, session: sessionId)
-                    add(.message, preview: text)
+                    add(.message, preview: text, role: .user)
                 }
             case "assistant.message":
                 if let reasoning = payload["reasoningText"] as? String, !reasoning.isEmpty {
                     add(.reasoning, preview: reasoning)
                 }
                 if let text = payload["content"] as? String, !text.isEmpty {
-                    add(.message, preview: text)
+                    add(.message, preview: text, role: .assistant)
                 }
             case "tool.execution_start":
                 guard let name = payload["toolName"] as? String else {

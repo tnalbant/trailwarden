@@ -79,7 +79,8 @@ public struct ClaudeCodeParser: AgentParser {
                 tool: String? = nil,
                 command: String? = nil,
                 paths: [String] = [],
-                preview: String? = nil)
+                preview: String? = nil,
+                role: MessageRole? = nil)
             {
                 indexInLine += 1
                 events.append(
@@ -101,12 +102,14 @@ public struct ClaudeCodeParser: AgentParser {
                         paths: paths,
                         preview: preview.map(Self.cap),
                         risk: [],
-                        rawJSON: line))
+                        rawJSON: line,
+                        role: role))
             }
 
             switch type {
             case "user", "assistant":
                 guard let message = object["message"] as? [String: Any] else { return }
+                let role: MessageRole = type == "user" ? .user : .assistant
                 if type == "user", object["isMeta"] as? Bool != true {
                     collector.firstMessage(Self.userText(message["content"]), session: sessionId)
                 }
@@ -121,12 +124,12 @@ public struct ClaudeCodeParser: AgentParser {
                         sessionId: sessionId, cwd: cwd, gitBranch: gitBranch)
                 }
                 if let text = message["content"] as? String {
-                    add(.message, preview: text)
+                    add(.message, preview: text, role: role)
                 } else if let blocks = message["content"] as? [[String: Any]] {
                     for block in blocks {
                         switch block["type"] as? String {
                         case "text":
-                            add(.message, preview: block["text"] as? String)
+                            add(.message, preview: block["text"] as? String, role: role)
                         case "thinking":
                             add(.reasoning, preview: block["thinking"] as? String)
                         case "tool_use":
