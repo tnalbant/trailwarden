@@ -196,9 +196,32 @@ public struct GeminiCLIParser: AgentParser {
             paths: paths,
             preview: command ?? paths.first,
             risk: [],
-            rawJSON: nil,
+            rawJSON: outcomeJSON(call, name: name),
             diff: ["replace", "write_file"].contains(name)
                 ? EditDiff.fromToolInput(args, path: args["file_path"] as? String ?? paths.first) : nil)
+    }
+
+    /// What Gemini recorded about the call, for the protection check: the tool's own
+    /// name (the alias above loses it) and how it ended. `status` is Gemini's word
+    /// for it; without one, a result that is present and carries no error counts as
+    /// success. Anything else says nothing, and a call that ended in an error, was
+    /// cancelled or has no outcome never counts as run. Not the source entry: the
+    /// arguments are already in the event.
+    static func outcomeJSON(_ call: [String: Any], name: String) -> String? {
+        var status = (call["status"] as? String)?.lowercased()
+        if status == nil, let result = call["result"] {
+            let text = (try? JSONSerialization.data(withJSONObject: result, options: [.fragmentsAllowed]))
+                .flatMap { String(data: $0, encoding: .utf8) }?.lowercased() ?? ""
+            if !text.isEmpty, text != "[]", text != "null", !text.contains("\"error\"") {
+                status = "success"
+            }
+        }
+        var object: [String: String] = ["name": name]
+        if let status {
+            object["status"] = status
+        }
+        return (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]))
+            .flatMap { String(data: $0, encoding: .utf8) }
     }
 
     static func text(from content: Any?) -> String? {

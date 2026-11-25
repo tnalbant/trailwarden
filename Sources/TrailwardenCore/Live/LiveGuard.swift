@@ -24,13 +24,16 @@ public extension Agent {
 ///
 /// A finding is news once: when it happened after the guard started (with a
 /// short grace for the write that woke the watcher) and it has not been
-/// reported before.
+/// reported before. "A finding" is one rule on one event: an agent writes the
+/// call before its result, so R30 can join an event that was already reported
+/// for another rule, and that is news. A rule that was reported stays quiet.
 public struct LiveGuard: Sendable {
     public let threshold: Severity
     public let startedAt: Date
     /// Transcripts are flushed a little after the command runs; a finding stamped
     /// shortly before the guard started is still live.
     public let grace: TimeInterval
+    /// Finding keys (`FindingKey.event(id, rule:)`) already reported.
     public private(set) var reported: Set<String> = []
 
     public init(threshold: Severity = .critical, startedAt: Date = Date(), grace: TimeInterval = 120) {
@@ -45,12 +48,21 @@ public struct LiveGuard: Sendable {
         query.includeRawJSON = false
         query.limit = 200
         let fresh = try store.events(matching: query)
-            .filter { !reported.contains($0.id) }
+            .filter { !keys(of: $0).isSubset(of: reported) }
             .sorted { $0.ts < $1.ts }
         for event in fresh {
-            reported.insert(event.id)
+            reported.formUnion(keys(of: event))
         }
         return fresh
+    }
+}
+
+private extension LiveGuard {
+    /// The findings of an event that reach the threshold.
+    func keys(of event: Event) -> Set<String> {
+        Set(event.activeRisk.filter { $0.severity >= threshold }.map { FindingKey.event(
+            event.id,
+            rule: $0.ruleId) })
     }
 }
 
@@ -73,9 +85,11 @@ public struct LiveAlert: Sendable, Equatable {
     }
 
     public init(event: Event, localizer: Localizer) {
-        let worst = event.activeRisk.max { lhs, rhs in
-            lhs.severity == rhs.severity ? lhs.ruleId > rhs.ruleId : lhs.severity < rhs.severity
-        }
+        // "Your protection did not apply" says more than the command's own rule.
+        let worst = event.activeRisk.first { $0.ruleId == ProtectionCheck.ruleID } ?? event.activeRisk
+            .max { lhs, rhs in
+                lhs.severity == rhs.severity ? lhs.ruleId > rhs.ruleId : lhs.severity < rhs.severity
+            }
         findingKey = worst.map { FindingKey.event(event.id, rule: $0.ruleId) }
         var seen = Set<String>()
         findingKeys = event.activeRisk

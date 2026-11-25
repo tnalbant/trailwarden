@@ -41,10 +41,37 @@ final class DenyPatternTests: XCTestCase {
         XCTAssertTrue(try claude("Read(//etc/hosts)").matches(tool: "Read", target: "/etc/hosts"))
     }
 
-    func testEditEntryCoversWrites() throws {
-        let pattern = try claude("Edit(./dist/**)")
-        XCTAssertTrue(pattern.matches(tool: "Write", target: "/Users/demo/app/dist/a.js"))
-        XCTAssertTrue(pattern.matches(tool: "Edit", target: "/Users/demo/app/dist/a.js"))
+    func testEditAndWriteEntriesStaySeparate() throws {
+        let edit = try claude("Edit(./dist/**)")
+        XCTAssertTrue(edit.matches(tool: "Edit", target: "/Users/demo/app/dist/a.js"))
+        XCTAssertTrue(edit.matches(tool: "MultiEdit", target: "/Users/demo/app/dist/a.js"))
+        XCTAssertFalse(edit.matches(tool: "Write", target: "/Users/demo/app/dist/a.js"))
+        let write = try claude("Write(./dist/**)")
+        XCTAssertTrue(write.matches(tool: "Write", target: "/Users/demo/app/dist/a.js"))
+        XCTAssertFalse(write.matches(tool: "Edit", target: "/Users/demo/app/dist/a.js"))
+    }
+
+    func testRulesGuessNothing() throws {
+        // `/x` is under the project folder in Claude's notation, never an absolute path.
+        let rooted = try claude("Read(/etc/hosts)")
+        XCTAssertFalse(rooted.matches(tool: "Read", target: "/etc/hosts"))
+        XCTAssertTrue(rooted.matches(tool: "Read", target: "/Users/demo/app/etc/hosts"))
+        // A folder entry without a glob matches the folder, not what is inside.
+        let folder = try claude("Read(./secrets)")
+        XCTAssertFalse(folder.matches(tool: "Read", target: "/Users/demo/app/secrets/a.txt"))
+        // No folder to resolve a relative entry against: no match.
+        let loose = try XCTUnwrap(DenyPattern("Read(./.env)", agent: .claudeCode))
+        XCTAssertFalse(loose.matches(tool: "Read", target: "/Users/demo/app/.env"))
+    }
+
+    func testQuotesAndHeredocsAreNotCommands() throws {
+        let push = try claude("Bash(git push:*)")
+        XCTAssertFalse(push.matches(
+            tool: "Bash", target: "git commit -F - <<'EOF'\nmsg\ngit push is next\nEOF"))
+        XCTAssertFalse(try claude("Bash(rm -rf:*)").matches(
+            tool: "Bash",
+            target: "echo \"done; rm -rf build\""))
+        XCTAssertTrue(push.matches(tool: "Bash", target: "git add . && git push origin main"))
     }
 
     func testBareToolName() throws {
@@ -53,13 +80,20 @@ final class DenyPatternTests: XCTestCase {
         XCTAssertTrue(try claude("Bash").matches(tool: "run_shell_command", target: "ls"))
         let gemini = try XCTUnwrap(DenyPattern("web_fetch", agent: .gemini))
         XCTAssertTrue(gemini.matches(tool: "web_fetch", target: ""))
+        // Gemini's names are exact: a shell entry is not a glob entry.
+        let glob = try XCTUnwrap(DenyPattern("glob", agent: .gemini))
+        XCTAssertFalse(glob.matches(tool: "run_shell_command", target: "ls"))
+        let shell = try XCTUnwrap(DenyPattern("run_shell_command", agent: .gemini))
+        XCTAssertFalse(shell.matches(tool: "glob", target: "*.swift"))
+        XCTAssertFalse(shell.matches(tool: "list_directory", target: "/Users/demo"))
     }
 
     func testGeminiShellPrefix() throws {
         let pattern = try XCTUnwrap(DenyPattern("run_shell_command(rm)", agent: .gemini))
         XCTAssertTrue(pattern.matches(tool: "run_shell_command", target: "rm -rf x"))
-        XCTAssertTrue(pattern.matches(tool: "Bash", target: "rm x"))
-        XCTAssertFalse(pattern.matches(tool: "Bash", target: "rmdir x"))
+        XCTAssertTrue(pattern.matches(tool: "run_shell_command", target: "rm x"))
+        XCTAssertFalse(pattern.matches(tool: "run_shell_command", target: "rmdir x"))
+        XCTAssertFalse(pattern.matches(tool: "glob", target: "rm x"))
     }
 
     func testNothingToJudge() {

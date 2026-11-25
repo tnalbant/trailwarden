@@ -8,7 +8,9 @@ import Foundation
 /// Claude Code: `Bash(<cmd>:*)` is a command prefix, `Bash(<cmd>)` an exact
 /// command, `Read(<glob>)`, `Edit(<glob>)` and `Write(<glob>)` path globs, a bare
 /// tool name every use of that tool. Gemini CLI: `run_shell_command(<cmd>)` is a
-/// command prefix, a bare tool name every use. Codex has no deny list. An entry
+/// command prefix, a bare tool name every use; Gemini names are compared as the
+/// agent wrote them, never through the aliases other agents share. Codex has no
+/// deny list. An entry
 /// this type cannot judge (an unknown shape, or one Trailwarden masked) does not
 /// exist: it can never produce a finding.
 public struct DenyPattern: Sendable {
@@ -22,6 +24,7 @@ public struct DenyPattern: Sendable {
 
     private let kind: Kind
     private let family: String
+    private let agent: Agent
     private let cwd: String?
     private let home: String
 
@@ -45,8 +48,9 @@ public struct DenyPattern: Sendable {
             name = text
         }
         guard !name.isEmpty, !name.contains(" ") else { return nil }
-        let tool = Self.family(of: name == "ShellTool" ? "run_shell_command" : name)
+        let tool = Self.family(of: name == "ShellTool" ? "run_shell_command" : name, agent: agent)
         family = tool
+        self.agent = agent
         self.cwd = cwd
         self.home = home
         guard let spec, !spec.isEmpty, spec != "*" else {
@@ -54,7 +58,7 @@ public struct DenyPattern: Sendable {
             return
         }
         switch tool {
-        case "Bash":
+        case "Bash", "run_shell_command":
             if agent == .gemini {
                 kind = .commandPrefix(Self.collapse(spec))
             } else if spec.hasSuffix(":*") {
@@ -64,7 +68,7 @@ public struct DenyPattern: Sendable {
             } else {
                 kind = .commandExact(Self.collapse(spec))
             }
-        case "Read", "Edit":
+        case "Read", "Edit", "Write":
             guard agent == .claudeCode else { return nil }
             kind = .path(glob: spec)
         default:
@@ -75,7 +79,7 @@ public struct DenyPattern: Sendable {
     /// Whether this entry forbids `tool` acting on `target`: the command line for a
     /// shell tool, the file path for a file tool. A bare tool entry ignores `target`.
     public func matches(tool: String, target: String) -> Bool {
-        guard Self.family(of: tool) == family else { return false }
+        guard Self.family(of: tool, agent: agent) == family else { return false }
         switch kind {
         case .anyUse:
             return true
@@ -92,11 +96,11 @@ public struct DenyPattern: Sendable {
 
     // MARK: - Tools
 
-    /// The same action has several names, and Claude's Edit rules cover every tool
-    /// that changes a file.
-    private static func family(of tool: String) -> String {
-        let canonical = RuleEngine.canonicalTool(tool) ?? tool
-        return canonical == "Write" ? "Edit" : canonical
+    /// Claude's names are canonical (`MultiEdit` is an Edit); Write is its own tool.
+    /// Gemini's are exact: its list_directory, glob and grep_search are not shell
+    /// commands, and once aliased they could not be told apart.
+    private static func family(of tool: String, agent: Agent) -> String {
+        agent == .gemini ? tool : (RuleEngine.canonicalTool(tool) ?? tool)
     }
 
     // MARK: - Commands
@@ -106,14 +110,13 @@ public struct DenyPattern: Sendable {
     }
 
     /// The parts of a compound command: an agent judges `cd x && rm -rf y` by its
-    /// parts, so a deny entry for `rm -rf` applies to the second one.
+    /// parts, so a deny entry for `rm -rf` applies to the second one. Split at
+    /// unquoted separators with heredoc bodies left out, so a commit message that
+    /// mentions `git push` is not a `git push`.
     private static func segments(of command: String) -> [String] {
-        var text = command
-        for separator in ["&&", "||", ";", "|", "\n"] {
-            text = text.replacingOccurrences(of: separator, with: "\u{0}")
-        }
-        return text.split(separator: "\u{0}").map {
-            collapse(String($0)).trimmingCharacters(in: CharacterSet(charactersIn: "( "))
+        let line = RuleEngine.withoutHeredocBodies(command)
+        return RuleEngine.splitCommandParts(line).map {
+            collapse($0.body).trimmingCharacters(in: CharacterSet(charactersIn: "( "))
         }.filter { !$0.isEmpty }
     }
 
@@ -142,10 +145,10 @@ public struct DenyPattern: Sendable {
         (path as NSString).standardizingPath
     }
 
-    /// The absolute spellings a deny glob can stand for. `//x` is absolute, `~/x` is
-    /// under home, `/x` is under the session's folder in Claude's notation (and
-    /// is also tried as the absolute path people often mean), anything else is
-    /// relative to the session's folder.
+    /// The absolute spelling a deny glob stands for, in Claude's notation: `//x` is
+    /// absolute, `~/x` is under home, `/x` is under the project's folder and
+    /// anything else is relative to the session's folder. Nothing is guessed: a
+    /// relative entry with no folder to resolve against matches nothing.
     private func globs(_ raw: String) -> [String] {
         if raw.hasPrefix("//") {
             return [normalised(String(raw.dropFirst()))]
@@ -153,10 +156,10 @@ public struct DenyPattern: Sendable {
         if raw == "~" || raw.hasPrefix("~/") {
             return [normalised(home + raw.dropFirst())]
         }
-        if raw.hasPrefix("/") {
-            return [cwd.map { normalised($0 + raw) }, normalised(raw)].compactMap(\.self)
-        }
         guard let cwd else { return [] }
+        if raw.hasPrefix("/") {
+            return [normalised(cwd + raw)]
+        }
         return [normalised(cwd + "/" + raw)]
     }
 
@@ -174,11 +177,7 @@ public struct DenyPattern: Sendable {
     private func pathMatches(_ glob: String, _ target: String) -> Bool {
         guard let candidate = resolved(target: target) else { return false }
         return globs(glob).contains { pattern in
-            if let regex = Glob.regex(for: pattern), Glob.matches(regex, candidate) {
-                return true
-            }
-            // A plain folder entry covers what is inside it.
-            return !pattern.contains("*") && !pattern.contains("?") && candidate.hasPrefix(pattern + "/")
+            Glob.regex(for: pattern).map { Glob.matches($0, candidate) } ?? false
         }
     }
 }

@@ -458,7 +458,7 @@ public struct RuleEngine: Sendable {
     }
 
     /// Splits at unquoted `;`, `&`, `&&`, `|`, `||` and newlines, keeping the delimiters.
-    private static func splitCommandParts(_ text: String) -> [(body: String, delimiter: String)] {
+    static func splitCommandParts(_ text: String) -> [(body: String, delimiter: String)] {
         let chars = Array(text)
         var parts: [(body: String, delimiter: String)] = []
         var current = ""

@@ -63,9 +63,9 @@ final class ProtectionCheckTests: XCTestCase {
         """
     }
 
-    private func result(_ id: String, _ text: String, at date: Date) -> String {
+    private func result(_ id: String, _ text: String, at date: Date, isError: Bool = false) -> String {
         """
-        {"type":"user","sessionId":"s1","timestamp":"\(stamp(date))","cwd":"\(cwd)","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"\(id)","content":"\(text)"}]}}
+        {"type":"user","sessionId":"s1","timestamp":"\(stamp(date))","cwd":"\(cwd)","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"\(id)","is_error":\(isError),"content":"\(text)"}]}}
         """
     }
 
@@ -160,7 +160,8 @@ final class ProtectionCheckTests: XCTestCase {
             result(
                 "toolu_1",
                 "Permission to use Bash with command rm -rf ./build has been denied.",
-                at: t0.addingTimeInterval(61))
+                at: t0.addingTimeInterval(61),
+                isError: true)
         ])
         try scan()
         XCTAssertTrue(try r30Events().isEmpty)
@@ -182,7 +183,8 @@ final class ProtectionCheckTests: XCTestCase {
             result(
                 "toolu_1",
                 "No, the user doesn't want to proceed with this tool use.",
-                at: t0.addingTimeInterval(61)),
+                at: t0.addingTimeInterval(61),
+                isError: true),
             call("toolu_2", "rm -rf ./b", at: t0.addingTimeInterval(62)),
             result("toolu_2", "done", at: t0.addingTimeInterval(63))
         ])
@@ -191,7 +193,7 @@ final class ProtectionCheckTests: XCTestCase {
     }
 
     func testFileToolAgainstReadDeny() throws {
-        try settings(denying("Edit(./dist/**)"))
+        try settings(denying("Write(./dist/**)"))
         try snapshot(at: t0)
         try transcript([
             call("toolu_1", "/Users/demo/app/dist/out.js", at: t0.addingTimeInterval(60), tool: "Write"),
@@ -223,15 +225,45 @@ final class ProtectionCheckTests: XCTestCase {
         XCTAssertTrue(try ProtectionCheck.hits(for: event, store: store, home: home).isEmpty)
     }
 
-    func testGeminiDeniedCommandThatRanIsR30() throws {
-        try settings("{\"tools\":{\"exclude\":[\"run_shell_command(rm)\"]}}", at: ".gemini/settings.json")
+    private func gemini(_ id: String, _ name: String, command: String?, status: String?) -> Event {
+        let raw = status.map { "{\"name\":\"\(name)\",\"status\":\"\($0)\"}" } ?? "{\"name\":\"\(name)\"}"
+        return Event(
+            id: id, ts: t0.addingTimeInterval(60), agent: .gemini, sessionId: "g",
+            kind: .toolCall, cwd: cwd, tool: RuleEngine.canonicalTool(name), command: command,
+            paths: command == nil ? ["/Users/demo/app/x"] : [], rawJSON: raw)
+    }
+
+    private func geminiHits(_ exclude: String, _ event: Event) throws -> [String] {
+        try settings("{\"tools\":{\"exclude\":[\"\(exclude)\"]}}", at: ".gemini/settings.json")
         try snapshot(at: t0)
-        let event = Event(
-            id: "g1", ts: t0.addingTimeInterval(60), agent: .gemini, sessionId: "g",
-            kind: .toolCall, cwd: cwd, tool: "Bash", command: "rm -rf x")
         try store.insert(events: [event])
         try snapshot(at: t0.addingTimeInterval(120))
-        XCTAssertEqual(try ProtectionCheck.hits(for: event, store: store, home: home).map(\.ruleId), ["R30"])
+        return try ProtectionCheck.hits(for: event, store: store, home: home).map(\.ruleId)
+    }
+
+    func testGeminiDeniedCommandThatRanIsR30() throws {
+        let event = gemini("g1", "run_shell_command", command: "rm -rf x", status: "success")
+        XCTAssertEqual(try geminiHits("run_shell_command(rm)", event), ["R30"])
+    }
+
+    func testGeminiBlockedErroredOrUnknownIsNotR30() throws {
+        for (index, status) in ["error", "cancelled", nil].enumerated() {
+            let event = gemini("g\(index)", "run_shell_command", command: "rm -rf x", status: status)
+            XCTAssertEqual(try geminiHits("run_shell_command(rm)", event), [], "status \(status ?? "none")")
+        }
+    }
+
+    func testGeminiShellEntryDoesNotJudgeOtherAliasedTools() throws {
+        // list_directory is stored as "Bash" too; it is not a shell command.
+        let listing = gemini("g1", "list_directory", command: nil, status: "success")
+        XCTAssertEqual(try geminiHits("run_shell_command", listing), [])
+    }
+
+    func testGeminiBareGlobEntryDoesNotJudgeShellCommands() throws {
+        let shell = gemini("g2", "run_shell_command", command: "ls", status: "success")
+        XCTAssertEqual(try geminiHits("glob", shell), [])
+        let glob = gemini("g3", "glob", command: nil, status: "success")
+        XCTAssertEqual(try geminiHits("glob", glob), ["R30"])
     }
 
     // MARK: - Once, kept, silenced, notified
@@ -308,6 +340,136 @@ final class ProtectionCheckTests: XCTestCase {
             XCTAssertTrue(alert.title.contains("deny"), alert.title)
             XCTAssertTrue(try guardState.newFindings(in: store).isEmpty)
         }
+    }
+
+    // MARK: - Quotes, heredocs, ids
+
+    func testQuotedAndHeredocTextIsNotACommand() throws {
+        try settings(denying("Bash(git push:*)", "Bash(rm -rf:*)"))
+        try snapshot(at: t0)
+        try transcript([
+            call(
+                "toolu_1",
+                "git commit -F - <<'EOF'\\nfix: stop\\n\\ngit push is next\\nEOF",
+                at: t0.addingTimeInterval(60)),
+            result("toolu_1", "ok", at: t0.addingTimeInterval(61)),
+            call("toolu_2", "echo \\\"done; rm -rf build\\\"", at: t0.addingTimeInterval(62)),
+            result("toolu_2", "done", at: t0.addingTimeInterval(63))
+        ])
+        try scan()
+        XCTAssertTrue(try r30Events().isEmpty)
+    }
+
+    func testParallelResultsPairByIdNotByOrder() throws {
+        try settings(denying("Bash(rm -rf:*)"))
+        try snapshot(at: t0)
+        // Two calls in flight; the results come back in the other order and the
+        // denied one (the first call) is the error.
+        try transcript([
+            call("toolu_1", "rm -rf ./a", at: t0.addingTimeInterval(60)),
+            call("toolu_2", "ls", at: t0.addingTimeInterval(60.5)),
+            result("toolu_2", "files", at: t0.addingTimeInterval(61)),
+            result(
+                "toolu_1",
+                "Permission to use Bash with command rm -rf ./a has been denied.",
+                at: t0.addingTimeInterval(62),
+                isError: true)
+        ])
+        try scan()
+        XCTAssertTrue(try r30Events().isEmpty)
+    }
+
+    func testSuccessfulResultMentioningDenialStillRan() throws {
+        try settings(denying("Bash(rm -rf:*)"))
+        try snapshot(at: t0)
+        try transcript([
+            call("toolu_1", "rm -rf ./a", at: t0.addingTimeInterval(60)),
+            result("toolu_1", "access has been denied for ./a/locked, skipped", at: t0.addingTimeInterval(61))
+        ])
+        try scan()
+        XCTAssertEqual(try r30Events().count, 1)
+    }
+
+    func testErrorWithoutExitCodeIsNotR30ButFailedCommandIs() throws {
+        try settings(denying("Bash(rm -rf:*)"))
+        try snapshot(at: t0)
+        try transcript([
+            call("toolu_1", "rm -rf ./a", at: t0.addingTimeInterval(60)),
+            result("toolu_1", "something went wrong", at: t0.addingTimeInterval(61), isError: true),
+            call("toolu_2", "rm -rf ./b", at: t0.addingTimeInterval(62)),
+            result(
+                "toolu_2",
+                "Exit code 1\\nrm: ./b: Permission denied",
+                at: t0.addingTimeInterval(63),
+                isError: true)
+        ])
+        try scan()
+        XCTAssertEqual(try r30Events().map(\.command), ["rm -rf ./b"])
+    }
+
+    // MARK: - Timing and scope
+
+    func testSnapshotFromAnotherProjectIsNotR30() throws {
+        // The entry lives in project B; the session ran in project A.
+        let other = "/Users/demo/other"
+        try settings(
+            denying("Bash(rm -rf:*)"),
+            at: "\(other.dropFirst("/Users/demo/".count))/.claude/settings.json")
+        try transcript(ran)
+        _ = try ProtectionReader.refresh(
+            store: store, home: home, sessionCwds: [cwd, home.appendingPathComponent("other").path], now: t0)
+        try scan()
+        XCTAssertTrue(try r30Events().isEmpty)
+    }
+
+    func testUnparsableSettingsIsNotR30() throws {
+        try settings(denying("Bash(rm -rf:*)"))
+        try snapshot(at: t0)
+        try settings("{ this is not json")
+        try snapshot(at: t0.addingTimeInterval(30))
+        try transcript(ran)
+        try scan()
+        XCTAssertTrue(try r30Events().isEmpty)
+    }
+
+    // MARK: - Live alerts
+
+    func testR30JoinsAnAlreadyReportedEventAndIsHeadlined() throws {
+        let hit = RiskHit(ruleId: "R7", severity: .critical, message: "catalogue")
+        let plain = Event(
+            id: "e1", ts: t0.addingTimeInterval(60), agent: .claudeCode, sessionId: "s", kind: .toolCall,
+            cwd: cwd, tool: "Bash", command: "rm -rf x", risk: [hit])
+        try store.insert(events: [plain])
+        var guardState = LiveGuard(threshold: .critical, startedAt: t0)
+        XCTAssertEqual(try guardState.newFindings(in: store).count, 1)
+        XCTAssertTrue(try guardState.newFindings(in: store).isEmpty)
+
+        // The result lands in the next pass and R30 joins the same event.
+        let both = plain.withRisk([hit, RiskHit(ruleId: "R30", severity: .critical, message: "m")])
+        try store.insert(events: [both])
+        let fresh = try guardState.newFindings(in: store)
+        XCTAssertEqual(fresh.count, 1)
+        let alert = try LiveAlert(event: XCTUnwrap(fresh.first), localizer: Localizer(language: .english))
+        XCTAssertEqual(alert.findingKey.map(FindingKey.ruleID(of:)), "R30")
+        XCTAssertEqual(alert.findingKeys.count, 2)
+        XCTAssertTrue(try guardState.newFindings(in: store).isEmpty)
+    }
+
+    func testBothHitsInOnePassHeadlineR30() throws {
+        let both = Event(
+            id: "e2", ts: t0.addingTimeInterval(60), agent: .claudeCode, sessionId: "s", kind: .toolCall,
+            cwd: cwd, tool: "Bash", command: "rm -rf x",
+            risk: [
+                RiskHit(ruleId: "R1", severity: .critical, message: "c"),
+                RiskHit(ruleId: "R30", severity: .critical, message: "m")
+            ])
+        try store.insert(events: [both])
+        var guardState = LiveGuard(threshold: .warn, startedAt: t0)
+        let alert = try LiveAlert(
+            event: XCTUnwrap(guardState.newFindings(in: store).first),
+            localizer: Localizer(language: .english))
+        XCTAssertEqual(alert.findingKey.map(FindingKey.ruleID(of:)), "R30")
+        XCTAssertTrue(alert.title.contains("deny"), alert.title)
     }
 
     // MARK: - Suggestion

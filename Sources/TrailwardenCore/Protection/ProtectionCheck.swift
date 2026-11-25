@@ -27,10 +27,11 @@ public enum ProtectionCheck {
         guard isCandidate(event) else { return [] }
         var query = EventQuery()
         query.sessionIDs = [event.sessionId]
-        query.includeRawJSON = false
+        // The raw lines carry the ids and outcomes the check pairs by.
+        query.includeRawJSON = true
         let session = try store.events(matching: query)
         var judge = Judge(store: store, home: home)
-        return try judge.hit(for: event, result: pairResults(in: session)[event.id]).map { [$0] } ?? []
+        return try judge.hit(for: event, outcomes: Outcomes(events: session)).map { [$0] } ?? []
     }
 
     /// Deny entries that would have stopped what these critical findings did.
@@ -84,8 +85,9 @@ public enum ProtectionCheck {
             self.home = home
         }
 
-        mutating func hit(for event: Event, result: Event?) throws -> RiskHit? {
-            guard ProtectionCheck.isCandidate(event), ProtectionCheck.executed(event, result: result)
+        mutating func hit(for event: Event, outcomes: Outcomes) throws -> RiskHit? {
+            guard ProtectionCheck.isCandidate(event), outcomes.executed(event),
+                  ProtectionCheck.toolName(of: event) != nil
             else { return nil }
             let keys = ProtectionReader.pathKeys(forCwd: event.cwd ?? "", home: home)
             let cwdKey = event.cwd ?? ""
@@ -119,16 +121,26 @@ public enum ProtectionCheck {
         }
     }
 
+    /// The tool as the agent named it. Claude's name is stored as is; Gemini's is
+    /// aliased in the event and kept in its raw record. No name, no judgement.
+    static func toolName(of event: Event) -> String? {
+        guard event.agent == .gemini else { return event.tool }
+        return (object(event.rawJSON)?["name"]) as? String
+    }
+
+    fileprivate static func object(_ json: String?) -> [String: Any]? {
+        json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any]
+    }
+
     /// Whether any entry forbids what the event did.
     static func matches(_ patterns: [DenyPattern], _ event: Event) -> Bool {
-        guard !patterns.isEmpty else { return false }
-        let tool = event.tool ?? ""
-        let canonical = RuleEngine.canonicalTool(event.tool)
-        var targets: [String] = []
-        if canonical == "Bash" {
-            targets = [event.command ?? event.preview ?? ""]
+        guard !patterns.isEmpty, let tool = toolName(of: event) else { return false }
+        var targets: [String] = if event.agent == .gemini {
+            event.command.map { [$0] } ?? event.paths
+        } else if RuleEngine.canonicalTool(event.tool) == "Bash" {
+            [event.command ?? event.preview ?? ""]
         } else {
-            targets = event.paths
+            event.paths
         }
         if targets.isEmpty {
             targets = [""]
@@ -140,55 +152,84 @@ public enum ProtectionCheck {
 
     // MARK: - Executed
 
-    /// The agent ran it: its result came back and is not a refusal. Gemini keeps
-    /// no separate results, so a call it recorded counts as run.
-    static func executed(_ call: Event, result: Event?) -> Bool {
-        guard let result else { return call.agent == .gemini }
-        return !isDenial(result.preview)
-    }
-
-    private static let denialPhrases = [
-        "has been denied", "doesn't want to proceed", "tool use was rejected", "hook blocking error"
-    ]
-
-    /// What an agent writes back instead of output when it refuses a tool call.
-    static func isDenial(_ text: String?) -> Bool {
-        guard let text = text?.lowercased() else { return false }
-        return denialPhrases.contains { text.contains($0) }
-    }
-
-    /// Call id to its result, pairing in order per tool within a session: the
-    /// first result of a tool answers the oldest unanswered call of that tool.
-    static func pairResults(in events: [Event]) -> [String: Event] {
-        let relevant = events.enumerated()
-            .filter { $0.element.kind == .toolCall || $0.element.kind == .toolResult }
-        let ordered = relevant.sorted { lhs, rhs in
-            if lhs.element.ts != rhs.element.ts {
-                return lhs.element.ts < rhs.element.ts
-            }
-            let leftRank = lhs.element.kind == .toolCall ? 0 : 1
-            let rightRank = rhs.element.kind == .toolCall ? 0 : 1
-            return leftRank == rightRank ? lhs.offset < rhs.offset : leftRank < rightRank
+    /// How each call ended, read from the agents' own records.
+    ///
+    /// Claude Code: a `tool_use` block's `id` is answered by the `tool_result`
+    /// block with that `tool_use_id`. A result that is not an error means the tool
+    /// ran. An error is a refusal unless the output reports an exit code (the
+    /// command ran and failed). Gemini: the call's own status. Anything unknown
+    /// counts as not run: a false finding costs more than a missed one.
+    struct Outcomes {
+        private struct Result {
+            let isError: Bool
+            let text: String
         }
-        var waiting: [String: [Event]] = [:]
-        var pairs: [String: Event] = [:]
-        for (_, event) in ordered {
-            let key = event.sessionId + "|" + (RuleEngine.canonicalTool(event.tool) ?? "")
-            if event.kind == .toolCall {
-                waiting[key, default: []].append(event)
-            } else if var queue = waiting[key], !queue.isEmpty {
-                pairs[queue.removeFirst().id] = event
-                waiting[key] = queue
-            } else if RuleEngine.canonicalTool(event.tool) == nil {
-                // A result that names no tool answers the oldest open call of its session.
-                let open = waiting.filter { $0.key.hasPrefix(event.sessionId + "|") && !$0.value.isEmpty }
-                if let oldest = open.min(by: { $0.value[0].ts < $1.value[0].ts }) {
-                    var queue = oldest.value
-                    pairs[queue.removeFirst().id] = event
-                    waiting[oldest.key] = queue
+
+        private var results: [String: Result] = [:]
+
+        init(events: [Event]) {
+            for event in events where event.kind == .toolResult && event.agent == .claudeCode {
+                for block in ProtectionCheck.blocks(of: event.rawJSON)
+                    where block["type"] as? String == "tool_result"
+                {
+                    guard let id = block["tool_use_id"] as? String else { continue }
+                    results[id] = Result(
+                        isError: block["is_error"] as? Bool == true,
+                        text: Self.text(of: block["content"]))
                 }
             }
         }
-        return pairs
+
+        func executed(_ call: Event) -> Bool {
+            if call.agent == .gemini {
+                return ProtectionCheck.object(call.rawJSON)?["status"] as? String == "success"
+            }
+            let ids = ProtectionCheck.toolUseIDs(of: call)
+            guard !ids.isEmpty else { return false }
+            return ids.allSatisfy { id in results[id].map(Self.ran) ?? false }
+        }
+
+        private static let refusals = [
+            "has been denied", "doesn't want to proceed", "tool use was rejected", "hook blocking error"
+        ]
+
+        private static func ran(_ result: Result) -> Bool {
+            guard result.isError else { return true }
+            let text = result.text.lowercased()
+            if refusals.contains(where: text.contains) {
+                return false
+            }
+            return text.contains("exit code")
+        }
+
+        private static func text(of content: Any?) -> String {
+            if let text = content as? String {
+                return text
+            }
+            return (content as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+                .joined(separator: "\n")
+        }
+    }
+
+    /// The content blocks of a Claude Code transcript line.
+    fileprivate static func blocks(of json: String?) -> [[String: Any]] {
+        let message = object(json)?["message"] as? [String: Any]
+        return message?["content"] as? [[String: Any]] ?? []
+    }
+
+    /// The `tool_use` ids of the blocks that this call event came from: the line
+    /// can hold several, so the block must agree with the event's tool and input.
+    /// More than one match means identical calls on one line; every one must have run.
+    fileprivate static func toolUseIDs(of call: Event) -> [String] {
+        blocks(of: call.rawJSON).compactMap { block in
+            guard block["type"] as? String == "tool_use", let id = block["id"] as? String,
+                  block["name"] as? String == call.tool else { return nil }
+            let input = block["input"] as? [String: Any] ?? [:]
+            if let command = call.command {
+                return input["command"] as? String == command ? id : nil
+            }
+            let strings = input.values.compactMap { $0 as? String }
+            return call.paths.allSatisfy(strings.contains) ? id : nil
+        }
     }
 }

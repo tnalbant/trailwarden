@@ -28,7 +28,7 @@ public final class ProtectionJudge: @unchecked Sendable {
         guard !candidates.isEmpty else { return events }
         try refresh(for: candidates, store: store)
 
-        let pairs = ProtectionCheck.pairResults(in: events)
+        let outcomes = ProtectionCheck.Outcomes(events: events)
         let kept = try store.storedProtectionHits(sessionIDs: Array(Set(candidates.map(\.sessionId))))
         var judge = ProtectionCheck.Judge(store: store, home: home)
         var result: [Event] = []
@@ -38,7 +38,7 @@ public final class ProtectionJudge: @unchecked Sendable {
                 result.append(event)
                 continue
             }
-            let hit = try judge.hit(for: event, result: pairs[event.id]) ?? kept[event.id]
+            let hit = try judge.hit(for: event, outcomes: outcomes) ?? kept[event.id]
             guard let hit else {
                 result.append(event)
                 continue
