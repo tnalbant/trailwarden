@@ -45,6 +45,19 @@ final class SideEffectsTests: XCTestCase {
         XCTAssertEqual(kinds(bash("cat ~/.zshrc")), [])
     }
 
+    func testFdDuplicationDoesNotMakeAReadAWrite() {
+        XCTAssertEqual(kinds(bash("cat ~/.zshrc 2>&1")), [])
+        XCTAssertEqual(kinds(bash("ls ~/Library/LaunchAgents 2>&1")), [])
+        XCTAssertEqual(kinds(bash("grep x ~/.zshrc 2>&1 | head")), [])
+    }
+
+    func testReadVerbWithOutputRedirectIsAWrite() {
+        XCTAssertEqual(kinds(bash("cat a >> ~/.zprofile")), [.shellStartup])
+        XCTAssertEqual(kinds(bash("tail x > ~/.bashrc")), [.shellStartup])
+        XCTAssertEqual(kinds(bash("cat <<EOF >> ~/.zshrc\nexport A=1\nEOF")), [.shellStartup])
+        XCTAssertEqual(kinds(bash("cat a &> ~/.zshrc")), [.shellStartup])
+    }
+
     func testSecretsFolder() {
         XCTAssertEqual(kinds(bash("cat ~/.ssh/config")), [.secretsFolder])
         XCTAssertEqual(kinds(write("/Users/demo/.aws/credentials")), [.secretsFolder])

@@ -56,14 +56,17 @@ public enum SideEffects {
         let reads = verb == .read || verb == .searched
         let segments = commandSegments(event)
         let readOnlyCommand = !segments.isEmpty && segments
-            .allSatisfy { readOnlyCommands.contains($0.command) }
+            .allSatisfy { readOnlyCommands.contains($0.command) && !$0.redirects }
         let writes = !reads && !readOnlyCommand
 
         let settings = Set(AgentSettingsScan.candidateFiles(home: home, sessionCwds: [])
             .map { RuleEngine.normalizePathToken($0.path) })
         let cwd = event.cwd.flatMap { $0.isEmpty ? nil : expanded($0, home: home) }
 
-        for candidate in RuleEngine.pathCandidates(for: event) where isAbsolute(candidate) {
+        // A heredoc's header line (`cat <<EOF >> ~/.zshrc`) is dropped by `pathCandidates`,
+        // so the targets of output redirects are read from the segments as well.
+        let candidates = RuleEngine.pathCandidates(for: event) + segments.flatMap(\.redirectTargets)
+        for candidate in candidates where isAbsolute(candidate) {
             let path = expanded(candidate, home: home)
             let shown = EventPresentation.displayPath(path, cwd: cwd, home: home.path)
             if cwd != nil, !shown.outsideProject {
@@ -118,6 +121,28 @@ public enum SideEffects {
         let command: String
         let words: [String]
         let text: String
+        /// Whether the command redirects its output (not `2>&1`-style fd duplication).
+        let redirects: Bool
+
+        /// Words that follow `>` or `>>`, as the path they name.
+        var redirectTargets: [String] {
+            var targets: [String] = []
+            var after = false
+            for word in words {
+                if after {
+                    targets.append(RuleEngine.normalizePathToken(word))
+                }
+                after = word == ">" || word == ">>"
+                if word.hasPrefix(">"),
+                   word
+                       .count >
+                       1
+                {
+                    targets.append(RuleEngine.normalizePathToken(String(word.drop { $0 == ">" })))
+                }
+            }
+            return targets
+        }
     }
 
     private static let readOnlyCommands: Set<String> = [
@@ -145,7 +170,11 @@ public enum SideEffects {
     private static func commandSegments(_ event: Event) -> [Segment] {
         guard let command = event.command, !command.isEmpty,
               RuleEngine.canonicalTool(event.tool) == "Bash" else { return [] }
-        return command
+        // `2>&1` and `>&2` duplicate a descriptor and `&>` is a redirect; none is a command separator.
+        let plain = command
+            .replacingOccurrences(of: #"\d*>&-?\d+"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "&>", with: ">")
+        return plain
             .replacingOccurrences(of: "&&", with: ";").replacingOccurrences(of: "||", with: ";")
             .split(whereSeparator: { $0 == ";" || $0 == "|" || $0 == "&" || $0 == "\n" })
             .compactMap { part -> Segment? in
@@ -158,7 +187,8 @@ public enum SideEffects {
                 return Segment(
                     command: (command as NSString).lastPathComponent,
                     words: Array(words.dropFirst()),
-                    text: text.count > maxDisplay ? String(text.prefix(maxDisplay - 1)) + "…" : text)
+                    text: text.count > maxDisplay ? String(text.prefix(maxDisplay - 1)) + "…" : text,
+                    redirects: part.contains(">"))
             }
     }
 
