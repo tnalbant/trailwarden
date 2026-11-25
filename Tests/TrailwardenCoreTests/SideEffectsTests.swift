@@ -51,6 +51,14 @@ final class SideEffectsTests: XCTestCase {
         XCTAssertEqual(kinds(bash("grep x ~/.zshrc 2>&1 | head")), [])
     }
 
+    func testRedirectsToNullAndQuotedArrowsAreNotWrites() {
+        XCTAssertEqual(kinds(bash("cat ~/.zshrc 2>/dev/null")), [])
+        XCTAssertEqual(kinds(bash("ls ~/Library/LaunchAgents >/dev/null 2>&1")), [])
+        XCTAssertEqual(kinds(bash("grep x ~/.zshrc 2> /dev/null")), [])
+        XCTAssertEqual(kinds(bash("grep \"a>b\" ~/.zshrc")), [])
+        XCTAssertEqual(kinds(bash("cat a 2>~/.zshrc")), [.shellStartup])
+    }
+
     func testReadVerbWithOutputRedirectIsAWrite() {
         XCTAssertEqual(kinds(bash("cat a >> ~/.zprofile")), [.shellStartup])
         XCTAssertEqual(kinds(bash("tail x > ~/.bashrc")), [.shellStartup])

@@ -121,24 +121,35 @@ public enum SideEffects {
         let command: String
         let words: [String]
         let text: String
-        /// Whether the command redirects its output (not `2>&1`-style fd duplication).
-        let redirects: Bool
+        /// Files the command's output redirects write to; `/dev/null` and
+        /// descriptor duplication (`2>&1`) are not files, and `>` inside quotes is text.
+        let redirectTargets: [String]
 
-        /// Words that follow `>` or `>>`, as the path they name.
-        var redirectTargets: [String] {
+        var redirects: Bool {
+            !redirectTargets.isEmpty
+        }
+
+        static func targets(in part: String) -> [String] {
+            let bare = part.replacingOccurrences(
+                of: #""[^"]*"|'[^']*'"#, with: "Q", options: .regularExpression)
             var targets: [String] = []
-            var after = false
-            for word in words {
-                if after {
-                    targets.append(RuleEngine.normalizePathToken(word))
+            var pending = false
+            for word in bare.split(whereSeparator: \.isWhitespace).map(String.init) {
+                var target = word
+                if pending {
+                    pending = false
+                } else if let mark = word.firstIndex(of: ">") {
+                    target = String(word[mark...].drop { $0 == ">" })
+                    if target.isEmpty {
+                        pending = true
+                        continue
+                    }
+                } else {
+                    continue
                 }
-                after = word == ">" || word == ">>"
-                if word.hasPrefix(">"),
-                   word
-                       .count >
-                       1
-                {
-                    targets.append(RuleEngine.normalizePathToken(String(word.drop { $0 == ">" })))
+                let path = RuleEngine.normalizePathToken(target)
+                if !path.isEmpty, path != "/dev/null" {
+                    targets.append(path)
                 }
             }
             return targets
@@ -188,7 +199,7 @@ public enum SideEffects {
                     command: (command as NSString).lastPathComponent,
                     words: Array(words.dropFirst()),
                     text: text.count > maxDisplay ? String(text.prefix(maxDisplay - 1)) + "…" : text,
-                    redirects: part.contains(">"))
+                    redirectTargets: Segment.targets(in: String(part)))
             }
     }
 
