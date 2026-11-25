@@ -73,6 +73,7 @@ struct MenuBarView: View {
         .frame(width: Tokens.Metrics.panelWidth)
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
+        .menuBarSearchShortcut(router: router)
     }
 
     private var header: some View {

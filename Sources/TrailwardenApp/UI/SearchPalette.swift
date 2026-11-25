@@ -60,6 +60,7 @@ struct SearchPalette: View {
             }
             .opacity(0)
             .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
         }
         .onAppear { focused = true }
     }
@@ -204,6 +205,12 @@ struct SearchPalette: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(hit.agent.displayName), \(time), \(hit.snippet)")
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction(named: L(.paletteOpen)) { onOpen(hit) }
+        .accessibilityAction(named: L(.paletteResume)) {
+            if let command = hit.resumeCommand {
+                copy(command, for: hit)
+            }
+        }
     }
 
     // MARK: - Pieces
