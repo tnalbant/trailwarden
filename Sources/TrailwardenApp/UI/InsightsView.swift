@@ -60,6 +60,11 @@ struct InsightsView: View {
                         Hairline()
                         OutsideSection(card: card)
                     }
+                    let suggestion = ProtectionCheck.suggestion(from: card.worthALook, agent: .claudeCode)
+                    if !suggestion.isEmpty {
+                        Hairline()
+                        DenySuggestionView(entries: suggestion)
+                    }
                     Text(L(.reportSummaryHint))
                         .font(Tokens.Typography.font(.callout))
                         .foregroundStyle(Tokens.Palette.tertiary)

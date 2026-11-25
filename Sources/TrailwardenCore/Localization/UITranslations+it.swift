@@ -68,6 +68,8 @@ extension UITranslations {
         .modeAuto: "Auto",
         .modeAccessibility: "Modalità: %@",
         .modeUnattendedShare: "Il %d %% delle sessioni è stato eseguito senza supervisione",
+        .denySuggestTitle: "Lista di blocco suggerita",
+        .denySuggestHint: "Voci per la lista di blocco nelle impostazioni di Claude Code che avrebbero fermato quanto segnalato. Trailwarden non modifica mai le tue impostazioni: copiale tu.",
         .untitledSession: "Sessione senza titolo",
         .groupToday: "Oggi",
         .groupYesterday: "Ieri",

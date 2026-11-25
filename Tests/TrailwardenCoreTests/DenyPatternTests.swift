@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+@testable import TrailwardenCore
+import XCTest
+
+/// Deny entries in the shapes Claude Code and Gemini CLI document for their settings.
+final class DenyPatternTests: XCTestCase {
+    private let cwd = "/Users/demo/app"
+
+    private func claude(_ entry: String) throws -> DenyPattern {
+        try XCTUnwrap(DenyPattern(entry, agent: .claudeCode, cwd: cwd, home: "/Users/demo"))
+    }
+
+    func testClaudeBashPrefix() throws {
+        let pattern = try claude("Bash(rm -rf:*)")
+        XCTAssertTrue(pattern.matches(tool: "Bash", target: "rm -rf ./x"))
+        XCTAssertFalse(pattern.matches(tool: "Bash", target: "rm ./x"))
+        XCTAssertTrue(pattern.matches(tool: "Bash", target: "cd build && rm  -rf out"))
+        XCTAssertFalse(pattern.matches(tool: "Bash", target: "echo rm -rf"))
+        XCTAssertFalse(pattern.matches(tool: "Bash", target: "rm -rfx ./x"))
+    }
+
+    func testClaudeBashExact() throws {
+        let pattern = try claude("Bash(git push)")
+        XCTAssertTrue(pattern.matches(tool: "Bash", target: "git push"))
+        XCTAssertFalse(pattern.matches(tool: "Bash", target: "git push --force"))
+    }
+
+    func testClaudeReadGlob() throws {
+        let env = try claude("Read(./.env)")
+        XCTAssertTrue(env.matches(tool: "Read", target: "/Users/demo/app/.env"))
+        XCTAssertTrue(env.matches(tool: "Read", target: ".env"))
+        XCTAssertFalse(env.matches(tool: "Read", target: "/Users/demo/app/.env.example"))
+        XCTAssertFalse(env.matches(tool: "Read", target: "/Users/demo/other/.env"))
+        XCTAssertFalse(env.matches(tool: "Bash", target: "/Users/demo/app/.env"))
+
+        let secrets = try claude("Read(./secrets/**)")
+        XCTAssertTrue(secrets.matches(tool: "Read", target: "/Users/demo/app/secrets/a/b.txt"))
+        XCTAssertTrue(try claude("Read(~/.ssh/**)").matches(tool: "Read", target: "/Users/demo/.ssh/id_x"))
+        XCTAssertTrue(try claude("Read(//etc/hosts)").matches(tool: "Read", target: "/etc/hosts"))
+    }
+
+    func testEditEntryCoversWrites() throws {
+        let pattern = try claude("Edit(./dist/**)")
+        XCTAssertTrue(pattern.matches(tool: "Write", target: "/Users/demo/app/dist/a.js"))
+        XCTAssertTrue(pattern.matches(tool: "Edit", target: "/Users/demo/app/dist/a.js"))
+    }
+
+    func testBareToolName() throws {
+        XCTAssertTrue(try claude("WebFetch").matches(tool: "WebFetch", target: ""))
+        XCTAssertFalse(try claude("WebFetch").matches(tool: "Bash", target: "curl x"))
+        XCTAssertTrue(try claude("Bash").matches(tool: "run_shell_command", target: "ls"))
+        let gemini = try XCTUnwrap(DenyPattern("web_fetch", agent: .gemini))
+        XCTAssertTrue(gemini.matches(tool: "web_fetch", target: ""))
+    }
+
+    func testGeminiShellPrefix() throws {
+        let pattern = try XCTUnwrap(DenyPattern("run_shell_command(rm)", agent: .gemini))
+        XCTAssertTrue(pattern.matches(tool: "run_shell_command", target: "rm -rf x"))
+        XCTAssertTrue(pattern.matches(tool: "Bash", target: "rm x"))
+        XCTAssertFalse(pattern.matches(tool: "Bash", target: "rmdir x"))
+    }
+
+    func testNothingToJudge() {
+        XCTAssertNil(DenyPattern("Bash(rm:*)", agent: .codex))
+        XCTAssertNil(DenyPattern("", agent: .claudeCode))
+        XCTAssertNil(DenyPattern("WebFetch(domain:example.test)", agent: .claudeCode))
+        XCTAssertNil(DenyPattern("Bash(curl [redacted:token]:*)", agent: .claudeCode))
+    }
+
+    func testBracketsAreLiteral() throws {
+        let pattern = try claude("Read(./a[bc].txt)")
+        XCTAssertFalse(pattern.matches(tool: "Read", target: "/Users/demo/app/ab.txt"))
+        XCTAssertTrue(pattern.matches(tool: "Read", target: "/Users/demo/app/a[bc].txt"))
+    }
+
+    func testWildcardCommand() throws {
+        let pattern = try claude("Bash(npm run *:prod)")
+        XCTAssertTrue(pattern.matches(tool: "Bash", target: "npm run build:prod"))
+        XCTAssertFalse(pattern.matches(tool: "Bash", target: "npm run build:dev"))
+    }
+}

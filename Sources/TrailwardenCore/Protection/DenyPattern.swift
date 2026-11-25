@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+import Foundation
+
+/// One entry of an agent's deny list, read the way the agent reads it.
+///
+/// Claude Code: `Bash(<cmd>:*)` is a command prefix, `Bash(<cmd>)` an exact
+/// command, `Read(<glob>)`, `Edit(<glob>)` and `Write(<glob>)` path globs, a bare
+/// tool name every use of that tool. Gemini CLI: `run_shell_command(<cmd>)` is a
+/// command prefix, a bare tool name every use. Codex has no deny list. An entry
+/// this type cannot judge (an unknown shape, or one Trailwarden masked) does not
+/// exist: it can never produce a finding.
+public struct DenyPattern: Sendable {
+    private enum Kind: Sendable {
+        case anyUse
+        case commandPrefix(String)
+        case commandExact(String)
+        case commandWildcard(String)
+        case path(glob: String)
+    }
+
+    private let kind: Kind
+    private let family: String
+    private let cwd: String?
+    private let home: String
+
+    public init?(
+        _ entry: String,
+        agent: Agent,
+        cwd: String? = nil,
+        home: String = NSHomeDirectory())
+    {
+        let text = entry.trimmingCharacters(in: .whitespaces)
+        // A masked entry stands for text Trailwarden no longer has.
+        guard !text.isEmpty, !text.contains("[redacted:"), agent == .claudeCode || agent == .gemini
+        else { return nil }
+        let name: String
+        var spec: String?
+        if let open = text.firstIndex(of: "("), text.hasSuffix(")") {
+            name = String(text[..<open]).trimmingCharacters(in: .whitespaces)
+            spec = String(text[text.index(after: open) ..< text.index(before: text.endIndex)])
+                .trimmingCharacters(in: .whitespaces)
+        } else {
+            name = text
+        }
+        guard !name.isEmpty, !name.contains(" ") else { return nil }
+        let tool = Self.family(of: name == "ShellTool" ? "run_shell_command" : name)
+        family = tool
+        self.cwd = cwd
+        self.home = home
+        guard let spec, !spec.isEmpty, spec != "*" else {
+            kind = .anyUse
+            return
+        }
+        switch tool {
+        case "Bash":
+            if agent == .gemini {
+                kind = .commandPrefix(Self.collapse(spec))
+            } else if spec.hasSuffix(":*") {
+                kind = .commandPrefix(Self.collapse(String(spec.dropLast(2))))
+            } else if spec.contains("*") {
+                kind = .commandWildcard(Self.collapse(spec))
+            } else {
+                kind = .commandExact(Self.collapse(spec))
+            }
+        case "Read", "Edit":
+            guard agent == .claudeCode else { return nil }
+            kind = .path(glob: spec)
+        default:
+            return nil
+        }
+    }
+
+    /// Whether this entry forbids `tool` acting on `target`: the command line for a
+    /// shell tool, the file path for a file tool. A bare tool entry ignores `target`.
+    public func matches(tool: String, target: String) -> Bool {
+        guard Self.family(of: tool) == family else { return false }
+        switch kind {
+        case .anyUse:
+            return true
+        case let .commandPrefix(prefix):
+            return Self.segments(of: target).contains { $0 == prefix || $0.hasPrefix(prefix + " ") }
+        case let .commandExact(command):
+            return Self.segments(of: target).contains(command) || Self.collapse(target) == command
+        case let .commandWildcard(pattern):
+            return Self.segments(of: target).contains { Self.wildcard(pattern, $0) }
+        case let .path(glob):
+            return pathMatches(glob, target)
+        }
+    }
+
+    // MARK: - Tools
+
+    /// The same action has several names, and Claude's Edit rules cover every tool
+    /// that changes a file.
+    private static func family(of tool: String) -> String {
+        let canonical = RuleEngine.canonicalTool(tool) ?? tool
+        return canonical == "Write" ? "Edit" : canonical
+    }
+
+    // MARK: - Commands
+
+    private static func collapse(_ text: String) -> String {
+        RuleEngine.normalizedCommand(text)
+    }
+
+    /// The parts of a compound command: an agent judges `cd x && rm -rf y` by its
+    /// parts, so a deny entry for `rm -rf` applies to the second one.
+    private static func segments(of command: String) -> [String] {
+        var text = command
+        for separator in ["&&", "||", ";", "|", "\n"] {
+            text = text.replacingOccurrences(of: separator, with: "\u{0}")
+        }
+        return text.split(separator: "\u{0}").map {
+            collapse(String($0)).trimmingCharacters(in: CharacterSet(charactersIn: "( "))
+        }.filter { !$0.isEmpty }
+    }
+
+    /// `*` stands for any run of characters.
+    private static func wildcard(_ pattern: String, _ text: String) -> Bool {
+        let parts = pattern.components(separatedBy: "*")
+        guard parts.count > 1 else { return pattern == text }
+        var rest = Substring(text)
+        for (index, part) in parts.enumerated() {
+            if index == 0 {
+                guard rest.hasPrefix(part) else { return false }
+                rest = rest.dropFirst(part.count)
+            } else if index == parts.count - 1 {
+                return rest.hasSuffix(part)
+            } else {
+                guard let found = rest.range(of: part) else { return false }
+                rest = rest[found.upperBound...]
+            }
+        }
+        return true
+    }
+
+    // MARK: - Paths
+
+    private func normalised(_ path: String) -> String {
+        (path as NSString).standardizingPath
+    }
+
+    /// The absolute spellings a deny glob can stand for. `//x` is absolute, `~/x` is
+    /// under home, `/x` is under the session's folder in Claude's notation (and
+    /// is also tried as the absolute path people often mean), anything else is
+    /// relative to the session's folder.
+    private func globs(_ raw: String) -> [String] {
+        if raw.hasPrefix("//") {
+            return [normalised(String(raw.dropFirst()))]
+        }
+        if raw == "~" || raw.hasPrefix("~/") {
+            return [normalised(home + raw.dropFirst())]
+        }
+        if raw.hasPrefix("/") {
+            return [cwd.map { normalised($0 + raw) }, normalised(raw)].compactMap(\.self)
+        }
+        guard let cwd else { return [] }
+        return [normalised(cwd + "/" + raw)]
+    }
+
+    private func resolved(target raw: String) -> String? {
+        if raw == "~" || raw.hasPrefix("~/") {
+            return normalised(home + raw.dropFirst())
+        }
+        if raw.hasPrefix("/") {
+            return normalised(raw)
+        }
+        guard let cwd else { return nil }
+        return normalised(cwd + "/" + raw)
+    }
+
+    private func pathMatches(_ glob: String, _ target: String) -> Bool {
+        guard let candidate = resolved(target: target) else { return false }
+        return globs(glob).contains { pattern in
+            if let regex = Glob.regex(for: pattern), Glob.matches(regex, candidate) {
+                return true
+            }
+            // A plain folder entry covers what is inside it.
+            return !pattern.contains("*") && !pattern.contains("?") && candidate.hasPrefix(pattern + "/")
+        }
+    }
+}

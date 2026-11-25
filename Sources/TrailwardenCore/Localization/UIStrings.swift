@@ -34,6 +34,8 @@ public enum UIString: String, CaseIterable, Sendable {
     case sourceDeleted, resumeSourceDeleted
     /// How a session ran: sidebar badge, its spoken form, and the Insights share line
     case modeUnattended, modeSandbox, modeAuto, modeAccessibility, modeUnattendedShare
+    /// The suggested deny list: heading and the line saying it is only text
+    case denySuggestTitle, denySuggestHint
     case untitledSession, groupToday, groupYesterday, groupThisWeek, groupOlder
     // Empty states
     case noDataYet, noSessionsFound, noSessionSelected, noEventsInRange, noEventsHint
@@ -206,6 +208,8 @@ public enum UITranslations {
         .modeAuto: "Auto",
         .modeAccessibility: "Mode: %@",
         .modeUnattendedShare: "%d%% of sessions ran unattended",
+        .denySuggestTitle: "Suggested deny list",
+        .denySuggestHint: "Entries for the deny list in your Claude Code settings that would have stopped what was flagged. Trailwarden never edits your settings: copy them in yourself.",
         .untitledSession: "Untitled session",
         .groupToday: "Today",
         .groupYesterday: "Yesterday",

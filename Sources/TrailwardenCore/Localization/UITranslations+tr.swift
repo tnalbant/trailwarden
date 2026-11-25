@@ -68,6 +68,8 @@ extension UITranslations {
         .modeAuto: "Otomatik",
         .modeAccessibility: "Mod: %@",
         .modeUnattendedShare: "Gözetimsiz çalışan oturumlar: %d%%",
+        .denySuggestTitle: "Önerilen yasak listesi",
+        .denySuggestHint: "İşaretlenenleri durdurabilecek, Claude Code ayarlarındaki yasak listesi için kayıtlar. Trailwarden ayarlarını asla değiştirmez: kendin kopyalayıp yapıştır.",
         .untitledSession: "Başlıksız oturum",
         .groupToday: "Bugün",
         .groupYesterday: "Dün",

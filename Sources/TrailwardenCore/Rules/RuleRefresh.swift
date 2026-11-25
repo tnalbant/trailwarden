@@ -26,7 +26,7 @@ public extension RuleEngine {
         var changed: [String: [RiskHit]] = [:]
 
         for event in events {
-            let hits = hits(for: event)
+            let hits = carryingProtectionHit(hits(for: event), for: event)
             if !Self.sameHits(hits, event.risk) {
                 changed[event.id] = hits
             }

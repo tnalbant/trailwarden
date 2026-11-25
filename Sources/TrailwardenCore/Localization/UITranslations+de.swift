@@ -68,6 +68,8 @@ extension UITranslations {
         .modeAuto: "Automatisch",
         .modeAccessibility: "Modus: %@",
         .modeUnattendedShare: "%d %% der Sitzungen liefen unbeaufsichtigt",
+        .denySuggestTitle: "Vorgeschlagene Sperrliste",
+        .denySuggestHint: "Einträge für die Sperrliste in deinen Claude-Code-Einstellungen, die das Markierte gestoppt hätten. Trailwarden ändert deine Einstellungen nie: kopiere sie selbst hinein.",
         .untitledSession: "Unbenannte Sitzung",
         .groupToday: "Heute",
         .groupYesterday: "Gestern",

@@ -523,6 +523,32 @@ extension RuleLocalization {
                 title: "Secret dans un fichier de réglages d'agent",
                 message: "Un jeton ou un mot de passe est enregistré en clair dans le fichier de réglages d'un agent",
                 consequence: "Laisse un secret lisible dans un fichier de réglages")
+        ],
+        "R30": [
+            .english: RuleText(
+                title: "Your protection did not apply",
+                message: "An entry in your deny list forbids this, and it ran anyway",
+                consequence: "Ran something your deny list should have stopped"),
+            .turkish: RuleText(
+                title: "Korumanız işlemedi",
+                message: "Yasak listendeki bir kayıt buna izin vermiyor, yine de çalıştı",
+                consequence: "Yasak listenin durdurması gereken bir işlemi çalıştırdı"),
+            .german: RuleText(
+                title: "Dein Schutz hat nicht gegriffen",
+                message: "Ein Eintrag in deiner Sperrliste verbietet das, und es lief trotzdem",
+                consequence: "Hat etwas ausgeführt, das deine Sperrliste hätte stoppen sollen"),
+            .spanish: RuleText(
+                title: "Tu protección no se aplicó",
+                message: "Una entrada de tu lista de denegación lo prohíbe, y se ejecutó igualmente",
+                consequence: "Ejecutó algo que tu lista de denegación debía haber detenido"),
+            .italian: RuleText(
+                title: "La tua protezione non ha funzionato",
+                message: "Una voce della tua lista di blocco lo vieta, ed è stato eseguito comunque",
+                consequence: "Ha eseguito qualcosa che la tua lista di blocco doveva fermare"),
+            .french: RuleText(
+                title: "Votre protection ne s'est pas appliquée",
+                message: "Une entrée de votre liste d'interdiction l'interdit, et cela s'est exécuté quand même",
+                consequence: "A exécuté quelque chose que votre liste d'interdiction devait arrêter")
         ]
     ]
 }

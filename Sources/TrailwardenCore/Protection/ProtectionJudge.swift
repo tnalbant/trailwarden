@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+import Foundation
+
+/// Runs R30 for the events of one scan pass. Holds what it has already
+/// refreshed, so a pass over many files reads each settings file once.
+public final class ProtectionJudge: @unchecked Sendable {
+    private let home: URL
+    private let clock: @Sendable () -> Date
+    private let lock = NSLock()
+    private var refreshedCwds = Set<String>()
+    private var lastRefresh: Date?
+
+    public init(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        clock: @escaping @Sendable () -> Date = { Date() })
+    {
+        self.home = home
+        self.clock = clock
+    }
+
+    /// `events` with R30 hits added where the stored snapshots prove a deny entry
+    /// was in force and the command ran anyway. The settings are read first: a
+    /// snapshot holds only up to the last time Trailwarden saw the file unchanged.
+    public func annotate(_ events: [Event], store: EventStore, rules: RuleEngine?) throws -> [Event] {
+        let candidates = events.filter(ProtectionCheck.isCandidate)
+        guard !candidates.isEmpty else { return events }
+        try refresh(for: candidates, store: store)
+
+        let pairs = ProtectionCheck.pairResults(in: events)
+        let kept = try store.storedProtectionHits(sessionIDs: Array(Set(candidates.map(\.sessionId))))
+        var judge = ProtectionCheck.Judge(store: store, home: home)
+        var result: [Event] = []
+        result.reserveCapacity(events.count)
+        for event in events {
+            guard ProtectionCheck.isCandidate(event) else {
+                result.append(event)
+                continue
+            }
+            let hit = try judge.hit(for: event, result: pairs[event.id]) ?? kept[event.id]
+            guard let hit else {
+                result.append(event)
+                continue
+            }
+            let base = event.risk.filter { $0.ruleId != ProtectionCheck.ruleID }
+            result.append(event.withRisk(rules?.carrying(hit, with: base, for: event) ?? base + [hit]))
+        }
+        return result
+    }
+
+    private func refresh(for events: [Event], store: EventStore) throws {
+        let cwds = Set(events.compactMap(\.cwd))
+        let newest = events.map(\.ts).max() ?? .distantPast
+        lock.lock()
+        defer { lock.unlock() }
+        if let last = lastRefresh, cwds.isSubset(of: refreshedCwds), newest <= last {
+            return
+        }
+        let now = clock()
+        _ = try ProtectionReader.refresh(store: store, home: home, sessionCwds: Array(cwds), now: now)
+        lastRefresh = now
+        refreshedCwds.formUnion(cwds)
+    }
+}

@@ -171,6 +171,7 @@ private final class LiveWorker: @unchecked Sendable {
     /// pass never re-grades a transcript with yesterday's rules.
     private let rules = CurrentRules()
     private let lock = NSLock()
+    private let protection = ProtectionJudge()
 
     init(databaseURL: URL, threshold: Severity, didPass: @escaping @Sendable () -> Void) {
         self.databaseURL = databaseURL
@@ -193,7 +194,8 @@ private final class LiveWorker: @unchecked Sendable {
             _ = try TranscriptScanner(
                 store: store,
                 rules: engine,
-                archive: TranscriptArchive.ifEnabled(databaseURL: databaseURL, store: store))
+                archive: TranscriptArchive.ifEnabled(databaseURL: databaseURL, store: store),
+                protection: protection)
                 .scan(roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
             // Settings files are checked once per full scan, never on the per-pass path.
             do {
@@ -236,7 +238,8 @@ private final class LiveWorker: @unchecked Sendable {
         let report = TranscriptScanner(
             store: store,
             rules: engine,
-            archive: TranscriptArchive.ifEnabled(databaseURL: databaseURL, store: store))
+            archive: TranscriptArchive.ifEnabled(databaseURL: databaseURL, store: store),
+            protection: protection)
             .scan(changed: urls, roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
         let fresh = (try? guardState.newFindings(in: store)) ?? []
         for event in fresh.suffix(3) {

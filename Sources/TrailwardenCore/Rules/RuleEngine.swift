@@ -589,7 +589,7 @@ public struct RuleEngine: Sendable {
         return value
     }
 
-    private func isAllowed(_ ruleId: String, target: String, cwd: String?, at date: Date) -> Bool {
+    func isAllowed(_ ruleId: String, target: String, cwd: String?, at date: Date) -> Bool {
         allowances.contains { $0.isActive(at: date) && $0.covers(ruleId: ruleId, target: target, cwd: cwd) }
     }
 }

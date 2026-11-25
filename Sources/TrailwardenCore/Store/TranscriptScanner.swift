@@ -96,17 +96,20 @@ public struct TranscriptScanner {
     private let redactor: Redactor
     private let rules: RuleEngine?
     private let archive: TranscriptArchive?
+    private let protection: ProtectionJudge?
 
     public init(
         store: EventStore,
         redactor: Redactor = Redactor(),
         rules: RuleEngine? = nil,
-        archive: TranscriptArchive? = nil)
+        archive: TranscriptArchive? = nil,
+        protection: ProtectionJudge? = nil)
     {
         self.store = store
         self.redactor = redactor
         self.rules = rules
         self.archive = archive
+        self.protection = protection
     }
 
     public func scan(
@@ -261,7 +264,9 @@ public struct TranscriptScanner {
             // Rules run on the raw text, then the store only ever sees the
             // masked copy: a hit carries its message, never the secret.
             let annotated = rules?.annotate(result.events) ?? result.events
-            let events = annotated.map { redactor.redact($0) }
+            let masked = annotated.map { redactor.redact($0) }
+            // After the rules and the masking: R30 reads the snapshots, not the secrets.
+            let events = try protection?.annotate(masked, store: store, rules: rules) ?? masked
             let stored = try store.insert(events: events)
             try store.setSessionTitles(result.titles)
             try store.insertQuota(result.quota)

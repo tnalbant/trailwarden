@@ -265,7 +265,8 @@ final class AppModel: ObservableObject {
                 let report = try TranscriptScanner(
                     store: store,
                     rules: engine,
-                    archive: TranscriptArchive.ifEnabled(databaseURL: url, store: store))
+                    archive: TranscriptArchive.ifEnabled(databaseURL: url, store: store),
+                    protection: ProtectionJudge())
                     .scan(roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases()) { progress in
                         let percent = Int(progress.fraction * 100)
                         guard percent != shown else { return }

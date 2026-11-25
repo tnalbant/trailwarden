@@ -54,7 +54,7 @@ struct ScanCommand: ParsableCommand {
         // re-graded once, with the reader's preferences, before the scan.
         try database.reapplyRulesIfCatalogueChanged(
             engine: RuleEngine.grading(database, rules: RulePreferences.effectiveRules()))
-        let scanner = TranscriptScanner(store: database, rules: engine)
+        let scanner = TranscriptScanner(store: database, rules: engine, protection: ProtectionJudge())
 
         // A progress line on a terminal only: scripts and CI read stdout and a
         // redirected stderr, and neither should fill with carriage returns.
