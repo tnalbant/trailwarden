@@ -134,7 +134,8 @@ public struct CursorDatabaseParser: DatabaseAgentParser {
             preview: String?,
             raw: [String: Any]? = nil,
             usage: TokenCount? = nil,
-            role: MessageRole? = nil) -> Event
+            role: MessageRole? = nil,
+            diff: String? = nil) -> Event
         {
             Event(
                 id: "cursor:\(composerID):\(key):\(index)",
@@ -149,7 +150,8 @@ public struct CursorDatabaseParser: DatabaseAgentParser {
                 preview: preview.map(CodexParser.cap),
                 rawJSON: raw.flatMap(compactJSON),
                 usage: usage,
-                role: role)
+                role: role,
+                diff: diff)
         }
 
         if let created = number(composer["createdAt"]), created >= cutoffMillis {
@@ -189,7 +191,12 @@ public struct CursorDatabaseParser: DatabaseAgentParser {
                 ]
                 result.append(make(
                     bubble.key, 0, .toolCall, millis: bubble.millis, tool: name, command: call.command,
-                    paths: call.paths, preview: call.preview, raw: raw))
+                    paths: call.paths, preview: call.preview, raw: raw,
+                    diff: editTools.contains(name)
+                        ? EditDiff.fromToolInput(
+                            params.merging(rawArgs) { current, _ in current },
+                            path: call.paths.first)
+                        : nil))
                 if let outcome = toolResult(tool["result"], status: status) {
                     result.append(make(
                         bubble.key, 1, .toolResult, millis: number(data["completedAtMs"]) ?? bubble.millis,
@@ -217,6 +224,11 @@ public struct CursorDatabaseParser: DatabaseAgentParser {
         }
         return result
     }
+
+    /// The tools whose parameters are a file edit.
+    static let editTools: Set<String> = [
+        "edit_file", "edit_file_v2", "search_replace", "write", "create_file", "write_file"
+    ]
 
     /// What a tool step did. Only the terminal tool gets a `command`; searches
     /// and web queries are previews, not commands that ran.

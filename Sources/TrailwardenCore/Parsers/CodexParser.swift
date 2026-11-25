@@ -92,7 +92,8 @@ public struct CodexParser: AgentParser {
                 paths: [String] = [],
                 preview: String? = nil,
                 usage: TokenCount? = nil,
-                role: MessageRole? = nil)
+                role: MessageRole? = nil,
+                diff: String? = nil)
             {
                 indexInLine += 1
                 events.append(
@@ -116,7 +117,8 @@ public struct CodexParser: AgentParser {
                         risk: [],
                         rawJSON: line,
                         usage: usage,
-                        role: role))
+                        role: role,
+                        diff: diff))
             }
 
             switch type {
@@ -157,7 +159,8 @@ public struct CodexParser: AgentParser {
                         tool: input.tool ?? name,
                         command: input.command,
                         paths: input.paths,
-                        preview: input.preview)
+                        preview: input.preview,
+                        diff: Self.patchDiff(input.command))
 
                 case "custom_tool_call_output", "function_call_output":
                     let callId = payload["call_id"] as? String
@@ -177,7 +180,8 @@ public struct CodexParser: AgentParser {
                         tool: name,
                         command: input.command,
                         paths: input.paths,
-                        preview: input.preview)
+                        preview: input.preview,
+                        diff: Self.patchDiff(input.command))
 
                 default:
                     break
@@ -290,6 +294,12 @@ public struct CodexParser: AgentParser {
     /// `custom_tool_call.input` is a raw string for the `exec` tool and an object
     /// for others; `function_call.arguments` is a JSON string that was already
     /// decoded by the caller.
+    /// The patch of an `apply_patch` call, redacted and capped.
+    static func patchDiff(_ command: String?) -> String? {
+        guard let command, let patch = DiffExtractor.patchPayload(in: command) else { return nil }
+        return EditDiff.stored(patch)
+    }
+
     typealias ToolInput = (tool: String?, command: String?, paths: [String], preview: String?)
 
     /// A code-mode program, recorded as what it runs rather than as JavaScript.

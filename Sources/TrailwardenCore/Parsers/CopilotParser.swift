@@ -74,7 +74,8 @@ public struct CopilotParser: AgentParser {
                 paths: [String] = [],
                 preview: String?,
                 usage: TokenCount? = nil,
-                role: MessageRole? = nil)
+                role: MessageRole? = nil,
+                diff: String? = nil)
             {
                 index += 1
                 events.append(Event(
@@ -96,7 +97,8 @@ public struct CopilotParser: AgentParser {
                     preview: preview.map(CodexParser.cap),
                     rawJSON: line,
                     usage: usage,
-                    role: role))
+                    role: role,
+                    diff: diff))
             }
 
             switch type {
@@ -130,7 +132,11 @@ public struct CopilotParser: AgentParser {
                     name: name,
                     arguments: payload["arguments"] as? [String: Any] ?? [:],
                     title: payload["toolTitle"] as? String)
-                add(.toolCall, tool: name, command: call.command, paths: call.paths, preview: call.preview)
+                let arguments = payload["arguments"] as? [String: Any] ?? [:]
+                add(
+                    .toolCall, tool: name, command: call.command, paths: call.paths, preview: call.preview,
+                    diff: Self.editTools.contains(name)
+                        ? EditDiff.fromToolInput(arguments, path: call.paths.first) : nil)
             case "tool.execution_complete":
                 let name = (payload["toolCallId"] as? String).flatMap { toolNames[$0] }
                 let edits = (payload["fileEdits"] as? [[String: Any]] ?? [])
@@ -161,6 +167,9 @@ public struct CopilotParser: AgentParser {
 
     /// `inputTokens` includes the cache reads and writes; `reasoningTokens` is
     /// part of `outputTokens`.
+    /// The tools whose arguments are a file edit.
+    static let editTools: Set<String> = ["str_replace", "str_replace_editor", "create", "edit", "write"]
+
     static func count(_ usage: [String: Any]) -> TokenCount {
         TokenCount.includingCache(
             model: usage["model"] as? String ?? usage["responseModel"] as? String,

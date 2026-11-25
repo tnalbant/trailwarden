@@ -272,8 +272,8 @@ public final class EventStore {
     private static let insertEventSQL = """
     INSERT OR REPLACE INTO events
         (id, session_id, agent, kind, ts, cwd, git_branch, tool, command, paths, preview, risk, severity, severity_rank,
-         raw_json, model, tok_input, tok_output, tok_cache_read, tok_cache_write, tok_reasoning, role)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         raw_json, model, tok_input, tok_output, tok_cache_read, tok_cache_write, tok_reasoning, role, diff)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     """
 
     /// Inserts or replaces events and refreshes the affected session rows.
@@ -296,7 +296,7 @@ public final class EventStore {
         let risk = try String(decoding: encoder.encode(event.risk), as: UTF8.self)
         let severity: Severity? = event.activeRisk.map(\.severity).max()
         var values: [SQLValue] = []
-        values.reserveCapacity(16 + usageColumnNames.count)
+        values.reserveCapacity(17 + usageColumnNames.count)
         values.append(.text(event.id))
         values.append(.text(event.sessionId))
         values.append(.text(event.agent.rawValue))
@@ -318,6 +318,7 @@ public final class EventStore {
         values.append(optionalText(cappedRawJSON(event.rawJSON)))
         values.append(contentsOf: usageValues(event.usage))
         values.append(optionalText(event.role?.rawValue))
+        values.append(optionalText(event.diff))
         return values
     }
 
@@ -393,7 +394,7 @@ public final class EventStore {
         let statement = try prepareRowStatement("""
         SELECT events.id, events.ts, events.agent, events.session_id, events.kind, events.cwd,
                events.git_branch, events.tool, events.command, events.paths, events.preview,
-               events.risk, events.raw_json, events.role, \(Self.usageColumns)
+               events.risk, events.raw_json, events.role, events.diff, \(Self.usageColumns)
         FROM events WHERE events.id = ? LIMIT 1
         """)
         try statement.bind([.text(id)])
@@ -541,7 +542,7 @@ public final class EventStore {
         guard !ids.isEmpty else { return [] }
         let statement = try database.prepare("""
         SELECT id, ts, agent, session_id, kind, cwd, git_branch, tool, command,
-               paths, preview, risk, raw_json, role
+               paths, preview, risk, raw_json, role, diff
         FROM events WHERE id = ?
         """)
         var result: [Event] = []
@@ -586,6 +587,7 @@ public final class EventStore {
             risk: risk,
             rawJSON: statement.text(12),
             usage: usage(from: statement),
-            role: statement.text(13).flatMap(MessageRole.init(rawValue:)))
+            role: statement.text(13).flatMap(MessageRole.init(rawValue:)),
+            diff: statement.text(14))
     }
 }

@@ -15,6 +15,9 @@ public struct ClaudeCodeParser: AgentParser {
 
     public init() {}
 
+    /// The tools whose input is a file edit; their diff is stored on the call.
+    static let editTools: Set<String> = ["Edit", "MultiEdit", "Write"]
+
     // A switch over the transcript's event types: every case is one shape the
     // agent writes, and counting them as branches says nothing useful.
     // swiftlint:disable:next cyclomatic_complexity function_body_length
@@ -80,7 +83,8 @@ public struct ClaudeCodeParser: AgentParser {
                 command: String? = nil,
                 paths: [String] = [],
                 preview: String? = nil,
-                role: MessageRole? = nil)
+                role: MessageRole? = nil,
+                diff: String? = nil)
             {
                 indexInLine += 1
                 events.append(
@@ -103,7 +107,8 @@ public struct ClaudeCodeParser: AgentParser {
                         preview: preview.map(Self.cap),
                         risk: [],
                         rawJSON: line,
-                        role: role))
+                        role: role,
+                        diff: diff))
             }
 
             switch type {
@@ -143,7 +148,10 @@ public struct ClaudeCodeParser: AgentParser {
                                 tool: name,
                                 command: input["command"] as? String,
                                 paths: Self.paths(in: input),
-                                preview: Self.toolCallPreview(input))
+                                preview: Self.toolCallPreview(input),
+                                diff: Self.editTools.contains(name ?? "")
+                                    ? EditDiff
+                                    .fromToolInput(input, path: input["file_path"] as? String) : nil)
                         case "tool_result":
                             let useId = block["tool_use_id"] as? String
                             let result = object["toolUseResult"] as? [String: Any] ?? [:]

@@ -167,7 +167,7 @@ public extension EventStore {
         let statement = try prepareRowStatement("""
         SELECT events.id, events.ts, events.agent, events.session_id, events.kind, events.cwd,
                events.git_branch, events.tool, events.command, events.paths, events.preview,
-               events.risk, NULL AS raw_json, events.role
+               events.risk, NULL AS raw_json, events.role, NULL AS diff
         FROM events
         WHERE events.kind = 'tool_call'
           AND (events.command LIKE ? ESCAPE '\\'

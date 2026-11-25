@@ -60,7 +60,7 @@ public enum DiffExtractor {
     /// `const patch = "*** Begin Patch\n*** Update File: …\n+…";\ntext(await tools.apply_patch(patch));`
     /// so the newlines arrive escaped. Everything from the sentinel to `*** End
     /// Patch` is the real payload; unescape it before splitting into lines.
-    private static func patchPayload(in text: String) -> String? {
+    static func patchPayload(in text: String) -> String? {
         guard let start = text.range(of: "*** Begin Patch") else { return nil }
         let tail = text[start.lowerBound...]
         let body: Substring = if let end = tail.range(of: "*** End Patch") {

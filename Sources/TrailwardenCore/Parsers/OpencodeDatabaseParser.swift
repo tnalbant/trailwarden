@@ -157,7 +157,8 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
             paths: [String] = [],
             preview: String?,
             at time: Date = ts,
-            role: MessageRole? = nil) -> Event
+            role: MessageRole? = nil,
+            diff: String? = nil) -> Event
         {
             Event(
                 id: "opencode:\(messageID):\(index)",
@@ -170,7 +171,8 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                 command: command,
                 paths: paths,
                 preview: preview.map { String($0.prefix(previewLimit)) },
-                role: role)
+                role: role,
+                diff: diff)
         }
 
         if type == "user" {
@@ -194,7 +196,9 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                 let call = toolCall(name: name, input: input)
                 result.append(make(
                     index, .toolCall, tool: name, command: call.command, paths: call.paths,
-                    preview: call.preview, at: time))
+                    preview: call.preview, at: time,
+                    diff: ["edit", "write"].contains(name)
+                        ? EditDiff.fromToolInput(input, path: call.paths.first) : nil))
             default:
                 continue
             }

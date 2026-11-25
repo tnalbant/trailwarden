@@ -196,7 +196,9 @@ public struct GeminiCLIParser: AgentParser {
             paths: paths,
             preview: command ?? paths.first,
             risk: [],
-            rawJSON: nil)
+            rawJSON: nil,
+            diff: ["replace", "write_file"].contains(name)
+                ? EditDiff.fromToolInput(args, path: args["file_path"] as? String ?? paths.first) : nil)
     }
 
     static func text(from content: Any?) -> String? {

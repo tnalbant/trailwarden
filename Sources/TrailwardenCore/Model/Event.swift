@@ -106,6 +106,9 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
     /// Who said it, on `.message` events. Nil for every other kind, and for
     /// agents whose format does not say.
     public let role: MessageRole?
+    /// The redacted unified diff of an edit, on `.toolCall` events that changed
+    /// a file: at most 16 KB, cut on a line boundary and marked when cut.
+    public let diff: String?
 
     public init(
         id: String,
@@ -122,7 +125,8 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
         risk: [RiskHit] = [],
         rawJSON: String? = nil,
         usage: TokenCount? = nil,
-        role: MessageRole? = nil)
+        role: MessageRole? = nil,
+        diff: String? = nil)
     {
         self.id = id
         self.ts = ts
@@ -139,6 +143,7 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
         self.rawJSON = rawJSON
         self.usage = usage
         self.role = role
+        self.diff = diff
     }
 
     /// The hits no allowance covers: what counts as a finding.
@@ -163,7 +168,8 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
             risk: risk,
             rawJSON: rawJSON,
             usage: usage,
-            role: role)
+            role: role,
+            diff: diff)
     }
 
     /// A copy that knows which folder it happened in, when the agent did not
@@ -184,7 +190,8 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
             risk: risk,
             rawJSON: rawJSON,
             usage: usage,
-            role: role)
+            role: role,
+            diff: diff)
     }
 
     /// Stable identity for an event: the same transcript parsed twice yields
