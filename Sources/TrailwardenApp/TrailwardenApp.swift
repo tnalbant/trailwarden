@@ -61,6 +61,14 @@ struct TrailwardenApp: App {
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(model.isScanning)
             }
+            CommandGroup(after: .textEditing) {
+                Button(L(.paletteMenuItem)) {
+                    router.showPalette()
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                .keyboardShortcut("k", modifiers: .command)
+            }
             CommandMenu(L(.sections)) {
                 ForEach(Array(DashboardTab.menuTabs.enumerated()), id: \.element.id) { index, tab in
                     Button(tab.title) {

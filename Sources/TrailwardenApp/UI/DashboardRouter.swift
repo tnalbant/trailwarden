@@ -44,6 +44,12 @@ final class DashboardRouter: ObservableObject {
     /// Bumped on every request so a window that is already open still reacts when
     /// the same section is asked for twice.
     @Published private(set) var requests = 0
+    /// Whether the ⌘K palette is showing; the window draws it over any tab.
+    @Published var paletteVisible = false
+
+    func showPalette() {
+        paletteVisible = true
+    }
 
     func show(_ tab: DashboardTab) {
         self.tab = tab

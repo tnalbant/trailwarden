@@ -337,6 +337,13 @@ extension UITranslations {
         .exportFormatLabel: "Formato di esportazione",
         .updateSchedulePickerLabel: "Frequenza del controllo aggiornamenti",
         .liveThresholdLabel: "Notifica per gravità",
-        .selected: "Selezionato"
+        .selected: "Selezionato",
+        .paletteMenuItem: "Cerca in tutte le sessioni…",
+        .palettePlaceholder: "Cerca in tutte le sessioni",
+        .paletteHintTitle: "Cerca nei messaggi, nei prompt e nei comandi di ogni sessione",
+        .paletteHintSince: "since: accetta 7d, 2w, 12h, today, yesterday o una data (AAAA-MM-GG)",
+        .paletteNoResults: "Nessuna sessione corrisponde",
+        .paletteResume: "Riprendi",
+        .paletteOpen: "Apri"
     ]
 }

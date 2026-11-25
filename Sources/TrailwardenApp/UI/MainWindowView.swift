@@ -46,6 +46,14 @@ struct MainWindowView: View {
         .frame(minWidth: 960, minHeight: 520)
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
+        .overlay {
+            if router.paletteVisible {
+                SearchPalette(databaseURL: model.databaseURL, onOpen: { hit in
+                    router.paletteVisible = false
+                    open(hit.id, event: hit.eventID)
+                }, onClose: { router.paletteVisible = false })
+            }
+        }
         .task {
             #if DEBUG
                 // UI checks need to land on a given screen without a hand on the mouse.

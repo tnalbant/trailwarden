@@ -262,9 +262,21 @@ final class TimelineModel: ObservableObject {
         if !showRawEvents {
             query.excludedKinds = [.tokenUsage, .sessionStart]
         }
+        // The box takes the palette's syntax: agent: project: rule: since: and
+        // quoted phrases. A filter typed here wins over the picker beside it.
         let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
-            query.search = trimmed
+            let parsed = SearchQuery.parse(trimmed, now: Date(), calendar: .current)
+            let typed = parsed.eventQuery(limit: Self.pageSize)
+            query.searchTerms = typed.searchTerms
+            query.projectFilters = typed.projectFilters
+            query.ruleIDs = typed.ruleIDs
+            if let since = typed.since {
+                query.since = since
+            }
+            if let agents = typed.agents {
+                query.agents = agents
+            }
         }
         switch selection {
         case .all: break

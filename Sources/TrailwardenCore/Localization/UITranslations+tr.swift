@@ -337,6 +337,13 @@ extension UITranslations {
         .exportFormatLabel: "Dışa aktarma biçimi",
         .updateSchedulePickerLabel: "Güncelleme denetimi sıklığı",
         .liveThresholdLabel: "Bildirim önem derecesi",
-        .selected: "Seçili"
+        .selected: "Seçili",
+        .paletteMenuItem: "Tüm Oturumlarda Ara…",
+        .palettePlaceholder: "Tüm oturumlarda ara",
+        .paletteHintTitle: "Her oturumdaki mesajlarda, istemlerde ve komutlarda ara",
+        .paletteHintSince: "since: 7d, 2w, 12h, today, yesterday ya da bir tarih (YYYY-AA-GG) alır",
+        .paletteNoResults: "Eşleşen oturum yok",
+        .paletteResume: "Devam et",
+        .paletteOpen: "Aç"
     ]
 }
