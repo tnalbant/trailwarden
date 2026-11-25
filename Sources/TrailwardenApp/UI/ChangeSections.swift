@@ -18,40 +18,40 @@ struct EventChangeView: View {
 
     private struct Loaded {
         let eventID: String
-        let diff: String?
+        let lines: [DiffLine]?
         let context: ChangeContext
     }
 
-    private var diffLines: [DiffLine]? {
-        if let stored = loaded?.diff, !stored.isEmpty {
-            return DiffExtractor.diff(in: stored)
-        }
-        return DiffExtractor.diff(in: event.command ?? event.preview ?? "")
-    }
-
-    private var context: ChangeContext? {
+    /// Only what was loaded for the event on screen; a selection change never
+    /// shows the previous event's diff.
+    private var current: Loaded? {
         guard let loaded, loaded.eventID == event.id else { return nil }
-        return loaded.context
+        return loaded
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let context, context.prompt != nil || context.explanation != nil {
+            if let context = current?.context, context.prompt != nil || context.explanation != nil {
                 whySection(context)
             }
-            if let lines = diffLines {
+            if let lines = current?.lines {
                 diffSection(lines)
             }
         }
         .task(id: event.id) {
-            guard let databaseURL, ChangeContext.isEdit(event) else { return }
+            loaded = nil
             let target = event
-            loaded = await Task.detached(priority: .userInitiated) { () -> Loaded? in
-                guard let store = try? EventStore(url: databaseURL) else { return nil }
-                let full = try? store.event(id: target.id)
-                let context = (try? ChangeContext.load(for: target, in: store))
-                    ?? ChangeContext(prompt: nil, explanation: nil)
-                return Loaded(eventID: target.id, diff: full?.diff, context: context)
+            let url = databaseURL
+            // Parsing happens once, off the main thread.
+            loaded = await Task.detached(priority: .userInitiated) { () -> Loaded in
+                var stored: String?
+                var context = ChangeContext(prompt: nil, explanation: nil)
+                if let url, ChangeContext.isEdit(target), let store = try? EventStore(url: url) {
+                    stored = (try? store.event(id: target.id))?.diff
+                    context = (try? ChangeContext.load(for: target, in: store)) ?? context
+                }
+                let text = stored.flatMap { $0.isEmpty ? nil : $0 } ?? target.command ?? target.preview ?? ""
+                return Loaded(eventID: target.id, lines: DiffExtractor.diff(in: text), context: context)
             }.value
         }
     }
@@ -107,7 +107,7 @@ struct EventChangeView: View {
                 }
                 .buttonStyle(.plain)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(Self.prefix(for: line.kind) + line.text)
                         .font(Tokens.Typography.font(.code))
@@ -156,7 +156,7 @@ struct ChangedFilesView: View {
 
     var body: some View {
         Group {
-            if let files, files.count > 1 {
+            if let files, !files.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     SectionLabel(text: L(.changedFiles))
                     ForEach(files.prefix(Self.shown)) { file in
