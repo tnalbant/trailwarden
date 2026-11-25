@@ -350,6 +350,12 @@ extension UITranslations {
         .agentsNoServer: "trailwarden-mcp wurde nicht gefunden. Installiere die Kommandozeilen-Tools (brew install trailwarden-cli) und öffne die Einstellungen erneut, um die Zeilen zum Kopieren zu sehen.",
         .agentsCopy: "Kopieren",
         .agentsCopied: "Kopiert",
-        .agentsConfigAt: "Einrichtung: %@"
+        .agentsConfigAt: "Einrichtung: %@",
+        .changeWhy: "Warum diese Änderung",
+        .changePrompt: "Deine Anfrage",
+        .changeExplanation: "Der Agent sagte",
+        .changedFiles: "Geänderte Dateien",
+        .changedFileEdits: "%d Änderungen",
+        .changedFileEditOne: "1 Änderung"
     ]
 }

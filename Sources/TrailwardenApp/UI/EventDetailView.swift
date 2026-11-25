@@ -25,10 +25,6 @@ struct EventDetailView: View {
 
     @State private var copiedField: String?
 
-    private var diff: [DiffLine]? {
-        DiffExtractor.diff(in: event.command ?? event.preview ?? "")
-    }
-
     private var resumeCommand: String? {
         ResumeCommand.command(agent: event.agent, sessionId: event.sessionId, cwd: event.cwd)
     }
@@ -47,11 +43,12 @@ struct EventDetailView: View {
                     if let preview = event.preview, event.command == nil {
                         textSection(L(.labelText), preview, field: "preview")
                     }
-                    if let diff {
-                        diffSection(diff)
-                    }
+                    EventChangeView(event: event, databaseURL: databaseURL)
                     if !event.paths.isEmpty {
                         pathsSection
+                    }
+                    if let databaseURL, ChangeContext.isEdit(event) {
+                        ChangedFilesView(sessionID: event.sessionId, databaseURL: databaseURL, onOpen: onOpen)
                     }
                     if let databaseURL, let path = event.paths.first {
                         FileNeighborsView(event: event, path: path, databaseURL: databaseURL, onOpen: onOpen)
@@ -242,31 +239,6 @@ struct EventDetailView: View {
         }
     }
 
-    private func diffSection(_ lines: [DiffLine]) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                SectionLabel(text: L(.labelDiff))
-                Spacer()
-                copyButton("diff", lines.map { prefix(for: $0.kind) + $0.text }.joined(separator: "\n"))
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(prefix(for: line.kind) + line.text)
-                        .font(Tokens.Typography.font(.code))
-                        .foregroundStyle(color(for: line.kind))
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                }
-            }
-            .padding(.vertical, 4)
-            .background(Tokens.Palette.surface.opacity(0.55))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-        }
-    }
-
     private var pathsSection: some View {
         VStack(alignment: .leading, spacing: 5) {
             SectionLabel(text: L(.labelPaths))
@@ -325,24 +297,6 @@ struct EventDetailView: View {
                 .foregroundStyle(Tokens.Palette.accentText)
         }
         .buttonStyle(.plain)
-    }
-
-    private func prefix(for kind: DiffLine.Kind) -> String {
-        switch kind {
-        case .addition: "+"
-        case .removal: "-"
-        case .context: " "
-        case .header: ""
-        }
-    }
-
-    private func color(for kind: DiffLine.Kind) -> Color {
-        switch kind {
-        case .addition: Tokens.Palette.diffAddition
-        case .removal: Tokens.Palette.diffRemoval
-        case .header: Tokens.Palette.diffHeader
-        case .context: Tokens.Palette.ink.opacity(0.78)
-        }
     }
 }
 

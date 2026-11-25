@@ -350,6 +350,12 @@ extension UITranslations {
         .agentsNoServer: "trailwarden-mcp bulunamadı. Komut satırı araçlarını kur (brew install trailwarden-cli), sonra kopyalanacak satırları görmek için Ayarlar'ı yeniden aç.",
         .agentsCopy: "Kopyala",
         .agentsCopied: "Kopyalandı",
-        .agentsConfigAt: "Kurulum: %@"
+        .agentsConfigAt: "Kurulum: %@",
+        .changeWhy: "Bu değişiklik neden",
+        .changePrompt: "Senin isteğin",
+        .changeExplanation: "Ajan şunu söyledi",
+        .changedFiles: "Değişen dosyalar",
+        .changedFileEdits: "%d düzenleme",
+        .changedFileEditOne: "1 düzenleme"
     ]
 }

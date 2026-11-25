@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 tnalbant
+
+import AppKit
+import SwiftUI
+import TrailwardenCore
+
+/// What a change was for and what it was: the request behind an edit, what the
+/// agent said it would do, then the diff.
+///
+/// The timeline list leaves diffs out to stay fast, so the full event is read
+/// here, off the main thread, when an edit is selected.
+struct EventChangeView: View {
+    let event: Event
+    let databaseURL: URL?
+    @State private var loaded: Loaded?
+    @State private var copied = false
+
+    private struct Loaded {
+        let eventID: String
+        let diff: String?
+        let context: ChangeContext
+    }
+
+    private var diffLines: [DiffLine]? {
+        if let stored = loaded?.diff, !stored.isEmpty {
+            return DiffExtractor.diff(in: stored)
+        }
+        return DiffExtractor.diff(in: event.command ?? event.preview ?? "")
+    }
+
+    private var context: ChangeContext? {
+        guard let loaded, loaded.eventID == event.id else { return nil }
+        return loaded.context
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let context, context.prompt != nil || context.explanation != nil {
+                whySection(context)
+            }
+            if let lines = diffLines {
+                diffSection(lines)
+            }
+        }
+        .task(id: event.id) {
+            guard let databaseURL, ChangeContext.isEdit(event) else { return }
+            let target = event
+            loaded = await Task.detached(priority: .userInitiated) { () -> Loaded? in
+                guard let store = try? EventStore(url: databaseURL) else { return nil }
+                let full = try? store.event(id: target.id)
+                let context = (try? ChangeContext.load(for: target, in: store))
+                    ?? ChangeContext(prompt: nil, explanation: nil)
+                return Loaded(eventID: target.id, diff: full?.diff, context: context)
+            }.value
+        }
+    }
+
+    private func whySection(_ context: ChangeContext) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: L(.changeWhy))
+            if let prompt = context.prompt {
+                quote(L(.changePrompt), prompt)
+            }
+            if let explanation = context.explanation {
+                quote(L(.changeExplanation), explanation)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tokens.Palette.surface.opacity(0.6))
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Metrics.radius))
+    }
+
+    private func quote(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(Tokens.Typography.font(.caption, weight: .medium))
+                .foregroundStyle(Tokens.Palette.secondary)
+            Text(text)
+                .font(Tokens.Typography.font(.callout))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func diffSection(_ lines: [DiffLine]) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                SectionLabel(text: L(.labelDiff))
+                Spacer()
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(
+                        lines.map { Self.prefix(for: $0.kind) + $0.text }.joined(separator: "\n"),
+                        forType: .string)
+                    copied = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.2))
+                        copied = false
+                    }
+                } label: {
+                    Text(copied ? L(.copied) : L(.copy))
+                        .font(Tokens.Typography.font(.caption, weight: .medium))
+                        .foregroundStyle(Tokens.Palette.accentText)
+                }
+                .buttonStyle(.plain)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(Self.prefix(for: line.kind) + line.text)
+                        .font(Tokens.Typography.font(.code))
+                        .foregroundStyle(Self.color(for: line.kind))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                }
+            }
+            .padding(.vertical, 4)
+            .background(Tokens.Palette.surface.opacity(0.55))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+        }
+    }
+
+    private static func prefix(for kind: DiffLine.Kind) -> String {
+        switch kind {
+        case .addition: "+"
+        case .removal: "-"
+        case .context: " "
+        case .header: ""
+        }
+    }
+
+    private static func color(for kind: DiffLine.Kind) -> Color {
+        switch kind {
+        case .addition: Tokens.Palette.diffAddition
+        case .removal: Tokens.Palette.diffRemoval
+        case .header: Tokens.Palette.diffHeader
+        case .context: Tokens.Palette.ink.opacity(0.78)
+        }
+    }
+}
+
+/// The files the selected event's session changed, newest first. A row opens the
+/// last edit to that file.
+struct ChangedFilesView: View {
+    let sessionID: String
+    let databaseURL: URL
+    var onOpen: ((Event) -> Void)?
+    @State private var files: [ChangedFile]?
+
+    private static let shown = 8
+
+    var body: some View {
+        Group {
+            if let files, files.count > 1 {
+                VStack(alignment: .leading, spacing: 5) {
+                    SectionLabel(text: L(.changedFiles))
+                    ForEach(files.prefix(Self.shown)) { file in
+                        Button {
+                            open(file)
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text(file.displayPath.text)
+                                    .font(Tokens.Typography.font(.codeSmall))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Spacer(minLength: 4)
+                                Text(file.edits == 1
+                                    ? L(.changedFileEditOne)
+                                    : Lf(.changedFileEdits, [file.edits]))
+                                    .font(Tokens.Typography.font(.caption))
+                                    .foregroundStyle(Tokens.Palette.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .task(id: sessionID) {
+            let url = databaseURL
+            let session = sessionID
+            files = await Task.detached(priority: .userInitiated) { () -> [ChangedFile] in
+                guard let store = try? EventStore(url: url) else { return [] }
+                return (try? ChangeContext.changedFiles(sessionID: session, in: store)) ?? []
+            }.value
+        }
+    }
+
+    private func open(_ file: ChangedFile) {
+        let url = databaseURL
+        let id = file.lastEventID
+        Task {
+            let event = await Task.detached(priority: .userInitiated) { () -> Event? in
+                guard let store = try? EventStore(url: url) else { return nil }
+                return try? store.event(id: id)
+            }.value
+            if let event {
+                onOpen?(event)
+            }
+        }
+    }
+}

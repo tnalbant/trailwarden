@@ -122,6 +122,8 @@ public enum UIString: String, CaseIterable, Sendable {
     case paletteNoResults, paletteResume, paletteOpen
     // For your agents (MCP setup)
     case agentsSection, agentsHint, agentsNoServer, agentsCopy, agentsCopied, agentsConfigAt
+    // Changes and why
+    case changeWhy, changePrompt, changeExplanation, changedFiles, changedFileEdits, changedFileEditOne
 }
 
 public enum UITranslations {
@@ -468,6 +470,12 @@ public enum UITranslations {
         .agentsNoServer: "trailwarden-mcp was not found. Install the command line tools (brew install trailwarden-cli), then reopen Settings to see the lines to copy.",
         .agentsCopy: "Copy",
         .agentsCopied: "Copied",
-        .agentsConfigAt: "Setup: %@"
+        .agentsConfigAt: "Setup: %@",
+        .changeWhy: "Why this change",
+        .changePrompt: "You asked",
+        .changeExplanation: "The agent said",
+        .changedFiles: "Changed files",
+        .changedFileEdits: "%d edits",
+        .changedFileEditOne: "1 edit"
     ]
 }

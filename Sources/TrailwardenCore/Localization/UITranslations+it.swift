@@ -350,6 +350,12 @@ extension UITranslations {
         .agentsNoServer: "trailwarden-mcp non è stato trovato. Installa gli strumenti da riga di comando (brew install trailwarden-cli), poi riapri Impostazioni per vedere le righe da copiare.",
         .agentsCopy: "Copia",
         .agentsCopied: "Copiato",
-        .agentsConfigAt: "Configurazione: %@"
+        .agentsConfigAt: "Configurazione: %@",
+        .changeWhy: "Perché questa modifica",
+        .changePrompt: "La tua richiesta",
+        .changeExplanation: "L'agente ha detto",
+        .changedFiles: "File modificati",
+        .changedFileEdits: "%d modifiche",
+        .changedFileEditOne: "1 modifica"
     ]
 }
