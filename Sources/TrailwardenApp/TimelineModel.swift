@@ -73,6 +73,7 @@ final class TimelineModel: ObservableObject {
         didSet {
             if selection != oldValue {
                 expandedTurns = []
+                turnsLimit = Self.turnsPageSize
             }
             reload()
         }
@@ -136,6 +137,9 @@ final class TimelineModel: ObservableObject {
     private var searchTask: Task<Void, Never>?
     private var revealTask: Task<Void, Never>?
     private var turnsTask: Task<Void, Never>?
+    private var turnsLoading = false
+    /// A deep-link target waiting for the turns load that will contain it.
+    private var pendingReveal: String?
     private var turnsLimit = TimelineModel.turnsPageSize
 
     /// Set once a revealed event is in the loaded page; the list scrolls to it.
@@ -209,11 +213,13 @@ final class TimelineModel: ObservableObject {
             return copy
         }()
         let url = databaseURL
+        turnsLoading = true
         turnsTask = Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
                 TimelineModel.loadTurns(url: url, query: query, limited: limited)
             }.value
             guard let self, !Task.isCancelled else { return }
+            turnsLoading = false
             switch result {
             case let .success(value):
                 total = value.0
@@ -225,6 +231,26 @@ final class TimelineModel: ObservableObject {
             }
             keepSelection()
             errorMessage = nil
+            applyPendingReveal()
+        }
+    }
+
+    /// Selects and scrolls to the awaited event once its turn is loaded. An
+    /// event older than the loaded range asks for another batch first.
+    private func applyPendingReveal() {
+        guard let id = pendingReveal, showsTurns, !turnsLoading else { return }
+        if let place = Turns.location(of: id, in: turns) {
+            pendingReveal = nil
+            if place.isAction {
+                expandedTurns.insert(place.turn)
+            }
+            selectedEventID = id
+            scrollTarget = id
+        } else if events.count < total {
+            turnsLimit += Self.turnsPageSize
+            reload()
+        } else {
+            pendingReveal = nil
         }
     }
 
@@ -269,6 +295,14 @@ final class TimelineModel: ObservableObject {
         // A debounced search reload would reset the page and drop the selection.
         searchTask?.cancel()
         scrollTarget = nil
+        if showsTurns {
+            // The session's events may still be on their way; the load that
+            // lands them finishes the reveal.
+            pendingReveal = eventID
+            applyPendingReveal()
+            return
+        }
+        pendingReveal = nil
         revealTask = Task { [weak self] in
             for _ in 0 ..< 20 {
                 guard let self, !Task.isCancelled else { return }
@@ -283,10 +317,6 @@ final class TimelineModel: ObservableObject {
             }
             guard let self, !Task.isCancelled,
                   events.contains(where: { $0.id == eventID }) else { return }
-            // An action inside a collapsed turn has to be opened to be seen.
-            if showsTurns, let turn = turns.first(where: { $0.actions.contains { $0.id == eventID } }) {
-                expandedTurns.insert(turn.id)
-            }
             selectedEventID = eventID
             scrollTarget = eventID
         }

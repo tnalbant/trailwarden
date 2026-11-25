@@ -29,6 +29,9 @@ public struct Turn: Sendable, Identifiable {
     public let id: String
     /// Nil for events that come before the session's first prompt.
     public let prompt: Event?
+    /// Further text blocks of the same prompt record. Claude Code often puts
+    /// injected context first and what was typed later, so none is dropped.
+    public let extraPrompts: [Event]
     public let actions: [Event]
     public let reply: Event?
     public let summary: TurnSummary
@@ -64,9 +67,11 @@ public enum Turns {
         if let first = rest.first, first.kind == .message, first.role == .user {
             prompt = first
             rest.removeFirst()
-            // Further prompt blocks of the same record carry no action of their own.
+        }
+        var extraPrompts: [Event] = []
+        if prompt != nil {
             while let next = rest.first, next.kind == .message, next.role == .user {
-                rest.removeFirst()
+                extraPrompts.append(rest.removeFirst())
             }
         }
         var reply: Event?
@@ -74,7 +79,8 @@ public enum Turns {
             reply = rest.remove(at: index)
         }
         return Turn(
-            id: chunk[0].id, prompt: prompt, actions: rest, reply: reply, summary: summarize(rest))
+            id: chunk[0].id, prompt: prompt, extraPrompts: extraPrompts, actions: rest, reply: reply,
+            summary: summarize(rest))
     }
 
     private static func summarize(_ actions: [Event]) -> TurnSummary {
@@ -128,6 +134,7 @@ public extension Turns {
         for turn in turns {
             if let prompt = turn.prompt {
                 rows.append(.prompt(turn: turn.id, event: prompt))
+                rows.append(contentsOf: turn.extraPrompts.map { .prompt(turn: turn.id, event: $0) })
             } else {
                 rows.append(.noPrompt(turn: turn.id))
             }
@@ -153,5 +160,23 @@ public extension Turns {
             return delta > 0 ? ids.first : ids.last
         }
         return ids[min(max(index + delta, 0), ids.count - 1)]
+    }
+}
+
+public extension Turns {
+    /// Where an event sits: its turn and whether it is one of the turn's
+    /// actions (hidden until the turn is opened). Nil when it is not loaded.
+    static func location(of eventID: String, in turns: [Turn]) -> (turn: String, isAction: Bool)? {
+        for turn in turns {
+            if turn.actions.contains(where: { $0.id == eventID }) {
+                return (turn.id, true)
+            }
+            if turn.prompt?.id == eventID || turn.reply?.id == eventID
+                || turn.extraPrompts.contains(where: { $0.id == eventID })
+            {
+                return (turn.id, false)
+            }
+        }
+        return nil
     }
 }

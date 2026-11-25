@@ -98,6 +98,20 @@ extension TurnsTests {
         XCTAssertEqual(turns.map(\.id), ["u1", "u2"])
         XCTAssertEqual(turns[0].actions.map(\.id), ["a"])
         XCTAssertEqual(turns[0].reply?.id, "r")
+        XCTAssertEqual(turns[0].extraPrompts.map(\.id), ["u1b"], "the later block is kept")
+        XCTAssertEqual(Turns.rows(turns, expanded: []).map(\.id), ["u1", "u1b", "ah-u1", "r", "u2"])
+        XCTAssertEqual(Turns.step(Turns.rows(turns, expanded: []), from: "u1", by: 1), "u1b")
+    }
+
+    func testLocationOfEvents() {
+        let events = [user("u"), user("ub"), make("a", .toolCall, tool: "Bash"), agent("r"), user("u2")]
+        let turns = Turns.build(events)
+
+        XCTAssertEqual(Turns.location(of: "a", in: turns)?.turn, "u")
+        XCTAssertEqual(Turns.location(of: "a", in: turns)?.isAction, true)
+        XCTAssertEqual(Turns.location(of: "ub", in: turns)?.isAction, false)
+        XCTAssertEqual(Turns.location(of: "u2", in: turns)?.turn, "u2")
+        XCTAssertNil(Turns.location(of: "gone", in: turns))
     }
 
     func testRowsFollowExpansion() {
