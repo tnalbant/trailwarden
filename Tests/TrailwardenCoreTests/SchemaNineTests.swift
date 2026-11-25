@@ -52,8 +52,8 @@ final class SchemaNineTests: XCTestCase {
         let url = try makeSchemaEightFile()
 
         let store = try EventStore(url: url)
-        XCTAssertEqual(try store.schemaVersion(), 9)
-        XCTAssertEqual(EventStore.schemaVersion, 9)
+        XCTAssertEqual(try store.schemaVersion(), 10)
+        XCTAssertEqual(EventStore.schemaVersion, 10)
         for table in ["finding_reviews", "allowances", "file_findings", "archive_copies"] {
             let statement = try store.prepareRowStatement(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")

@@ -71,7 +71,7 @@ public final class EventStore {
     }
 
     /// The schema `migrate()` brings an index to; `doctor` compares against it.
-    public static let schemaVersion = 9
+    public static let schemaVersion = 10
 
     public convenience init(url: URL) throws {
         let fileManager = FileManager.default
@@ -237,6 +237,12 @@ public final class EventStore {
         // titles. Everything 0.3 adds to the index lives in this block.
         if try userVersion() < 9 {
             try migrateToNine()
+        }
+        // v10: message roles, edit diffs, quota samples, and a search index that
+        // also covers paths. New indexes pass through here too, so a fresh file
+        // and an upgraded one end with the same search index.
+        if try userVersion() < 10 {
+            try migrateToTen()
         }
         try database.execute("PRAGMA user_version = \(Self.schemaVersion)")
     }
