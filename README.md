@@ -25,7 +25,7 @@ click it. CI fails if a network API shows up anywhere else in `Sources/`.
 > Status: **v0.4.0** — search across every message, ⌘K, turns, quota and cost, Insights, 28 rules.
 > Interface in English (US), Turkish, German, Spanish, Italian and French.
 
-![Report card](docs/screenshots/report-light.png)
+![Insights](docs/screenshots/report-light.png)
 
 ## Why
 
@@ -37,19 +37,19 @@ feeling is about:
 |---|---|
 | Did an agent just do something I would have stopped? | **Live guard** — a notification within seconds |
 | Which agent changed this file, and when? | `trailwarden who <file>` · detail pane · MCP |
-| What did my agents do this month? | **Report card** |
+| What did my agents do this month? | **Insights** |
 | Can CI fail when an agent did something risky? | `trailwarden scan --fail-on critical` |
-| What exactly ran, and how do I pick that session up again? | **Timeline** + resume command |
+| What exactly ran, and how do I pick that session up again? | **Sessions** + resume command |
 
 ## Screenshots
 
-Light, with the timeline, the filters and the inspector:
+Light, on Sessions, with the filters and the inspector:
 
-![Timeline](docs/screenshots/timeline-light.png)
+![Sessions](docs/screenshots/timeline-light.png)
 
-Dark, on the usage screen:
+Dark, on Insights:
 
-![Usage](docs/screenshots/usage-dark.png)
+![Insights](docs/screenshots/usage-dark.png)
 
 Every screenshot is taken against an invented database (`scripts/seed-demo.py`),
 so no real project appears in them.
@@ -67,7 +67,7 @@ so no real project appears in them.
 - **Outside the project folder** — LaunchAgents, crontab, shell startup files, `~/.ssh`, `~/.aws`, agent settings, global installs and deletes beyond the project, in the session and in Insights. Never a notification.
 - **Live guard** — FSEvents tells Trailwarden the moment an agent appends to its
   transcript; the new lines are parsed, the rules run, and a critical finding
-  becomes a macOS notification. Click it and the timeline opens on that event.
+  becomes a macOS notification. Click it and Sessions opens on that event.
   No polling, no daemon, and nothing sent anywhere. The same stream is in the
   terminal: `trailwarden watch`.
 - **28 risk rules** — destructive deletes, `curl … | sh`, secret and keychain
@@ -80,17 +80,14 @@ so no real project appears in them.
 - **Agent blame** — `trailwarden who src/App.swift` lists every agent that
   changed, read or ran a command on a file, newest first, with the command to
   resume the session that last changed it. Works on folders too.
-- **Report card** — a month of agent work on one page: commands, edits, files
-  changed, who did the work, the most-changed files and the findings worth a
-  look. "Copy summary" gives you counts and rule names only, safe to paste.
-- **Timeline** — every session, every tool call, grouped by project, with the
+- **Sessions** — every session, every tool call, grouped by project, with the
   branch and working directory the agent ran in.
 - **CI gate** — `trailwarden scan --since 1d --fail-on critical` exits 1 when a
   finding at or above the threshold is in the window.
 - **Audit export** — `trailwarden export --md` produces a human-readable, redacted
   record for a date range (API keys, tokens, private keys and long base64 blobs
   are masked; home-directory paths are shortened to `~`).
-- **Insights** — Report and Usage in one tab with one period (7, 30, 90 days or All): a token chart stacked by agent, a per-agent breakdown, split by model, with an "API equivalent" cost per session and per project. It is an estimate, not a bill: on a subscription the same tokens cost something else. Prices are built in, can be refreshed by hand, and any price you enter (or mark as free) always wins. Quota comes from the transcripts too, labelled estimated: Codex rate-limit fullness and reset time, and Claude Code "usage limit reached" episodes. It is hidden when there is nothing to show.
+- **Insights** — one period of agent work (7, 30, 90 days or All) on one page: commands, edits, files changed, who did the work, the most-changed files and the findings worth a look; "Copy summary" gives you counts and rule names only, safe to paste. Then a token chart stacked by agent, a per-agent breakdown, split by model, with an "API equivalent" cost per session and per project. It is an estimate, not a bill: on a subscription the same tokens cost something else. Prices are built in, can be refreshed by hand, and any price you enter (or mark as free) always wins. Quota comes from the transcripts too, labelled estimated: Codex rate-limit fullness and reset time, and Claude Code "usage limit reached" episodes. It is hidden when there is nothing to show.
 - **Resume** — the exact command to carry on from a session (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   quoted and ready to copy.
@@ -98,14 +95,14 @@ so no real project appears in them.
   can ask the same questions (`search_events`, `list_sessions`, `get_event`,
   `file_history`, `audit_summary`, `search_sessions`, `session_summary`). `file_history` lets an agent check who else
   is working on a file before it edits it. `search_sessions` returns short, redacted passages of your messages to the agent that asks. Settings › For your agents shows the line to add the server to Claude Code, Codex or Cursor, with Copy; Trailwarden never edits their files.
-- **Made for daily use** — launch at login (a failure is shown, not hidden), text size Standard, Large or Larger, and plain rows by default: turn on "Show technical details" to see rule ids, raw tool names and raw errors. Rows are read by VoiceOver as one sentence, and the timeline works with ↑/↓, ⏎, Esc and ⌘C.
+- **Made for daily use** — launch at login (a failure is shown, not hidden), text size Standard, Large or Larger, and plain rows by default: turn on "Show technical details" to see rule ids, raw tool names and raw errors. Rows are read by VoiceOver as one sentence, and the Sessions list works with ↑/↓, ⏎, Esc and ⌘C.
 
 Codex's newer "code mode" wraps every call in a small JavaScript program;
-Trailwarden reads the shell commands and patched files out of it, so the
-timeline shows `git push --force`, not `text(await tools.exec_command({cmd:…`.
+Trailwarden reads the shell commands and patched files out of it, so
+Sessions shows `git push --force`, not `text(await tools.exec_command({cmd:…`.
 Codex compresses older sessions to `.jsonl.zst`; Trailwarden reads those too,
 with the official Zstandard decoder built in (no extra install), so months of
-Codex history are not missing from the timeline.
+Codex history are not missing from Sessions.
 
 Agents that keep history in SQLite (Hermes: `~/.hermes/state.db`, opencode:
 `~/.local/share/opencode/opencode.db`) are read incrementally through a

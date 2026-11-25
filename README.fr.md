@@ -26,7 +26,7 @@ dépôt, utilisé pour l'estimation du coût, fait seulement quand tu cliques. L
 > État : **v0.4.0** — recherche dans chaque message, ⌘K, tours, quota et coût, Aperçu, 28 règles.
 > Interface en anglais (US), turc, allemand, espagnol, italien et français.
 
-![Rapport](docs/screenshots/report-light.png)
+![Aperçu](docs/screenshots/report-light.png)
 
 ## Pourquoi
 
@@ -38,19 +38,19 @@ cette impression soulève :
 |---|---|
 | Un agent vient-il de faire quelque chose que j'aurais arrêté ? | **Veille en direct** — une notification en quelques secondes |
 | Quel agent a modifié ce fichier, et quand ? | `trailwarden who <file>` · panneau de détail · MCP |
-| Qu'ont fait mes agents ce mois-ci ? | **Rapport** |
+| Qu'ont fait mes agents ce mois-ci ? | **Aperçu** |
 | La CI peut-elle échouer quand un agent a fait quelque chose de risqué ? | `trailwarden scan --fail-on critical` |
-| Qu'est-ce qui a été exécuté exactement, et comment reprendre cette session ? | **Chronologie** + commande de reprise |
+| Qu'est-ce qui a été exécuté exactement, et comment reprendre cette session ? | **Sessions** + commande de reprise |
 
 ## Captures d'écran
 
-En clair, avec la chronologie, les filtres et l'inspecteur :
+En clair, dans Sessions, avec les filtres et l'inspecteur :
 
-![Chronologie](docs/screenshots/timeline-light.png)
+![Sessions](docs/screenshots/timeline-light.png)
 
-En sombre, sur l'écran Utilisation :
+En sombre, dans Aperçu :
 
-![Utilisation](docs/screenshots/usage-dark.png)
+![Aperçu](docs/screenshots/usage-dark.png)
 
 Chaque capture d'écran est prise sur une base de données inventée (`scripts/seed-demo.py`),
 donc aucun vrai projet n'y apparaît.
@@ -68,7 +68,7 @@ donc aucun vrai projet n'y apparaît.
 - **Hors du dossier du projet** — LaunchAgents, crontab, fichiers de démarrage du shell, `~/.ssh`, `~/.aws`, réglages des agents, installations globales et suppressions hors du projet, dans la session et dans Aperçu. Jamais de notification.
 - **Veille en direct** — FSEvents prévient Trailwarden dès qu'un agent ajoute des lignes à sa
   transcription ; les nouvelles lignes sont analysées, les règles s'exécutent, et un constat
-  critique devient une notification macOS. Clique dessus et la chronologie s'ouvre sur cet événement.
+  critique devient une notification macOS. Clique dessus et Sessions s'ouvre sur cet événement.
   Pas de polling, pas de démon, rien n'est envoyé nulle part. Le même flux est disponible dans le
   terminal : `trailwarden watch`.
 - **28 règles de risque** — suppressions destructrices, `curl … | sh`, lectures de secrets et du
@@ -81,17 +81,14 @@ donc aucun vrai projet n'y apparaît.
 - **Agent blame** — `trailwarden who src/App.swift` liste chaque agent qui a
   modifié, lu ou lancé une commande sur un fichier, du plus récent au plus ancien, avec la commande pour
   reprendre la session qui l'a modifié en dernier. Fonctionne aussi sur les dossiers.
-- **Rapport** — un mois de travail des agents sur une page : commandes, modifications, fichiers
-  modifiés, qui a fait le travail, les fichiers les plus modifiés et les constats qui méritent
-  un coup d'œil. « Copier le résumé » te donne uniquement des totaux et des noms de règles, sans risque à coller.
-- **Chronologie** — chaque session, chaque appel d'outil, regroupés par projet, avec la
+- **Sessions** — chaque session, chaque appel d'outil, regroupés par projet, avec la
   branche et le répertoire de travail dans lesquels l'agent tournait.
 - **Garde-fou CI** — `trailwarden scan --since 1d --fail-on critical` renvoie le code 1 quand un
   constat égal ou supérieur au seuil se trouve dans la fenêtre.
 - **Export d'audit** — `trailwarden export --md` produit un enregistrement lisible et masqué
   pour une plage de dates (les clés d'API, jetons, clés privées et longs blocs base64
   sont masqués ; les chemins du dossier personnel sont raccourcis en `~`).
-- **Aperçu** — Rapport et Utilisation dans un seul onglet avec une seule période (7, 30, 90 jours ou Tout) : un graphique de tokens empilé par agent, une répartition par agent et par modèle, et un coût « équivalent API » par session et par projet. C'est une estimation, pas une facture : avec un abonnement, les mêmes tokens coûtent autre chose. Les prix sont intégrés, se mettent à jour à la main, et un prix que tu saisis (ou marques comme gratuit) l'emporte toujours. Le quota vient lui aussi des transcriptions et reste marqué comme estimé : taux de remplissage de la limite Codex et heure de réinitialisation, et épisodes « limite d'utilisation atteinte » de Claude Code. S'il n'y a rien à montrer, il est masqué.
+- **Aperçu** — le travail des agents sur une période (7, 30, 90 jours ou Tout) sur une page : commandes, modifications, fichiers modifiés, qui a fait le travail, les fichiers les plus modifiés et les constats qui méritent un coup d'œil ; « Copier le résumé » te donne uniquement des totaux et des noms de règles, sans risque à coller. Puis un graphique de tokens empilé par agent, une répartition par agent et par modèle, et un coût « équivalent API » par session et par projet. C'est une estimation, pas une facture : avec un abonnement, les mêmes tokens coûtent autre chose. Les prix sont intégrés, se mettent à jour à la main, et un prix que tu saisis (ou marques comme gratuit) l'emporte toujours. Le quota vient lui aussi des transcriptions et reste marqué comme estimé : taux de remplissage de la limite Codex et heure de réinitialisation, et épisodes « limite d'utilisation atteinte » de Claude Code. S'il n'y a rien à montrer, il est masqué.
 - **Reprendre** — la commande exacte pour continuer à partir d'une session (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   correctement échappée et prête à copier.
@@ -99,14 +96,14 @@ donc aucun vrai projet n'y apparaît.
   puissent poser les mêmes questions (`search_events`, `list_sessions`, `get_event`,
   `file_history`, `audit_summary`, `search_sessions`, `session_summary`). `file_history` permet à un agent de vérifier qui d'autre
   travaille sur un fichier avant de le modifier. `search_sessions` renvoie à l'agent qui demande de courts passages masqués de tes messages. Réglages › Pour vos agents affiche la ligne à ajouter pour brancher le serveur à Claude Code, Codex ou Cursor, avec Copier ; Trailwarden ne modifie jamais leurs fichiers.
-- **Pensé pour l'usage quotidien** — lancement à l'ouverture de session (un échec est affiché, pas caché), taille du texte Standard, Grand ou Plus grand, et lignes sobres par défaut : active « Afficher les détails techniques » pour voir les identifiants de règle, les noms d'outils bruts et les erreurs brutes. VoiceOver lit chaque ligne comme une phrase, et la chronologie se pilote avec ↑/↓, ⏎, Échap et ⌘C.
+- **Pensé pour l'usage quotidien** — lancement à l'ouverture de session (un échec est affiché, pas caché), taille du texte Standard, Grand ou Plus grand, et lignes sobres par défaut : active « Afficher les détails techniques » pour voir les identifiants de règle, les noms d'outils bruts et les erreurs brutes. VoiceOver lit chaque ligne comme une phrase, et la liste de Sessions se pilote avec ↑/↓, ⏎, Échap et ⌘C.
 
 Le nouveau « code mode » de Codex enveloppe chaque appel dans un petit programme JavaScript ;
-Trailwarden en extrait les commandes shell et les fichiers modifiés, de sorte que la
-chronologie affiche `git push --force`, et non `text(await tools.exec_command({cmd:…`.
+Trailwarden en extrait les commandes shell et les fichiers modifiés, de sorte que
+Sessions affiche `git push --force`, et non `text(await tools.exec_command({cmd:…`.
 Codex compresse les anciennes sessions en `.jsonl.zst` ; Trailwarden les lit aussi,
 avec le décodeur Zstandard officiel intégré (aucune installation supplémentaire), si bien que des mois
-d'historique Codex ne manquent pas dans la chronologie.
+d'historique Codex ne manquent pas dans Sessions.
 
 Les agents qui gardent leur historique dans SQLite (Hermes : `~/.hermes/state.db`, opencode :
 `~/.local/share/opencode/opencode.db`) sont lus de façon incrémentale via un

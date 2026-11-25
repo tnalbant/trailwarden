@@ -100,7 +100,7 @@ trailwarden --help
 ```
 
 On first launch the app shows what it will read. **Scan** indexes the existing
-histories and then opens the 30-day report card. From then on the live guard
+histories and then opens Insights. From then on the live guard
 runs by itself and sends a notification when an agent runs something critical
 (Settings → Live guard).
 

@@ -100,7 +100,7 @@ trailwarden --help
 ```
 
 Uygulama ilk açılışta neyi okuyacağını gösterir. **Tara** mevcut geçmişleri
-indeksler, sonra 30 günlük karneyi açar. Bundan sonra canlı bekçi kendiliğinden
+indeksler, sonra İçgörüler'i açar. Bundan sonra canlı bekçi kendiliğinden
 çalışır ve bir ajan kritik bir şey çalıştırdığında bildirim gönderir
 (Ayarlar → Canlı bekçi).
 

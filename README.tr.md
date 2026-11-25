@@ -27,7 +27,7 @@ yerde ağ API'si görünürse CI başarısız olur.
 > Durum: **v0.4.0** — her mesajda arama, ⌘K, turlar, kota ve maliyet, İçgörüler, 28 kural.
 > Arayüz İngilizce (ABD), Türkçe, Almanca, İspanyolca, İtalyanca ve Fransızca.
 
-![Karne](docs/screenshots/report-light.tr.png)
+![İçgörüler](docs/screenshots/report-light.tr.png)
 
 ## Neden
 
@@ -39,19 +39,19 @@ ardındaki soruları yanıtlar:
 |---|---|
 | Bir ajan az önce benim durduracağım bir şey mi yaptı? | **Canlı bekçi** — birkaç saniye içinde bildirim |
 | Bu dosyayı hangi ajan, ne zaman değiştirdi? | `trailwarden who <dosya>` · ayrıntı paneli · MCP |
-| Ajanlarım bu ay ne yaptı? | **Karne** |
+| Ajanlarım bu ay ne yaptı? | **İçgörüler** |
 | Bir ajan riskli bir şey yaptığında CI başarısız olabilir mi? | `trailwarden scan --fail-on critical` |
-| Tam olarak ne çalıştı, o oturumu nasıl sürdürürüm? | **Zaman çizelgesi** + sürdürme komutu |
+| Tam olarak ne çalıştı, o oturumu nasıl sürdürürüm? | **Oturumlar** + sürdürme komutu |
 
 ## Ekran görüntüleri
 
-Açık temada zaman çizelgesi, filtreler ve denetçi paneli:
+Açık temada Oturumlar, filtreler ve denetçi paneli:
 
-![Zaman çizelgesi](docs/screenshots/timeline-light.tr.png)
+![Oturumlar](docs/screenshots/timeline-light.tr.png)
 
-Koyu temada kullanım ekranı:
+Koyu temada İçgörüler:
 
-![Kullanım](docs/screenshots/usage-dark.tr.png)
+![İçgörüler](docs/screenshots/usage-dark.tr.png)
 
 Bütün ekran görüntüleri uydurma bir veritabanından alındı (`scripts/seed-demo.py`),
 bu yüzden hiçbirinde gerçek bir proje görünmez.
@@ -69,7 +69,7 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
 - **Proje klasörünün dışı** — LaunchAgent'lar, crontab, kabuk başlangıç dosyaları, `~/.ssh`, `~/.aws`, ajan ayarları, genel kurulumlar ve proje dışındaki silmeler; oturumda ve İçgörüler'de. Bildirim göndermez.
 - **Canlı bekçi** — Bir ajan transkriptine satır eklediği anda FSEvents bunu
   Trailwarden'a bildirir. Yeni satırlar ayrıştırılır, kurallar çalışır ve kritik
-  bir bulgu macOS bildirimine dönüşür. Bildirime tıklayınca zaman çizelgesi o
+  bir bulgu macOS bildirimine dönüşür. Bildirime tıklayınca Oturumlar o
   olayda açılır. Yoklama yok, arka plan servisi yok, hiçbir yere bir şey
   gönderilmez. Aynı akış terminalde de var: `trailwarden watch`.
 - **28 risk kuralı** — yıkıcı silmeler, `curl … | sh`, gizli bilgi ve anahtarlık
@@ -84,10 +84,7 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
   veya o dosya üzerinde komut çalıştıran her ajanı en yeniden başlayarak listeler.
   Dosyayı en son değiştiren oturumu sürdürme komutunu da verir. Klasörlerde de
   çalışır.
-- **Karne** — Bir aylık ajan işi tek sayfada: komutlar, düzenlemeler, değişen
-  dosyalar, işi kimin yaptığı, en çok değişen dosyalar ve bakmaya değer bulgular.
-  "Özeti kopyala" yalnızca sayıları ve kural adlarını verir, yapıştırması güvenlidir.
-- **Zaman çizelgesi** — Her oturum, her araç çağrısı, projeye göre gruplanmış;
+- **Oturumlar** — Her oturum, her araç çağrısı, projeye göre gruplanmış;
   ajanın çalıştığı dal ve çalışma dizini de görünür.
 - **CI kapısı** — `trailwarden scan --since 1d --fail-on critical`, pencere içinde
   eşik düzeyinde veya üstünde bir bulgu varsa 1 koduyla çıkar.
@@ -95,7 +92,7 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
   insanın okuyabileceği, maskelenmiş bir kayıt üretir (API anahtarları, jetonlar,
   özel anahtarlar ve uzun base64 blokları maskelenir; ev dizini yolları `~` olarak
   kısaltılır).
-- **İçgörüler** — Karne ve Kullanım tek sekmede, tek dönemle (7, 30, 90 gün ya da Tümü): ajana göre yığılmış token grafiği, model bazında ayrılmış ajan dökümü ve oturum ile proje başına "API karşılığı" maliyet. Bu bir fatura değil, tahmindir: abonelikte aynı token başka bir tutara denk gelir. Fiyatlar uygulamayla gelir, elle güncellenebilir ve senin girdiğin (ya da ücretsiz işaretlediğin) fiyat her zaman önceliklidir. Kota da transkriptlerden gelir ve tahmin diye etiketlenir: Codex hız sınırı doluluğu ve sıfırlanma zamanı, Claude Code "kullanım sınırına ulaşıldı" olayları. Gösterecek bir şey yoksa gizlenir.
+- **İçgörüler** — Bir dönemin (7, 30, 90 gün ya da Tümü) ajan işi tek sayfada: komutlar, düzenlemeler, değişen dosyalar, işi kimin yaptığı, en çok değişen dosyalar ve bakmaya değer bulgular; "Özeti kopyala" yalnızca sayıları ve kural adlarını verir, yapıştırması güvenlidir. Ardından ajana göre yığılmış token grafiği, model bazında ayrılmış ajan dökümü ve oturum ile proje başına "API karşılığı" maliyet. Bu bir fatura değil, tahmindir: abonelikte aynı token başka bir tutara denk gelir. Fiyatlar uygulamayla gelir, elle güncellenebilir ve senin girdiğin (ya da ücretsiz işaretlediğin) fiyat her zaman önceliklidir. Kota da transkriptlerden gelir ve tahmin diye etiketlenir: Codex hız sınırı doluluğu ve sıfırlanma zamanı, Claude Code "kullanım sınırına ulaşıldı" olayları. Gösterecek bir şey yoksa gizlenir.
 - **Sürdürme** — Bir oturumdan devam etmek için tam komut (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   tırnaklanmış ve kopyalamaya hazır.
@@ -104,14 +101,14 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
   `get_event`, `file_history`, `audit_summary`, `search_sessions`, `session_summary`). `file_history`, bir ajanın bir
   dosyayı düzenlemeden önce o dosya üzerinde başka kimin çalıştığına bakmasını
   sağlar. `search_sessions`, soran ajana mesajlarından kısa, maskelenmiş pasajlar döndürür. Ayarlar › Ajanların için, sunucuyu Claude Code, Codex veya Cursor'a eklemek için gereken satırı Kopyala düğmesiyle gösterir; Trailwarden onların dosyalarını asla düzenlemez.
-- **Günlük kullanıma uygun** — girişte başlatma (başarısız olursa gösterilir, gizlenmez), Standart, Büyük ve Daha büyük yazı boyutu ve varsayılan olarak sade satırlar: kural kimliklerini, ham araç adlarını ve ham hataları görmek için "Teknik ayrıntıları göster"i açın. VoiceOver her satırı tek cümle olarak okur; zaman çizelgesi ↑/↓, ⏎, Esc ve ⌘C ile kullanılır.
+- **Günlük kullanıma uygun** — girişte başlatma (başarısız olursa gösterilir, gizlenmez), Standart, Büyük ve Daha büyük yazı boyutu ve varsayılan olarak sade satırlar: kural kimliklerini, ham araç adlarını ve ham hataları görmek için "Teknik ayrıntıları göster"i açın. VoiceOver her satırı tek cümle olarak okur; Oturumlar listesi ↑/↓, ⏎, Esc ve ⌘C ile kullanılır.
 
 Codex'in yeni "code mode"u her çağrıyı küçük bir JavaScript programına sarar.
 Trailwarden kabuk komutlarını ve yamalanan dosyaları bu programın içinden çıkarır;
-böylece zaman çizelgesinde `text(await tools.exec_command({cmd:…` yerine
+böylece Oturumlar'da `text(await tools.exec_command({cmd:…` yerine
 `git push --force` görünür. Codex eski oturumları `.jsonl.zst` olarak sıkıştırır;
 Trailwarden bunları da okur. Resmi Zstandard çözücüsü uygulamanın içindedir (ek
-kurulum gerekmez), böylece aylarca Codex geçmişi zaman çizelgesinde eksik kalmaz.
+kurulum gerekmez), böylece aylarca Codex geçmişi Oturumlar'da eksik kalmaz.
 
 Geçmişini SQLite'ta tutan ajanlar (Hermes: `~/.hermes/state.db`, opencode:
 `~/.local/share/opencode/opencode.db`) kaldığı yerden okunur:

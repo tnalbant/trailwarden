@@ -26,7 +26,7 @@ se compare un'API di rete in qualsiasi altro punto di `Sources/`.
 > Stato: **v0.4.0** — ricerca in ogni messaggio, ⌘K, turni, quota e costo, Analisi, 28 regole.
 > Interfaccia in inglese (US), turco, tedesco, spagnolo, italiano e francese.
 
-![Rapporto](docs/screenshots/report-light.png)
+![Analisi](docs/screenshots/report-light.png)
 
 ## Perché
 
@@ -38,19 +38,19 @@ quella sensazione porta con sé:
 |---|---|
 | Un agente ha appena fatto qualcosa che avrei fermato? | **Guardia live**: una notifica nel giro di pochi secondi |
 | Quale agente ha modificato questo file, e quando? | `trailwarden who <file>` · pannello dei dettagli · MCP |
-| Cosa hanno fatto i miei agenti questo mese? | **Rapporto** |
+| Cosa hanno fatto i miei agenti questo mese? | **Analisi** |
 | La CI può fallire quando un agente ha fatto qualcosa di rischioso? | `trailwarden scan --fail-on critical` |
-| Cosa è stato eseguito esattamente, e come riprendo quella sessione? | **Cronologia** + comando per riprendere |
+| Cosa è stato eseguito esattamente, e come riprendo quella sessione? | **Sessioni** + comando per riprendere |
 
 ## Screenshot
 
-Chiaro, con la cronologia, i filtri e l'ispettore:
+Chiaro, in Sessioni, con i filtri e l'ispettore:
 
-![Cronologia](docs/screenshots/timeline-light.png)
+![Sessioni](docs/screenshots/timeline-light.png)
 
-Scuro, nella schermata dell'utilizzo:
+Scuro, in Analisi:
 
-![Utilizzo](docs/screenshots/usage-dark.png)
+![Analisi](docs/screenshots/usage-dark.png)
 
 Ogni screenshot è fatto su un database inventato (`scripts/seed-demo.py`),
 quindi non compare nessun progetto reale.
@@ -68,7 +68,7 @@ quindi non compare nessun progetto reale.
 - **Fuori dalla cartella del progetto** — LaunchAgents, crontab, file di avvio della shell, `~/.ssh`, `~/.aws`, impostazioni degli agenti, installazioni globali ed eliminazioni fuori dal progetto, nella sessione e in Analisi. Mai una notifica.
 - **Guardia live**: FSEvents segnala a Trailwarden il momento in cui un agente aggiunge righe alla propria
   trascrizione; le nuove righe vengono analizzate, le regole girano e una segnalazione
-  critica diventa una notifica di macOS. Cliccandola, la cronologia si apre su quell'evento.
+  critica diventa una notifica di macOS. Cliccandola, Sessioni si apre su quell'evento.
   Niente polling, niente daemon e niente viene inviato altrove. Lo stesso flusso è disponibile nel
   terminale: `trailwarden watch`.
 - **28 regole di rischio**: eliminazioni distruttive, `curl … | sh`, letture di segreti e del
@@ -81,17 +81,14 @@ quindi non compare nessun progetto reale.
 - **Agent blame**: `trailwarden who src/App.swift` elenca ogni agente che ha
   modificato, letto o eseguito un comando su un file, dal più recente, con il comando per
   riprendere la sessione che l'ha modificato per ultima. Funziona anche sulle cartelle.
-- **Rapporto**: un mese di lavoro degli agenti in una pagina: comandi, modifiche, file
-  modificati, chi ha fatto il lavoro, i file più modificati e le segnalazioni che vale la pena
-  guardare. «Copia riepilogo» ti dà solo conteggi e nomi delle regole, sicuri da incollare.
-- **Cronologia**: ogni sessione, ogni chiamata a uno strumento, raggruppate per progetto, con il
+- **Sessioni**: ogni sessione, ogni chiamata a uno strumento, raggruppate per progetto, con il
   branch e la directory di lavoro in cui girava l'agente.
 - **CI gate**: `trailwarden scan --since 1d --fail-on critical` termina con codice 1 quando una
   segnalazione pari o superiore alla soglia rientra nell'intervallo.
 - **Esportazione del registro**: `trailwarden export --md` produce un resoconto leggibile e mascherato
   per un intervallo di date (chiavi API, token, chiavi private e lunghi blob base64
   vengono mascherati; i percorsi della home sono abbreviati in `~`).
-- **Analisi**: Rapporto e Utilizzo in un'unica scheda con un unico periodo (7, 30, 90 giorni o Tutto): un grafico dei token impilato per agente, una ripartizione per agente e modello e un costo «equivalente API» per sessione e per progetto. È una stima, non una fattura: con un abbonamento gli stessi token costano altro. I prezzi sono inclusi, si aggiornano a mano e il prezzo che inserisci tu (o segni come gratuito) ha sempre la precedenza. Anche la quota arriva dalle trascrizioni ed è indicata come stimata: riempimento del limite di Codex e orario di reset, ed episodi di «limite di utilizzo raggiunto» di Claude Code. Se non c'è nulla da mostrare, resta nascosta.
+- **Analisi**: il lavoro degli agenti in un periodo (7, 30, 90 giorni o Tutto) in una pagina: comandi, modifiche, file modificati, chi ha fatto il lavoro, i file più modificati e le segnalazioni che vale la pena guardare; «Copia riepilogo» ti dà solo conteggi e nomi delle regole, sicuri da incollare. Poi un grafico dei token impilato per agente, una ripartizione per agente e modello e un costo «equivalente API» per sessione e per progetto. È una stima, non una fattura: con un abbonamento gli stessi token costano altro. I prezzi sono inclusi, si aggiornano a mano e il prezzo che inserisci tu (o segni come gratuito) ha sempre la precedenza. Anche la quota arriva dalle trascrizioni ed è indicata come stimata: riempimento del limite di Codex e orario di reset, ed episodi di «limite di utilizzo raggiunto» di Claude Code. Se non c'è nulla da mostrare, resta nascosta.
 - **Riprendi**: il comando esatto per continuare da una sessione (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   tra virgolette e pronto da copiare.
@@ -99,14 +96,14 @@ quindi non compare nessun progetto reale.
   possono porre le stesse domande (`search_events`, `list_sessions`, `get_event`,
   `file_history`, `audit_summary`, `search_sessions`, `session_summary`). `file_history` permette a un agente di controllare chi altro
   sta lavorando su un file prima di modificarlo. `search_sessions` restituisce all'agente che chiede brevi passaggi mascherati dei tuoi messaggi. Impostazioni › Per i tuoi agenti mostra la riga per collegare il server a Claude Code, Codex o Cursor, con Copia; Trailwarden non modifica mai i loro file.
-- **Pensato per l'uso quotidiano**: avvio al login (se fallisce, lo mostra), dimensione del testo Standard, Grande o Più grande e righe semplici per impostazione predefinita: attiva «Mostra dettagli tecnici» per vedere gli id delle regole, i nomi grezzi degli strumenti e gli errori grezzi. VoiceOver legge ogni riga come una frase e la cronologia si usa con ↑/↓, ⏎, Esc e ⌘C.
+- **Pensato per l'uso quotidiano**: avvio al login (se fallisce, lo mostra), dimensione del testo Standard, Grande o Più grande e righe semplici per impostazione predefinita: attiva «Mostra dettagli tecnici» per vedere gli id delle regole, i nomi grezzi degli strumenti e gli errori grezzi. VoiceOver legge ogni riga come una frase e l'elenco di Sessioni si usa con ↑/↓, ⏎, Esc e ⌘C.
 
 La nuova «code mode» di Codex racchiude ogni chiamata in un piccolo programma JavaScript;
-Trailwarden ne estrae i comandi shell e i file modificati, così la
-cronologia mostra `git push --force`, non `text(await tools.exec_command({cmd:…`.
+Trailwarden ne estrae i comandi shell e i file modificati, così
+Sessioni mostra `git push --force`, non `text(await tools.exec_command({cmd:…`.
 Codex comprime le sessioni più vecchie in `.jsonl.zst`; Trailwarden legge anche quelle,
 con il decodificatore Zstandard ufficiale integrato (nessuna installazione aggiuntiva), così mesi di
-cronologia di Codex non mancano nella cronologia.
+cronologia di Codex non mancano in Sessioni.
 
 Gli agenti che conservano la storia in SQLite (Hermes: `~/.hermes/state.db`, opencode:
 `~/.local/share/opencode/opencode.db`) vengono letti
