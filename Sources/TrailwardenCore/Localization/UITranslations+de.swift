@@ -396,6 +396,7 @@ extension UITranslations {
         .insightsTab: "Einblicke",
         .sessionsTab: "Sitzungen",
         .reportTitleAll: "Ihre Agenten, die ganze Zeit",
-        .usageSummaryAll: "Gesamte Zeit · %@ Tokens · %@"
+        .usageSummaryAll: "Gesamte Zeit · %@ Tokens · %@",
+        .reportShareTitleAll: "Meine Coding-Agenten, die ganze Zeit"
     ]
 }

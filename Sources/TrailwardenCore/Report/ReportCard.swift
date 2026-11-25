@@ -50,6 +50,8 @@ public struct ReportCard: Sendable, Equatable {
 
     public let since: Date
     public let until: Date
+    /// The card covers the whole index, so its title names no number of days.
+    public var isAllTime = false
     public var toolCalls = 0
     public var commands = 0
     public var edits = 0
@@ -80,18 +82,23 @@ public struct ReportCard: Sendable, Equatable {
     public static func build(
         from store: EventStore,
         days: Int = 30,
+        allTime: Bool = false,
         now: Date = Date(),
         findingLimit: Int = 6) throws -> ReportCard
     {
-        let since = Calendar.current.startOfDay(for: now.addingTimeInterval(-Double(days - 1) * 86400))
+        let since = allTime
+            ? Date(timeIntervalSince1970: 0)
+            : Calendar.current.startOfDay(for: now.addingTimeInterval(-Double(days - 1) * 86400))
         var query = EventQuery(since: since, until: now)
         query.includeRawJSON = false
         query.excludedKinds = Set(EventKind.allCases).subtracting([.toolCall])
-        return try build(
+        var card = try build(
             from: store.events(matching: query),
             since: since,
             until: now,
             findingLimit: findingLimit)
+        card.isAllTime = allTime
+        return card
     }
 
     /// The same card from events already loaded; what the tests drive.
@@ -206,7 +213,9 @@ public struct ReportCard: Sendable, Equatable {
     /// no command, no path, no project name.
     public func shareableSummary(localizer: Localizer) -> String {
         var lines: [String] = []
-        lines.append(localizer.format(.reportShareTitle, Int(until.timeIntervalSince(since) / 86400 + 0.5)))
+        lines.append(isAllTime
+            ? localizer.text(.reportShareTitleAll)
+            : localizer.format(.reportShareTitle, Int(until.timeIntervalSince(since) / 86400 + 0.5)))
         lines.append("- " + localizer.format(.reportWork, toolCalls, sessions, projects))
         if !agents.isEmpty {
             lines

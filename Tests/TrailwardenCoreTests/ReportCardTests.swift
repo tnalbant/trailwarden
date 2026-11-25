@@ -112,6 +112,17 @@ final class ReportCardTests: XCTestCase {
         }
     }
 
+    func testTheAllTimeSummaryNamesNoNumberOfDays() {
+        var card = ReportCard.build(
+            from: sample, since: Date(timeIntervalSince1970: 0), until: base.addingTimeInterval(30 * 86400))
+        card.isAllTime = true
+        for language in AppLanguage.translated {
+            let title = card.shareableSummary(localizer: Localizer(language: language))
+                .components(separatedBy: "\n").first ?? ""
+            XCTAssertNil(title.rangeOfCharacter(from: .decimalDigits), "\(language.rawValue): \(title)")
+        }
+    }
+
     func testEmptyWindow() {
         let card = ReportCard.build(from: [], since: base, until: base)
         XCTAssertTrue(card.isEmpty)

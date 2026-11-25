@@ -101,7 +101,8 @@ public enum UIString: String, CaseIterable, Sendable {
     // Report card
     case windowReport, reportTitle, reportWork, reportCommands, reportEdits, reportReads, reportFilesChanged
     case reportWorthALook, reportNoFindings, reportByAgent, reportHotFiles, reportRules, reportCopySummary
-    case reportSummaryHint, reportEmpty, reportShareTitle, reportShareFiles, reportShareFindings
+    case reportSummaryHint, reportEmpty, reportShareTitle, reportShareTitleAll, reportShareFiles,
+         reportShareFindings
     case reportShareFooter, reportOpen
     // File history in the detail pane
     case whoTouched, whoNone
@@ -528,6 +529,7 @@ public enum UITranslations {
         .insightsTab: "Insights",
         .sessionsTab: "Sessions",
         .reportTitleAll: "Your agents, all time",
-        .usageSummaryAll: "All time · %@ tokens · %@"
+        .usageSummaryAll: "All time · %@ tokens · %@",
+        .reportShareTitleAll: "My coding agents, all time"
     ]
 }

@@ -396,6 +396,7 @@ extension UITranslations {
         .insightsTab: "Aperçu",
         .sessionsTab: "Sessions",
         .reportTitleAll: "Vos agents, depuis toujours",
-        .usageSummaryAll: "Depuis toujours · %@ tokens · %@"
+        .usageSummaryAll: "Depuis toujours · %@ tokens · %@",
+        .reportShareTitleAll: "Mes agents de code, depuis toujours"
     ]
 }

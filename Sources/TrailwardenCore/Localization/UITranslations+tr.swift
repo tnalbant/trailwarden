@@ -396,6 +396,7 @@ extension UITranslations {
         .insightsTab: "İçgörüler",
         .sessionsTab: "Oturumlar",
         .reportTitleAll: "Ajanların, tüm zamanlar",
-        .usageSummaryAll: "Tüm zamanlar · %@ token · %@"
+        .usageSummaryAll: "Tüm zamanlar · %@ token · %@",
+        .reportShareTitleAll: "Kodlama ajanlarım, tüm zamanlar"
     ]
 }

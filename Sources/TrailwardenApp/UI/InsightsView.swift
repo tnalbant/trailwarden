@@ -114,10 +114,13 @@ struct InsightsView: View {
     private func load() async {
         let url = model.databaseURL
         let span = period.rawValue
+        let wanted = period
+        let allTime = wanted == .all
         let loaded = await Task.detached(priority: .userInitiated) { () -> ReportCard? in
             guard let store = try? EventStore(url: url) else { return nil }
-            return try? ReportCard.build(from: store, days: span)
+            return try? ReportCard.build(from: store, days: span, allTime: allTime)
         }.value
+        guard period == wanted else { return }
         card = loaded ?? ReportCard(since: Date(), until: Date())
     }
 
