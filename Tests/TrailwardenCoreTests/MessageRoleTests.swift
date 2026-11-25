@@ -108,6 +108,51 @@ final class MessageRoleTests: XCTestCase {
         XCTAssertEqual(roles(events), [nil, .user, .assistant])
     }
 
+    /// Harness text the agent writes as a user line (an interruption marker,
+    /// local command output, an injected reminder) is not a prompt. A slash
+    /// command the person typed still is. Claude Code 2.0 transcript shapes.
+    func testClaudeHarnessUserLinesCarryNoRole() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("claude-harness-\(UUID().uuidString).jsonl")
+        cleanup.append(url)
+        let base = #""sessionId":"sess-harness","cwd":"/tmp/demo","timestamp":"2026-11-14T09:00:0"#
+        func user(_ second: Int, _ content: String) -> String {
+            "{\"type\":\"user\",\(base)\(second).000Z\",\"message\":{\"role\":\"user\",\"content\":\(content)}}"
+        }
+        let lines = [
+            user(1, #""[Request interrupted by user for tool use]""#),
+            user(2, #""<local-command-stdout>done</local-command-stdout>""#),
+            user(3, #"[{"type":"text","text":"<system-reminder>be brief</system-reminder>"}]"#),
+            user(4, #""<command-name>/review</command-name>\n<command-message>review</command-message>""#),
+            user(5, #"[{"type":"text","text":"fix it"}]"#),
+            user(6, #"[{"type":"text","text":"[Request interrupted by user]"}]"#)
+        ]
+        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        let events = try ClaudeCodeParser().parse(file: url).events
+        XCTAssertEqual(roles(events), [nil, nil, nil, .user, .user, nil])
+    }
+
+    /// Codex rollouts (0.4x) put the environment, the user instructions and
+    /// the AGENTS.md text in user messages before the real prompt.
+    func testCodexHarnessUserMessagesCarryNoRole() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rollout-2026-11-14T09-00-00-3f2a1c8e-7b4d-4a11-9c2e-1f0b6d5a8e36.jsonl")
+        cleanup.append(url)
+        func user(_ second: Int, _ text: String) -> String {
+            "{\"timestamp\":\"2026-11-14T09:00:0\(second).000Z\",\"type\":\"response_item\",\"payload\":"
+                + "{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"\(text)\"}]}}"
+        }
+        let lines = [
+            user(1, "<environment_context>\\n  <cwd>/Users/demo/dev/app</cwd>\\n</environment_context>"),
+            user(2, "<user_instructions>be careful</user_instructions>"),
+            user(3, "# AGENTS.md instructions for /Users/demo/dev/app\\n\\nRun tests."),
+            user(4, "do the thing")
+        ]
+        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        let events = try CodexParser().parse(file: url).events
+        XCTAssertEqual(roles(events), [nil, nil, nil, .user])
+    }
+
     func testGeminiRoles() throws {
         let events = try GeminiCLIParser()
             .parse(file: fixture("gemini/session-2026-06-02T17-32-test.json")).events

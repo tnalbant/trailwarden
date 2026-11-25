@@ -142,9 +142,11 @@ public struct CodexParser: AgentParser {
                             collector.firstMessage(text, session: sessionId)
                         }
                         // A missing role is an assistant message; "system", "tool"
-                        // and the like are neither side of the conversation.
+                        // and the like are neither side of the conversation, and
+                        // neither is the environment or AGENTS.md text Codex
+                        // sends as a user message.
                         let messageRole: MessageRole? = switch role {
-                        case "user": .user
+                        case "user": SessionTitle.isHarnessText(text) ? nil : .user
                         case "assistant": .assistant
                         default: nil
                         }

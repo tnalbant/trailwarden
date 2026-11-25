@@ -29,6 +29,19 @@ public struct SessionTitle: Sendable, Equatable {
         "<ide_", "<user-prompt-submit-hook", "caveat:", "# agents.md", "[request interrupted"
     ]
 
+    /// A user line the harness wrote (an interruption marker, local command
+    /// output, an injected reminder or instructions): stored without a role so
+    /// it never becomes a prompt. A slash command (`<command-name>` and its
+    /// siblings) is something the person typed and stays a prompt.
+    static func isHarnessText(_ raw: String?) -> Bool {
+        guard let first = raw?.split(whereSeparator: \.isNewline)
+            .lazy.map({ $0.trimmingCharacters(in: .whitespaces) })
+            .first(where: { !$0.isEmpty })
+        else { return false }
+        let lowered = first.lowercased()
+        return boilerplatePrefixes.contains { $0 != "<command-" && lowered.hasPrefix($0) }
+    }
+
     /// First non-empty line, whitespace collapsed, redacted, cut on a word
     /// boundary. `nil` when nothing readable is left, or the text is wrapper
     /// boilerplate rather than something the user wrote.

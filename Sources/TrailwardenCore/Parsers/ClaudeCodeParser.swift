@@ -137,13 +137,17 @@ public struct ClaudeCodeParser: AgentParser {
                         usage: usage, line: lineNumber, ts: timestamp,
                         sessionId: sessionId, cwd: cwd, gitBranch: gitBranch)
                 }
+                func textRole(_ text: String?) -> MessageRole? {
+                    role == .user && SessionTitle.isHarnessText(text) ? nil : role
+                }
                 if let text = message["content"] as? String {
-                    add(.message, preview: text, role: role)
+                    add(.message, preview: text, role: textRole(text))
                 } else if let blocks = message["content"] as? [[String: Any]] {
                     for block in blocks {
                         switch block["type"] as? String {
                         case "text":
-                            add(.message, preview: block["text"] as? String, role: role)
+                            let text = block["text"] as? String
+                            add(.message, preview: text, role: textRole(text))
                         case "thinking":
                             add(.reasoning, preview: block["thinking"] as? String)
                         case "tool_use":
