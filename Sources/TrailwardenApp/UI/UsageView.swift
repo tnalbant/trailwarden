@@ -242,6 +242,7 @@ struct UsageView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L(.noteTitle))
+            .accessibilityHint(L(.noteHint))
             .help(L(.noteTitle))
             .popover(isPresented: $noteOpen, arrowEdge: .top) { notePopover }
             Spacer(minLength: 0)

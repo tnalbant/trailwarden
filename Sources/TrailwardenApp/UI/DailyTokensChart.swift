@@ -8,19 +8,41 @@ import TrailwardenCore
 /// The stacked daily token bars. Hovering a day marks it with a thin rule and
 /// shows that day's tokens per agent in a small callout.
 struct DailyTokensChart: View {
+    @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     let rows: [DailyAgentTokens]
     /// Days with any usage; sets how dense the date axis is.
     let dayCount: Int
     @State private var hoveredDay: Date?
     @State private var calloutSize = CGSize.zero
+    /// Derived from `rows` once per change, not on every pointer move.
+    @State private var derived = Derived()
 
-    private var agentsPresent: [Agent] {
-        Agent.allCases.filter { agent in rows.contains { $0.agent == agent && $0.tokens > 0 } }
+    init(rows: [DailyAgentTokens], dayCount: Int) {
+        self.rows = rows
+        self.dayCount = dayCount
+        _derived = State(initialValue: Derived(rows))
     }
 
-    /// Start of each day that has data, oldest first.
+    private struct Derived {
+        var agents: [Agent] = []
+        var days: [Date] = []
+        var byDay: [Date: [DailyAgentTokens]] = [:]
+
+        init() {}
+
+        init(_ rows: [DailyAgentTokens]) {
+            agents = Agent.allCases.filter { agent in rows.contains { $0.agent == agent && $0.tokens > 0 } }
+            byDay = Dictionary(grouping: rows.filter { $0.tokens > 0 }, by: \.day)
+            days = byDay.keys.sorted()
+        }
+    }
+
+    private var agentsPresent: [Agent] {
+        derived.agents
+    }
+
     private var days: [Date] {
-        Array(Set(rows.map(\.day))).sorted()
+        derived.days
     }
 
     var body: some View {
@@ -70,6 +92,10 @@ struct DailyTokensChart: View {
             }
         }
         .frame(height: 170)
+        .onChange(of: rows) { _, new in
+            hoveredDay = nil
+            derived = Derived(new)
+        }
     }
 
     private func nearestDay(at point: CGPoint, geometry: GeometryProxy, proxy: ChartProxy) -> Date? {
@@ -100,7 +126,9 @@ struct DailyTokensChart: View {
             callout(for: day)
                 .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { calloutSize = $0 })
                 .position(
-                    x: flip ? x - 6 - calloutSize.width / 2 : x + 6 + calloutSize.width / 2,
+                    x: flip
+                        ? max(x - 6 - calloutSize.width / 2, calloutSize.width / 2)
+                        : x + 6 + calloutSize.width / 2,
                     y: min(max(frame.minY + calloutSize.height / 2, 0), frame.midY))
                 .allowsHitTesting(false)
         }
@@ -111,7 +139,7 @@ struct DailyTokensChart: View {
     }
 
     private func callout(for day: Date) -> some View {
-        let perAgent = rows.filter { $0.day == day && $0.tokens > 0 }
+        let perAgent = (derived.byDay[day] ?? [])
             .sorted {
                 Agent.allCases.firstIndex(of: $0.agent) ?? 0 < Agent.allCases.firstIndex(of: $1.agent) ?? 0
             }

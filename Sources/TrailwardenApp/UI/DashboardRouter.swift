@@ -78,6 +78,8 @@ final class DashboardRouter: ObservableObject {
     }
 
     func show(_ tab: DashboardTab) {
+        // Any other way into a tab starts it unfiltered; `showInbox` sets it after.
+        inboxSeverity = nil
         self.tab = tab
         requests += 1
     }

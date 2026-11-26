@@ -40,7 +40,7 @@ struct InboxView: View {
                     Hairline()
                 }
                 if shownFindings.isEmpty {
-                    Text(L(.inboxEmpty))
+                    Text(router.inboxSeverity.map(filteredEmptyText) ?? L(.inboxEmpty))
                         .font(Tokens.Typography.font(.body))
                         .foregroundStyle(Tokens.Palette.secondary)
                         .padding(.horizontal, Tokens.Metrics.gutter)
@@ -67,6 +67,10 @@ struct InboxView: View {
     private var shownFindings: [InboxFinding] {
         guard let severity = router.inboxSeverity else { return model.findings }
         return model.findings.filter { $0.severity == severity }
+    }
+
+    private func filteredEmptyText(_ severity: Severity) -> String {
+        severity == .critical ? L(.inboxEmptyCritical) : L(.inboxEmptyWarning)
     }
 
     private func severityFilterBar(_ severity: Severity) -> some View {

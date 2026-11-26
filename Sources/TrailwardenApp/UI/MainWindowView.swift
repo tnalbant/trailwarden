@@ -97,6 +97,7 @@ struct MainWindowView: View {
         }
         .onChange(of: model.inboxRequested) { _, _ in
             inbox.reload()
+            router.inboxSeverity = nil
             router.tab = .inbox
         }
         .onChange(of: router.tab) { _, tab in
