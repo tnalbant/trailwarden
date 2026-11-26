@@ -47,4 +47,16 @@ final class FormatCensusTests: XCTestCase {
         XCTAssertEqual(census["key=<other>"], 1)
         XCTAssertFalse(FormatCensus.text(census).contains("secret"))
     }
+
+    func testCompressedTranscriptsAreCountedLikePlainOnes() {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures")
+        let name = "rollout-2026-11-14T09-00-00-3f2a1c8e-7b4d-4a11-9c2e-1f0b6d5a8e33.jsonl"
+        let plain = FormatCensus.census(of: [folder.appendingPathComponent("codex/\(name)")], agent: .codex)
+        let compressed = FormatCensus.census(
+            of: [folder.appendingPathComponent("zstd/\(name).zst")],
+            agent: .codex)
+        XCTAssertFalse(plain.isEmpty)
+        XCTAssertEqual(compressed, plain)
+    }
 }

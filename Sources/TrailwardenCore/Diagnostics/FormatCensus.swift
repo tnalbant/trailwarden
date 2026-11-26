@@ -10,6 +10,13 @@ public enum FormatCensus {
     public static func census(of files: [URL], agent _: Agent) -> [String: Int] {
         var counts: [String: Int] = [:]
         for file in files {
+            if file.pathExtension == "zst" {
+                // Codex compresses older rollouts; read them as the parser does.
+                try? JSONLReader.forEachLine(at: file) { _, line in
+                    record(Data(line.utf8), into: &counts)
+                }
+                continue
+            }
             guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { continue }
             if file.pathExtension == "jsonl" {
                 for line in data.split(separator: UInt8(ascii: "\n")) {
