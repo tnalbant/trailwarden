@@ -40,15 +40,13 @@ struct InsightsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
-                InsightsDonuts(model: model, card: card)
-                Hairline()
                 if let card {
                     if card.isEmpty {
                         Text(L(.reportEmpty))
                             .font(Tokens.Typography.font(.body))
                             .foregroundStyle(Tokens.Palette.secondary)
                     } else {
-                        ReportSummarySection(model: model, card: card)
+                        ReportSummarySection(model: model, card: card, showDonuts: true)
                         Hairline()
                     }
                 } else {

@@ -12,6 +12,8 @@ struct ReportSummarySection: View {
     @Environment(\.openWindow) private var openWindow
     @EnvironmentObject private var router: DashboardRouter
     let card: ReportCard
+    /// The Insights tab puts its donut charts between the agents row and the findings.
+    var showDonuts = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -24,6 +26,10 @@ struct ReportSummarySection: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Hairline()
+            if showDonuts {
+                InsightsDonuts(model: model, card: card)
+                Hairline()
+            }
             findings(card)
         }
     }

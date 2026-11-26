@@ -54,16 +54,9 @@ struct UsageView: View {
         }.value
     }
 
-    /// One colour per agent from the paper-and-ink palette; the legend names them.
-    static let agentColors: [Color] = [
-        Tokens.Palette.accent, Tokens.Palette.ink, Tokens.Palette.secondary, Tokens.Palette.tertiary,
-        Tokens.Palette.diffHeader, Tokens.Palette.diffAddition, Tokens.Palette.diffRemoval
-    ]
-
-    /// The colour an agent has in every chart: its place in `Agent.allCases`.
+    /// The colour an agent has in every chart.
     static func color(for agent: Agent) -> Color {
-        let index = Agent.allCases.firstIndex(of: agent) ?? 0
-        return agentColors[index % agentColors.count]
+        Tokens.Palette.agent(agent)
     }
 
     private var summary: some View {
@@ -103,7 +96,7 @@ struct UsageView: View {
                 }
                 .chartForegroundStyleScale(
                     domain: Agent.allCases.map(EventFormatting.agentLabel),
-                    range: Self.agentColors)
+                    range: Agent.allCases.map(Tokens.Palette.agent))
                 .chartXAxis {
                     AxisMarks(values: .stride(by: .day, count: max(2, model.dailyUsage.count / 4))) { _ in
                         AxisGridLine().foregroundStyle(Tokens.Palette.hairline)

@@ -39,6 +39,28 @@ enum Tokens {
             }
         })
 
+        /// One clearly different hue per agent, calm like the rest of the palette;
+        /// Claude keeps the terracotta accent. Shared by every chart that names agents.
+        static func agent(_ agent: Agent) -> Color {
+            switch agent {
+            case .claudeCode: accent
+            case .codex: dynamic(light: hex(0x2F7F86), dark: hex(0x5CB8BF))
+            case .opencode: dynamic(light: hex(0x3E63B8), dark: hex(0x7B9CE8))
+            case .gemini: dynamic(light: hex(0x7A58B0), dark: hex(0xB394E0))
+            case .hermes: dynamic(light: hex(0x5F8A2E), dark: hex(0xA0C46A))
+            case .cursor: dynamic(light: hex(0xB8861A), dark: hex(0xE6C253))
+            case .copilot: dynamic(light: hex(0xB5476B), dark: hex(0xE08AA8))
+            }
+        }
+
+        private static func hex(_ value: UInt32) -> NSColor {
+            NSColor(
+                srgbRed: CGFloat((value >> 16) & 0xFF) / 255,
+                green: CGFloat((value >> 8) & 0xFF) / 255,
+                blue: CGFloat(value & 0xFF) / 255,
+                alpha: 1)
+        }
+
         static func severity(_ severity: Severity) -> Color {
             switch severity {
             case .critical: color(.severityCritical)
@@ -129,14 +151,19 @@ struct Hairline: View {
 struct SectionLabel: View {
     let text: String
     var trailing: String?
+    var centered = false
 
-    init(text: String, trailing: String? = nil) {
+    init(text: String, trailing: String? = nil, centered: Bool = false) {
         self.text = text
         self.trailing = trailing
+        self.centered = centered
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if centered {
+                Spacer(minLength: 0)
+            }
             Text(text.uppercased())
                 .font(Tokens.Typography.font(.label))
                 .kerning(0.7)

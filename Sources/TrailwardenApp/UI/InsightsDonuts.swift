@@ -127,14 +127,15 @@ private struct DonutCard: View {
     let value: (Double) -> String
     let empty: String
     let isLoading: Bool
+    @State private var hovered: String?
 
     private var sum: Double {
         slices.reduce(0) { $0 + $1.value }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: title)
+        VStack(alignment: .center, spacing: 8) {
+            SectionLabel(text: title, centered: true)
                 .accessibilityHidden(true)
             if slices.isEmpty {
                 if isLoading {
@@ -148,7 +149,7 @@ private struct DonutCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .center, spacing: 10) {
                     chart
                     legend
                 }
@@ -157,7 +158,7 @@ private struct DonutCard: View {
                 .accessibilityValue(spoken)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 
     private var chart: some View {
@@ -165,20 +166,76 @@ private struct DonutCard: View {
             SectorMark(
                 angle: .value(title, slice.value),
                 innerRadius: .ratio(0.6),
+                outerRadius: .ratio(hovered == slice.id ? 1.0 : 0.9),
                 angularInset: 1.5)
                 .foregroundStyle(slice.color)
         }
         .chartLegend(.hidden)
-        .frame(height: 130)
-        .frame(maxWidth: .infinity)
-        .overlay {
-            Text(total(sum))
-                .font(Tokens.Typography.font(.code, weight: .semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(width: 130 * 0.6 * 0.85)
+        .animation(.easeOut(duration: 0.15), value: hovered)
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case let .active(point):
+                            hovered = slice(at: point, in: geometry, proxy: proxy)
+                        case .ended:
+                            hovered = nil
+                        }
+                    }
+            }
         }
+        .frame(width: 130, height: 130)
+        .overlay { hole }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// The total, or the hovered slice's name and share.
+    private var hole: some View {
+        VStack(spacing: 1) {
+            if let slice = slices.first(where: { $0.id == hovered }) {
+                Text(slice.name)
+                    .font(Tokens.Typography.font(.callout, weight: .medium))
+                Text(share(slice.value))
+                    .font(Tokens.Typography.font(.code, weight: .semibold))
+                    .monospacedDigit()
+            } else {
+                Text(total(sum))
+                    .font(Tokens.Typography.font(.code, weight: .semibold))
+                    .monospacedDigit()
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .frame(width: 130 * 0.6 * 0.85)
+        .allowsHitTesting(false)
+    }
+
+    /// Which slice the pointer is over: the ring starts at twelve o'clock and
+    /// runs clockwise, so the angle maps onto the cumulative values.
+    private func slice(at point: CGPoint, in geometry: GeometryProxy, proxy: ChartProxy) -> String? {
+        guard sum > 0, let plot = proxy.plotFrame else { return nil }
+        let frame = geometry[plot]
+        let centre = CGPoint(x: frame.midX, y: frame.midY)
+        let dx = point.x - centre.x
+        let dy = point.y - centre.y
+        let radius = min(frame.width, frame.height) / 2
+        let distance = (dx * dx + dy * dy).squareRoot()
+        guard distance <= radius, distance >= radius * 0.5 else { return nil }
+        var angle = atan2(dx, -dy)
+        if angle < 0 {
+            angle += 2 * .pi
+        }
+        let target = angle / (2 * .pi) * sum
+        var running = 0.0
+        for slice in slices {
+            running += slice.value
+            if target <= running {
+                return slice.id
+            }
+        }
+        return slices.last?.id
     }
 
     private var legend: some View {
@@ -189,13 +246,16 @@ private struct DonutCard: View {
                         .fill(slice.color)
                         .frame(width: 7, height: 7)
                     Text(slice.name)
-                        .font(Tokens.Typography.font(.callout))
+                        .font(Tokens.Typography.font(
+                            .callout,
+                            weight: hovered == slice.id ? .semibold : .regular))
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
                     Text(value(slice.value))
                         .font(Tokens.Typography.font(.codeSmall))
                         .fixedSize()
+                        .frame(minWidth: Tokens.Metrics.scaled(48), alignment: .trailing)
                     Text(share(slice.value))
                         .font(Tokens.Typography.font(.codeSmall))
                         .foregroundStyle(Tokens.Palette.secondary)
@@ -204,6 +264,7 @@ private struct DonutCard: View {
                 }
             }
         }
+        .frame(maxWidth: Tokens.Metrics.scaled(240))
     }
 
     private func share(_ amount: Double) -> String {
