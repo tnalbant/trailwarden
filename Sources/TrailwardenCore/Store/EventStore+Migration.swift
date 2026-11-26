@@ -14,11 +14,26 @@ extension EventStore {
         // file already in WAL mode.
         try database.execute("PRAGMA journal_mode = WAL")
         try database.execute("PRAGMA synchronous = NORMAL")
-        guard try userVersion() < Self.schemaVersion else { return }
+        guard try userVersion() < Self.schemaVersion || needsClaudeShapesReread() else { return }
         try database.transaction {
-            guard try userVersion() < Self.schemaVersion else { return }
-            try createOrUpgradeSchema()
-            try database.execute("PRAGMA user_version = \(Self.schemaVersion)")
+            if try userVersion() < Self.schemaVersion {
+                try createOrUpgradeSchema()
+                try database.execute("PRAGMA user_version = \(Self.schemaVersion)")
+                // The schema steps already reread every source.
+                try setMetaValue("1", for: Self.claudeShapesRereadKey)
+            } else if try needsClaudeShapesReread() {
+                try requestFullReread()
+                try setMetaValue("1", for: Self.claudeShapesRereadKey)
+            }
         }
+    }
+
+    /// Indexes already at schema 11 were read before the parsers learned
+    /// Claude Code's `permissionMode` on user records and `quotaLimits`; this
+    /// `meta` key marks the one extra reread that picks those up.
+    static let claudeShapesRereadKey = "reread.claude-shapes-0.5"
+
+    func needsClaudeShapesReread() throws -> Bool {
+        try metaValue(Self.claudeShapesRereadKey) == nil
     }
 }

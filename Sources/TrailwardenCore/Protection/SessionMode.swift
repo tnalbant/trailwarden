@@ -26,12 +26,12 @@ public enum SessionMode: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    /// Claude Code's `permissionMode` (`permission-mode` and `mode` records).
+    /// Claude Code's `permissionMode` (`permissionMode` on user records, `permission-mode` records).
     /// Values this version does not know give `nil`.
     public static func from(claude permissionMode: String) -> SessionMode? {
         switch permissionMode {
         case "bypassPermissions": .unattended
-        case "acceptEdits": .auto
+        case "acceptEdits", "auto": .auto
         case "plan", "default": .default
         default: nil
         }

@@ -54,6 +54,21 @@ final class QuotaTests: XCTestCase {
         XCTAssertNil(result.quota[1].usedPercent)
     }
 
+    /// Claude Code 2.1.x: a limit hit is an assistant record with a structured
+    /// `quotaLimits` object (`status` "rejected", `rateLimitType`, `resetsAt`).
+    func testClaudeStructuredQuotaLimits() throws {
+        let result = try ClaudeCodeParser().parse(file: fixture("claude/quota-limits.jsonl"))
+        // "allowed" is not a hit; `usageLimitNote` text is never read.
+        XCTAssertEqual(result.quota.count, 2)
+        XCTAssertTrue(result.quota.allSatisfy {
+            $0.window == .limit && $0.source == .claudeLimitMessage && $0.agent == .claudeCode
+                && $0.sessionID == "sess-quota"
+        })
+        XCTAssertEqual(result.quota[0].resetsAt, Date(timeIntervalSince1970: 1_795_600_000))
+        // Milliseconds are told from seconds.
+        XCTAssertEqual(result.quota[1].resetsAt, Date(timeIntervalSince1970: 1_795_600_000))
+    }
+
     func testLimitMessageWithoutResetTimeStillCounts() {
         let sample = ClaudeLimitMessage.sample(
             text: "Claude usage limit reached", ts: date("2026-11-25T08:00:00Z"), sessionID: "s")

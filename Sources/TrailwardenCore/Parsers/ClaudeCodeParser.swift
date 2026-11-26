@@ -118,6 +118,17 @@ public struct ClaudeCodeParser: AgentParser {
                         diff: diff))
             }
 
+            // A session's mode, noted when it changes: Claude Code 2.1.x writes
+            // `permissionMode` on `user` records, older builds on `permission-mode`.
+            func noteMode(_ value: String) {
+                guard !sessionId.isEmpty, let known = SessionMode.from(claude: value),
+                      modes.last?.sessionID != sessionId || modes.last?.mode != known else { return }
+                modes.append(SessionModeSample(sessionID: sessionId, mode: known))
+            }
+            if let value = object["permissionMode"] as? String {
+                noteMode(value)
+            }
+
             switch type {
             case "user", "assistant":
                 guard let message = object["message"] as? [String: Any] else { return }
@@ -192,17 +203,13 @@ public struct ClaudeCodeParser: AgentParser {
             case "permission-mode":
                 if let mode = object["permissionMode"] as? String {
                     add(.permission, preview: "permission mode: \(mode)")
-                    if !sessionId.isEmpty, let known = SessionMode.from(claude: mode) {
-                        modes.append(SessionModeSample(sessionID: sessionId, mode: known))
-                    }
                 }
 
             case "mode":
-                if let mode = object["mode"] as? String {
+                // `mode: "normal"` is an editor mode, not a permission mode.
+                if let mode = object["mode"] as? String, SessionMode.from(claude: mode) != nil {
                     add(.permission, preview: "mode: \(mode)")
-                    if !sessionId.isEmpty, let known = SessionMode.from(claude: mode) {
-                        modes.append(SessionModeSample(sessionID: sessionId, mode: known))
-                    }
+                    noteMode(mode)
                 }
 
             default:

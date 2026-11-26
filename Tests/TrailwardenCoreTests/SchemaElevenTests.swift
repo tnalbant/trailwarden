@@ -149,4 +149,32 @@ final class SchemaElevenTests: XCTestCase {
         XCTAssertEqual(report.filesParsed, 0, "a second launch does not read again")
         XCTAssertEqual(report.filesUnchanged, 1)
     }
+
+    private func rereadCount(_ store: EventStore) throws -> Int {
+        try count(store, "SELECT COUNT(*) FROM rereads")
+    }
+
+    private func clearRereads(_ store: EventStore) throws {
+        try run(store, "DELETE FROM rereads")
+    }
+
+    /// An index already at 11 and fully read before the Claude shape fixes
+    /// gets one more reread; a second open does not.
+    func testClaudeShapesRereadRunsOnceOnAnUpgradedIndex() throws {
+        let url = temporaryDirectory.appendingPathComponent("v11.sqlite")
+        let first = try EventStore(url: url)
+        // A fresh index sets the key without a second reread of its own.
+        XCTAssertNotNil(try first.metaValue("reread.claude-shapes-0.5"))
+        try run(first, "DELETE FROM meta WHERE key = 'reread.claude-shapes-0.5'")
+        try clearRereads(first)
+
+        let second = try EventStore(url: url)
+        XCTAssertEqual(try second.schemaVersion(), 11)
+        XCTAssertGreaterThan(try rereadCount(second), 0)
+        XCTAssertNotNil(try second.metaValue("reread.claude-shapes-0.5"))
+
+        try clearRereads(second)
+        let third = try EventStore(url: url)
+        XCTAssertEqual(try rereadCount(third), 0)
+    }
 }

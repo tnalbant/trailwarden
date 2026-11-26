@@ -1,0 +1,3 @@
+{"type": "user", "sessionId": "sess-mode-2", "timestamp": "2026-11-26T09:00:00.000Z", "cwd": "/Users/demo/dev/demo", "permissionMode": "auto", "message": {"role": "user", "content": "hello"}}
+{"type": "mode", "sessionId": "sess-mode-2", "mode": "normal"}
+{"type": "user", "sessionId": "sess-mode-2", "timestamp": "2026-11-26T09:01:00.000Z", "cwd": "/Users/demo/dev/demo", "message": {"role": "user", "content": "no mode here"}}

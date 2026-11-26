@@ -99,12 +99,38 @@ enum ClaudeLimitMessage {
     /// The sample for one line of a Claude Code transcript, or `nil`.
     static func sample(object: [String: Any], type: String, ts: Date, sessionID: String) -> QuotaSample? {
         guard type == "assistant" || type == "system" else { return nil }
+        if let structured = structuredSample(object: object, ts: ts, sessionID: sessionID) {
+            return structured
+        }
         for text in texts(object: object, type: type) {
             if let found = sample(text: text, ts: ts, sessionID: sessionID) {
                 return found
             }
         }
         return nil
+    }
+
+    /// Claude Code 2.1.x: `quotaLimits` with `status` "rejected" and `resetsAt`
+    /// (unix seconds, or milliseconds).
+    private static func structuredSample(object: [String: Any], ts: Date, sessionID: String) -> QuotaSample? {
+        guard let limits = object["quotaLimits"] as? [String: Any],
+              limits["status"] as? String == "rejected" else { return nil }
+        var resets: Date?
+        if let raw = limits["resetsAt"] as? NSNumber, !(limits["resetsAt"] is Bool), raw.doubleValue.isFinite,
+           raw.doubleValue > 0
+        {
+            let value = raw.doubleValue
+            resets = Date(timeIntervalSince1970: value > 1e12 ? value / 1000 : value)
+        }
+        return QuotaSample(
+            agent: .claudeCode,
+            sessionID: sessionID.isEmpty ? nil : sessionID,
+            ts: ts,
+            window: .limit,
+            usedPercent: nil,
+            windowMinutes: nil,
+            resetsAt: resets,
+            source: .claudeLimitMessage)
     }
 
     static func sample(text: String, ts: Date, sessionID: String) -> QuotaSample? {

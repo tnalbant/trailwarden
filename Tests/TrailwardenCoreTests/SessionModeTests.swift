@@ -36,6 +36,18 @@ final class SessionModeTests: XCTestCase {
         XCTAssertNil(SessionMode.from(claude: "someFutureMode"))
     }
 
+    func testClaudeAutoMapsToAuto() {
+        XCTAssertEqual(SessionMode.from(claude: "auto"), .auto)
+    }
+
+    /// Claude Code 2.1.x writes `permissionMode` on `user` records; `mode`
+    /// records carry `normal`, which is not a permission mode.
+    func testClaudePermissionModeOnUserRecords() throws {
+        let result = try ClaudeCodeParser().parse(file: fixture("modes/claude-user-records.jsonl"))
+        XCTAssertEqual(result.modes.map(\.mode), [.auto])
+        XCTAssertEqual(result.modes.first?.sessionID, "sess-mode-2")
+    }
+
     func testCodexMapping() {
         XCTAssertEqual(SessionMode.from(codexApproval: "never", sandbox: "danger-full-access"), .unattended)
         XCTAssertEqual(SessionMode.from(codexApproval: "never", sandbox: "workspace-write"), .sandbox)
