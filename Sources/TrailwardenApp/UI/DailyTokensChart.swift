@@ -59,7 +59,7 @@ struct DailyTokensChart: View {
         .chartXAxis {
             AxisMarks(values: .stride(by: .day, count: max(2, dayCount / 4))) { _ in
                 AxisGridLine().foregroundStyle(Tokens.Palette.hairline)
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated), centered: true)
+                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
                     .font(Tokens.Typography.font(.caption))
             }
         }
