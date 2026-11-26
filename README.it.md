@@ -23,7 +23,7 @@ predefinita). «Aggiorna prezzi» è una GET per il `prices.json` pubblico di qu
 repository, usato per la stima dei costi, fatta solo quando lo premi. La CI fallisce
 se compare un'API di rete in qualsiasi altro punto di `Sources/`.
 
-> Stato: **v0.5.0** — le tue protezioni verificate, modalità di sessione, cosa fare ora, un tema macOS, ricerca, ⌘K, turni, quota e costo, Analisi, 28 regole.
+> Stato: **v0.9.0** — ricerca in ogni messaggio e ⌘K, turni, le tue protezioni verificate, cosa fare ora, Analisi con grafici, quota e costo, un tema macOS, 28 regole.
 > Interfaccia in inglese (US), turco, tedesco, spagnolo, italiano e francese.
 
 ![Analisi](docs/screenshots/report-light.png)
@@ -65,8 +65,8 @@ quindi non compare nessun progetto reale.
 - **Ricerca** — ⌘K da qualsiasi scheda trova un messaggio in tutte le sessioni e mostra il passaggio con le tue parole evidenziate. Filtri: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) e «frasi tra virgolette». Riprendi copia il comando; Apri salta alla sessione.
 - **Turni** — una sessione si legge come «Tu: …», le azioni che sono seguite (modifiche, comandi, avvisi) e «Agente: …». Espandi un turno per vedere le sue azioni; il flusso grezzo è a un tocco.
 - **Modifiche** — ogni modifica è conservata come diff mascherato (al massimo 16 KB), con la richiesta che l'ha provocata; una sessione elenca i file che ha cambiato.
-- **Fuori dalla cartella del progetto** — LaunchAgents, crontab, file di avvio della shell, `~/.ssh`, `~/.aws`, impostazioni degli agenti, installazioni globali ed eliminazioni fuori dal progetto, nella sessione e in Analisi. Mai una notifica.
-- **La tua protezione ha funzionato?** — Trailwarden legge le liste di blocco che hai impostato (Claude Code `permissions.deny`, esclusioni di strumenti di Gemini CLI) e tiene un'istantanea mascherata di cosa era in vigore e quando. Se un agente ha eseguito qualcosa che la tua lista avrebbe dovuto fermare, "La tua protezione non ha funzionato" (R30) è critica e notifica di default; un'eccezione la silenzia, e una "Lista di blocco suggerita" è offerta come testo da copiare. Le protezioni sono solo lette, mai scritte. Codex non ha una lista di blocco, quindi non ha R30.
+- **Fatto fuori dal progetto** — LaunchAgents, crontab, file di avvio della shell, `~/.ssh`, `~/.aws`, impostazioni degli agenti, installazioni globali ed eliminazioni fuori dal progetto, nella sessione e in Analisi. Mai una notifica.
+- **La tua protezione ha funzionato?** — Trailwarden legge le liste di blocco che hai impostato (Claude Code `permissions.deny`, esclusioni di strumenti di Gemini CLI) e tiene un'istantanea mascherata di cosa era in vigore e quando. Se un agente ha eseguito qualcosa che la tua lista avrebbe dovuto fermare, "La tua protezione non ha funzionato" (R30) è critica e notifica di default; un'eccezione la silenzia, e "Puoi far bloccare questi a Claude Code" offre voci di blocco come testo da copiare, ciascuna con una casella; i comandi di uso quotidiano non vengono mai suggeriti. Le protezioni sono solo lette, mai scritte. Codex non ha una lista di blocco, quindi non ha R30.
 - **Modalità di sessione** — un badge mostra se una sessione è stata eseguita Senza supervisione, in una Sandbox o in Auto (la modalità abituale non ne mostra); Analisi indica la quota di sessioni con modalità nota eseguite senza supervisione.
 - **E ora?** — ogni rilevamento ha passi semplici per rimediare, alcuni con un comando da copiare. Trailwarden non li esegue mai.
 - **Sequenze** — un segreto letto e poi inviato a un host non locale, una raffica di eliminazioni, spostamenti ripetuti nello stesso posto: avvisi dentro una sessione, mai una notifica.
@@ -95,6 +95,7 @@ quindi non compare nessun progetto reale.
   per un intervallo di date (chiavi API, token, chiavi private e lunghi blob base64
   vengono mascherati; i percorsi della home sono abbreviati in `~`).
 - **Analisi**: il lavoro degli agenti in un periodo (7, 30, 90 giorni o Tutto) in una pagina: comandi, modifiche, file modificati, chi ha fatto il lavoro, i file più modificati e le segnalazioni che vale la pena guardare; «Copia riepilogo» ti dà solo conteggi e nomi delle regole, sicuri da incollare. Poi un grafico dei token impilato per agente, una ripartizione per agente e modello e un costo «equivalente API» per sessione e per progetto. È una stima, non una fattura: con un abbonamento gli stessi token costano altro. I prezzi sono inclusi, si aggiornano a mano e il prezzo che inserisci tu (o segni come gratuito) ha sempre la precedenza. Anche la quota arriva dalle trascrizioni ed è indicata come stimata: riempimento del limite di Codex e orario di reset, ed episodi di «limite di utilizzo raggiunto» di Claude Code. Se non c'è nulla da mostrare, resta nascosta.
+- **A colpo d'occhio**: Analisi mostra tre grafici (Token per agente, Costo ai prezzi API, Regole attivate), con il totale al centro e l'importo al passaggio del mouse, i token giornalieri per agente sempre al passaggio, le liste lunghe ripiegate dietro «Mostra tutto (N)», e i riquadri critici e avvisi aprono la posta filtrata su di essi.
 - **Riprendi**: il comando esatto per continuare da una sessione (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   tra virgolette e pronto da copiare.

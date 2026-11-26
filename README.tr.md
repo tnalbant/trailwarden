@@ -24,7 +24,7 @@ maliyet tahmini için bu depodaki herkese açık `prices.json` dosyasını çeke
 GET'tir ve yalnızca sen tıkladığında yapılır. `Sources/` altında başka herhangi bir
 yerde ağ API'si görünürse CI başarısız olur.
 
-> Durum: **v0.5.0** — korumaların denetimi, oturum modları, şimdi ne yapmalı, macOS teması, arama, ⌘K, turlar, kota ve maliyet, İçgörüler, 28 kural.
+> Durum: **v0.9.0** — her mesajda arama ve ⌘K, turlar, korumaların denetimi, şimdi ne yapmalı, grafikli İçgörüler, kota ve maliyet, macOS teması, 28 kural.
 > Arayüz İngilizce (ABD), Türkçe, Almanca, İspanyolca, İtalyanca ve Fransızca.
 
 ![İçgörüler](docs/screenshots/report-light.tr.png)
@@ -66,9 +66,9 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
 - **Arama** — Herhangi bir sekmede ⌘K, her oturumdaki mesajı bulur ve kelimelerin vurgulandığı pasajı gösterir. Filtreler: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) ve "tırnaklı ifadeler". Sürdür komutu kopyalar; Aç oturuma götürür.
 - **Turlar** — Bir oturum "Sen: …", ardından gelen eylemler (düzenlemeler, komutlar, uyarılar) ve "Ajan: …" olarak okunur. Eylemleri görmek için bir turu aç; ham akış tek dokunuş uzakta.
 - **Değişiklikler** — Her düzenleme maskelenmiş bir fark (diff) olarak saklanır (en fazla 16 KB), onu doğuran istekle birlikte; oturum değiştirdiği dosyaları listeler.
-- **Proje klasörünün dışı** — LaunchAgent'lar, crontab, kabuk başlangıç dosyaları, `~/.ssh`, `~/.aws`, ajan ayarları, genel kurulumlar ve proje dışındaki silmeler; oturumda ve İçgörüler'de. Bildirim göndermez.
-- **Korumanız işledi mi?** — Trailwarden koyduğun yasak listelerini okur (Claude Code `permissions.deny`, Gemini CLI araç dışlamaları) ve neyin ne zaman geçerli olduğunun maskelenmiş bir anlık görüntüsünü tutar. Bir ajan kendi yasak listenin durdurması gereken bir şeyi çalıştırdıysa "Korumanız işlemedi" (R30) kritik olur ve varsayılan olarak bildirim gönderir; bir izin bunu susturur, "Önerilen yasak listesi" ise kopyalanacak metin olarak sunulur. Korumalar yalnızca okunur, asla yazılmaz. Codex'in yasak listesi yoktur, bu yüzden R30 de yoktur.
-- **Oturum modları** — bir rozet, oturumun Gözetimsiz, Kum havuzu içinde ya da Otomatik çalıştığını gösterir (olağan modda rozet yoktur); İçgörüler, modu bilinen oturumların ne kadarının gözetimsiz çalıştığını söyler.
+- **Proje dışında yapılanlar** — LaunchAgent'lar, crontab, kabuk başlangıç dosyaları, `~/.ssh`, `~/.aws`, ajan ayarları, genel kurulumlar ve proje dışındaki silmeler; oturumda ve İçgörüler'de. Bildirim göndermez.
+- **Korumanız işledi mi?** — Trailwarden koyduğun yasak listelerini okur (Claude Code `permissions.deny`, Gemini CLI araç dışlamaları) ve neyin ne zaman geçerli olduğunun maskelenmiş bir anlık görüntüsünü tutar. Bir ajan kendi yasak listenin durdurması gereken bir şeyi çalıştırdıysa "Korumanız işlemedi" (R30) kritik olur ve varsayılan olarak bildirim gönderir; bir izin bunu susturur, "Claude Code'a engelletebileceklerin" ise kopyalanacak metin olarak sunulur; her girdinin bir onay kutusu vardır ve gündelik komutlar asla önerilmez. Korumalar yalnızca okunur, asla yazılmaz. Codex'in yasak listesi yoktur, bu yüzden R30 de yoktur.
+- **Oturum modları** — bir rozet, oturumun Gözetimsiz, Korumalı alanda ya da Otomatik çalıştığını gösterir (olağan modda rozet yoktur); İçgörüler, modu bilinen oturumların ne kadarının gözetimsiz çalıştığını söyler.
 - **Şimdi ne yapmalı?** — her bulgunun yanında toparlanmak için sade adımlar vardır, bazılarında kopyalanacak bir komut bulunur. Trailwarden bunları asla çalıştırmaz.
 - **Diziler** — bir sırrın okunup yerel olmayan bir sunucuya gönderilmesi, art arda çok sayıda silme, aynı yere tekrarlanan taşımalar: bir oturum içinde uyarıdır, asla bildirim değildir.
 - **Oturum bitti (varsayılan olarak kapalı)** — Ayarlar › Canlı bekçi › "Uzun bir oturum bitince haber ver": en az 30 dakika ve 50 eylem süren gözetimsiz bir oturum 10 dakika sessiz kalınca komutları, değişen dosyaları, uyarıları ve tahmini maliyetiyle tek bir not.
@@ -99,6 +99,7 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
   özel anahtarlar ve uzun base64 blokları maskelenir; ev dizini yolları `~` olarak
   kısaltılır).
 - **İçgörüler** — Bir dönemin (7, 30, 90 gün ya da Tümü) ajan işi tek sayfada: komutlar, düzenlemeler, değişen dosyalar, işi kimin yaptığı, en çok değişen dosyalar ve bakmaya değer bulgular; "Özeti kopyala" yalnızca sayıları ve kural adlarını verir, yapıştırması güvenlidir. Ardından ajana göre yığılmış token grafiği, model bazında ayrılmış ajan dökümü ve oturum ile proje başına "API karşılığı" maliyet. Bu bir fatura değil, tahmindir: abonelikte aynı token başka bir tutara denk gelir. Fiyatlar uygulamayla gelir, elle güncellenebilir ve senin girdiğin (ya da ücretsiz işaretlediğin) fiyat her zaman önceliklidir. Kota da transkriptlerden gelir ve tahmin diye etiketlenir: Codex hız sınırı doluluğu ve sıfırlanma zamanı, Claude Code "kullanım sınırına ulaşıldı" olayları. Gösterecek bir şey yoksa gizlenir.
+- **Bir bakışta** — İçgörüler üç grafik gösterir (Ajana göre token, API fiyatıyla maliyet, Kural tetiklenmeleri); toplam ortada durur, tutar üzerine gelince görünür, ajan başına günlük token da üzerine gelince görünür, uzun listeler "Tümünü göster (N)" düğmesinin arkasında katlanır, kritik ve uyarı kutuları Gelen kutusunu o seviyeye göre süzerek açar.
 - **Sürdürme** — Bir oturumdan devam etmek için tam komut (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   tırnaklanmış ve kopyalamaya hazır.

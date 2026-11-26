@@ -1,76 +1,70 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Trailwarden 0.5.0
+# Trailwarden 0.9.0
 
-Check that your protections held, and know what to do when they did not. This release tells you when an agent ran something your own deny list should have stopped, shows which sessions ran without approval, adds recovery steps to every rule, watches risky sequences inside a session, can tell you when a long unattended session finishes, and adds a macOS theme.
+Find what your agents did, check that your protections held, and see it at a glance: search across every message with ⌘K, sessions read as turns, quota and cost from the transcripts, a warning when an agent ran something your own deny list should have stopped, recovery steps for every rule, and an Insights tab with charts and plain wording.
 
 ## New
 
+### Find and understand
+
+- **Search finds messages.** The search box reads `agent:` `project:` `rule:` `since:` filters and "quoted phrases". `since:` takes `7d`, `2w`, `12h`, `today`, `yesterday` or a date like `2026-11-20`. Anything else with a colon is plain text. A result is one session with the matching passage, the matched words highlighted. File paths are searchable too.
+- **⌘K from anywhere.** A search palette on every tab and in the menu bar panel. Each row shows the title, the agent, the time and the passage. ↑/↓ move, ⏎ opens, ⌘⏎ copies the resume command, Esc closes; both actions are also offered to VoiceOver.
+- **Messages know who said them.** User and agent messages are told apart. Command caveats, interruption markers, local command output and injected text from Claude Code, and system and tool messages and the environment and AGENTS.md text from Codex, count as neither. A slash command you typed is still your prompt.
+- **A session read as turns.** "You: …", then "N actions" (edits, commands, warnings), then "Agent: …". Expand a turn to see its actions; step with the keyboard. The newest 3000 events load first, with "Load earlier". The raw stream is still one chip away.
+- **Edits are kept as diffs.** Claude Code (Edit, MultiEdit, Write), Gemini CLI, Copilot, Cursor and opencode edits are stored as unified diffs, redacted before they are compared, at most 16 KB each and marked "… (truncated)" when cut. Binary-looking content is stored as "binary content, N bytes". Codex keeps its `apply_patch` text.
+- **The request behind a change.** An event's detail shows what you asked and the agent's explanation above the diff, and lists the files the session changed.
+- **Done outside the project.** What a session did beyond its own folder: LaunchAgents and LaunchDaemons, crontab, shell startup files, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, agent settings files, global installs (`npm -g`, `pip --user`, `pipx`, `brew`, `gem`, `cargo`) and deletes outside the project (not in `/tmp`). Each command of a line counts on its own: `source ~/.zshrc && npm test` changes nothing outside. In Insights each kind has an icon and one plain sentence, secret-key folders and startup items come first, and a row opens to show the commands behind it (up to 20, each opening its session). It never notifies.
+- **Quota and cost, from transcripts, estimated.** Codex rate-limit fullness and reset time per window, Claude Code "usage limit reached" episodes and "hit the limit N times this week", and an approximate cost at API prices per session and per project. A menu bar line is available in Settings and off by default. With no quota records, the quota card and the panel line are hidden; the cost still shows. It is an estimate from what the transcripts say, not a bill.
+- **MCP: `search_sessions` and `session_summary`.** The server now has seven tools. `search_sessions` takes the same syntax and returns passages and the resume command; `session_summary` returns counts, changed files, findings and the resume command.
+- **Settings › For your agents.** The line that adds `trailwarden-mcp` to Claude Code (`claude mcp add --scope user …`, so it is there in every folder), Codex (`~/.codex/config.toml`) and Cursor (`~/.cursor/mcp.json`), with a Copy button. Trailwarden shows the text and never edits those files. It needs the CLI and MCP from Homebrew (`brew install trailwarden-cli`) unless they are bundled.
+
+### Check your protections
+
 - **"Your protection did not apply" (R30).** Trailwarden reads the deny lists you set (Claude Code `permissions.deny`, Gemini CLI tool exclusions) and keeps a redacted snapshot of what was in effect and when. If an agent ran something that list should have stopped, and the entry is known to have been in effect at that time, the finding is critical and notifies by default. A refused or failed call never counts; when in doubt, there is no finding. An allowance silences it. Codex has no deny list, so it has no R30.
-- **A suggested deny list.** Insights builds "Suggested deny list" from the critical command-rule findings (R1 to R28) of Claude Code in the chosen period: entries you can copy into your Claude Code settings. Trailwarden shows the text and never edits the file. To have the agent itself prevent such things, use its own sandbox or auto mode.
-- **Session modes.** A badge shows a session that ran Unattended, in a Sandbox or on Auto (the usual mode shows none). The strongest mode seen in the session wins. Insights says what share of sessions, among those with a known mode, ran unattended. Gemini CLI shows no mode yet.
+- **"You can have Claude Code block these."** Insights offers deny entries built from the critical command findings of Claude Code in the chosen period, each with a checkbox, what it blocks and how many findings it comes from; Copy copies only the ticked ones, and "How to add" says where they go. Everyday commands (`cat >`, `python3 -`, `git` alone and the like) are never suggested, a dangerous form is suggested instead of the whole tool (`git push --force`, not `git push`), and an entry that would also block normal use starts unticked with a note saying so. Claude Code matches entries by prefix, so `Bash(git push --force:*)` does not catch `git push origin main --force`. Trailwarden shows the text and never edits the file.
+- **Session modes.** A badge shows a session that ran Unattended, in a Sandbox or on Auto (the usual mode shows none). The strongest mode seen in the session wins. Insights says what share of sessions, among those with a known mode, ran without asking you, with an ⓘ that explains the modes. Gemini CLI shows no mode yet.
 - **"What now?" for every rule.** Each finding comes with plain steps to recover: git commands to run in the project folder, Time Machine snapshots, unloading a LaunchAgent (a LaunchDaemon says it needs administrator rights), rotating a leaked key. Some steps have a command with Copy. Trailwarden never runs them.
 - **Risky sequences.** R31: a secret was read, then a network command to a non-local host within 10 minutes. R32: 20 or more deletes or overwrites within 5 minutes. R33: 3 or more `mv` to the same target within 10 minutes. They warn and never notify.
 - **A note when a long session finishes (off by default).** Settings › Live guard › "Tell me when a long session finishes". When an unattended session of at least 30 minutes and 50 actions has been quiet for 10 minutes, you get one note: "<Agent> finished", with its commands, files changed, warnings and an estimated cost. Once per quiet period, never for a session you are watching, and only while the live guard runs.
+
+### See it at a glance
+
+- **Insights.** Report and Usage are one tab with one period picker: 7, 30, 90 days or All. The tabs are Inbox, Sessions, Insights and Rules (and Settings); ⌘1 to ⌘4.
+- **Three charts.** Tokens by agent, cost at API prices by agent, and rule hits by severity, above "Worth a look". The total stays in the middle; pointing at a slice enlarges it and names it with its amount in its own unit (tokens, dollars or hits). They sit side by side and stack in a narrow window or at a larger text size.
+- **Daily tokens on hover.** Pointing at a day shows its date, each agent's tokens and the day's total. The legend lists only the agents with data, in the same colours as the charts; each agent has its own colour.
+- **Long lists fold.** Lists such as By agent and By model show the first five rows and a "Show all (N)" button.
+- **Tiles open their list.** The critical and warning tiles open the Inbox filtered to that severity, with "Show all" to clear it.
+- **Numbers in your language.** Token counts and dollar amounts follow the app language ("3,3 Mr" and "153,6 Mn" in Turkish).
+- **Plain wording.** Rules › "Commands you silenced" says what an allowance is and how to make one. Checking past warnings against changed rules shows a progress bar and then "Last checked", and the manual re-check sits in a ⋯ menu. The pricing note sits behind an ⓘ, and "Copy summary" says on hover that the summary holds counts and rule names only.
 - **A macOS theme.** Settings › Appearance › Theme: Paper stays the default; macOS uses system colours and follows your accent colour and "Increase contrast". Serif headings stay with Paper.
 
 ## Changed
 
-- **The index moves to schema 11.** The first start after the update re-reads every transcript once, so existing sessions gain their mode. Review states, allowances, titles, quota samples, diffs and roles are kept. The migration runs in one transaction.
+- **The index moves to schema 11.** The first start after the update re-reads every transcript once, so existing sessions gain roles, diffs, quota, modes and the wider search index. Review states, allowances, titles, "Source deleted" marks, file findings, quota samples, diffs and roles are kept. The migration runs in one transaction. Transcripts already deleted cannot be re-read: their sessions stay, without the new fields.
+- **Insights opens faster.** Each period's card is kept and refreshed in the background, and each command is checked for outside-the-project effects once.
 - **Protections are read, never written.** Trailwarden opens agent settings read-only and stores redacted snapshots. A snapshot counts only between the time it was first seen and the time it was last confirmed unchanged; a deleted or unreadable file ends it.
+- **MCP returns message text.** `search_sessions` hands the calling agent short passages of your messages, redacted like everything else Trailwarden stores. Add the server only to agents you trust with that; see THREATMODEL.md.
+- **Parsers follow today's formats.** Claude Code's permission mode and quota records are read as they are written today, and `trailwarden doctor` counts Codex `.zst` transcripts.
+- **Quota rows follow retention.** They are pruned with the events they came from.
 - **The rule list stays at 28.** R29 to R33 are extra checks outside that catalogue.
 
 ## Before publishing, check on a Mac
 
 Release checklist. None of this can run in CI; go through it once on a real Mac before the release is published.
 
-- **Upgrade from 0.4.** Open a 0.4 database with 0.5.0. Decisions are kept, a second launch does not re-read, and the first launch on a large index does not hit "database is locked" when a second window or the CLI is open.
+- **Upgrade from 0.3.** Open a 0.3 database with 0.9.0. Review states and allowances are kept, search finds old messages, a second launch does not re-read, and the first launch on a large index does not hit "database is locked" when a second window or the CLI is open.
+- **`trailwarden doctor --formats` on real data.** A Codex `token_count` record carries `rate_limits` keys; the Codex `turn_context` `approval_policy` and sandbox fields; the Claude Code limit message and permission-mode record shapes, including newer modes such as "auto"; the Gemini CLI approval-mode key (the Gemini mode badge stays off until this is confirmed) and `toolCalls` `status` values; Cursor and opencode edit tool argument names (written from documentation, not from a real transcript); Claude Code `<command-name>` lines show as your prompt and `<local-command-stdout>` lines do not.
 - **Real protections are read correctly.** A real Claude Code `permissions.deny` and a Codex `config.toml` show up as expected.
-- **`trailwarden doctor --formats` on real data.** The Gemini CLI approval-mode key in settings and transcripts (the Gemini mode badge stays off until this is confirmed); the Codex `turn_context` `approval_policy` and sandbox fields; the Claude Code permission-mode record shape, including newer modes such as "auto"; the Gemini `toolCalls` `status` values.
 - **R30 on a synthetic session.** Add `Bash(rm -rf:*)` to a test project's deny list and let Trailwarden see it. Run a matching command in a session that bypasses permissions: one notification titled with R30. A refused call: none.
-- **Session mode badges.** In the sidebar, and the unattended share line in Insights.
-- **Recovery steps.** The "What now?" Copy buttons copy the right text; VoiceOver reads the "What now?" section in a sensible order.
-- **Session-ended note.** With the setting on, one note for a long unattended session; with it off, none. Starting and stopping the live guard never hangs.
-- **Live guard off during a catch-up.** Start the app on a large index so the live guard has a big catch-up to do, then switch the live guard off while it runs: the window stays responsive and the switch takes effect without a freeze.
-- **macOS theme.** With "Increase contrast" and a non-default accent colour, including a light one such as yellow for accent-coloured text. Switching theme updates the main window and the menu bar at once (the Prices window on its next open).
-
-# Trailwarden 0.4.0
-
-Find what your agents did, and understand it. This release adds search across every message, a ⌘K palette, search and summaries for other agents over MCP, the request behind each edit, a turn-by-turn view of a session, and quota and cost from the transcripts.
-
-## New
-
-- **Search finds messages.** The search box reads `agent:` `project:` `rule:` `since:` filters and "quoted phrases". `since:` takes `7d`, `2w`, `12h`, `today`, `yesterday` or a date like `2026-11-20`. Anything else with a colon is plain text. A result is one session with the matching passage, the matched words highlighted. File paths are searchable too.
-- **⌘K from anywhere.** A search palette on every tab and in the menu bar panel. Each row shows the title, the agent, the time and the passage. ↑/↓ move, ⏎ opens, ⌘⏎ copies the resume command, Esc closes; both actions are also offered to VoiceOver.
-- **Messages know who said them.** User and agent messages are told apart. Command caveats, interruption markers, local command output and injected text from Claude Code, and system and tool messages and the environment and AGENTS.md text from Codex, count as neither. A slash command you typed is still your prompt.
-- **Edits are kept as diffs.** Claude Code (Edit, MultiEdit, Write), Gemini CLI, Copilot, Cursor and opencode edits are stored as unified diffs, redacted before they are compared, at most 16 KB each and marked "… (truncated)" when cut. Binary-looking content is stored as "binary content, N bytes". Codex keeps its `apply_patch` text.
-- **The request behind a change.** An event's detail shows what you asked and the agent's explanation above the diff, and lists the files the session changed.
-- **Outside the project folder.** What a session did beyond its own folder: LaunchAgents and LaunchDaemons, crontab, shell startup files, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, agent settings files, global installs (`npm -g`, `pip --user`, `pipx`, `brew`, `gem`, `cargo`) and deletes outside the project (not in `/tmp`). Each command of a line counts on its own: `source ~/.zshrc && npm test` changes nothing outside. Shown in the session and in Insights. It never notifies.
-- **A session read as turns.** "You: …", then "N actions" (edits, commands, warnings), then "Agent: …". Expand a turn to see its actions; step with the keyboard. The newest 3000 events load first, with "Load earlier". The raw stream is still one chip away.
-- **Quota and cost, from transcripts, estimated.** Codex rate-limit fullness and reset time per window, Claude Code "usage limit reached" episodes and "hit the limit N times this week", and an approximate API-equivalent cost per session and per project. The daily chart is stacked by agent. A menu bar line is available in Settings and off by default. With no quota records, the quota card and the panel line are hidden; the cost still shows. It is an estimate from what the transcripts say, not a bill.
-- **MCP: `search_sessions` and `session_summary`.** The server now has seven tools. `search_sessions` takes the same syntax and returns passages and the resume command; `session_summary` returns counts, changed files, findings and the resume command.
-- **Settings › For your agents.** The line that adds `trailwarden-mcp` to Claude Code (`claude mcp add --scope user …`, so it is there in every folder), Codex (`~/.codex/config.toml`) and Cursor (`~/.cursor/mcp.json`), with a Copy button. Trailwarden shows the text and never edits those files. It needs the CLI and MCP from Homebrew (`brew install trailwarden-cli`) unless they are bundled.
-- **Insights.** Report and Usage are one tab with one period picker: 7, 30, 90 days or All. The tabs are Inbox, Sessions, Insights and Rules (and Settings); ⌘1 to ⌘4.
-
-## Changed
-
-- **The index moves to schema 10.** The first start after the update re-reads every transcript once, so existing sessions gain roles, diffs, quota and the wider search index. Review states, allowances, titles, "Source deleted" marks and file findings are kept. Transcripts already deleted cannot be re-read: their sessions stay, without the new fields.
-- **MCP returns message text.** `search_sessions` hands the calling agent short passages of your messages, redacted like everything else Trailwarden stores. Add the server only to agents you trust with that; see THREATMODEL.md.
-- **Quota rows follow retention.** They are pruned with the events they came from.
-- **The rule list stays at 28.** No rule changed in this release.
-
-## Before publishing, check on a Mac
-
-Release checklist. None of this can run in CI; go through it once on a real Mac before the release is published.
-
-- **Upgrade from 0.3.** Open a 0.3 database with 0.4.0. Review states and allowances are kept, search finds old messages, and a second launch does not re-read again.
-- **`trailwarden doctor --formats` on real transcripts.** A Codex `token_count` record carries `rate_limits` keys. The Claude Code limit message has the shape the parser expects ("usage limit reached|<unix time>" or "limit reached ∙ resets …"). Cursor and opencode edit tools use the argument names the diff builder reads (they were written from documentation, not from a real transcript). Claude Code `<command-name>` lines show as your prompt and `<local-command-stdout>` lines do not.
 - **A session whose transcript is gone.** Open a session whose transcript was deleted before the upgrade: it shows the flat stream, not one empty turn.
-- **⌘K.** From every tab and from the menu bar panel; Resume copies the command, Open opens the session.
-- **MCP.** Add the server with the Settings line, then run `search_sessions` from Claude Code and read what comes back.
-- **Turns at 960 pt.** The turns view at 960 pt wide and Text size = Larger; the tab bar stays on one line in German and Spanish too.
-- **Insights, All.** The All period stays responsive on a large index.
+- **⌘K and MCP.** From every tab and from the menu bar panel; Resume copies the command, Open opens the session. Add the MCP server with the Settings line, then run `search_sessions` from Claude Code and read what comes back.
+- **Insights.** The All period stays responsive on a large index. The charts react to hover and show the right unit; the tiles open the filtered Inbox; "Show all" opens and folds; a "Done outside the project" row opens its commands; the deny suggestions copy only ticked rows.
+- **Layout.** The turns view and Insights at 960 pt wide and Text size = Larger; the tab bar stays on one line in German and Spanish too.
 - **Large diffs.** An edit with a diff near 16 KB scrolls smoothly, and selecting a Bash event after it shows no stale diff.
-- **VoiceOver.** A palette row (with its actions) and a turn are read in full, in a sensible order.
+- **Recovery steps.** The "What now?" Copy buttons copy the right text.
+- **Session-ended note.** With the setting on, one note for a long unattended session; with it off, none. Starting and stopping the live guard never hangs, and switching it off during a large catch-up does not freeze the window.
+- **macOS theme.** With "Increase contrast" and a non-default accent colour, including a light one such as yellow for accent-coloured text. Switching theme updates the main window and the menu bar at once (the Prices window on its next open).
+- **VoiceOver.** A palette row (with its actions), a turn, the "What now?" section and a chart are read in full, in a sensible order.
 
 # Trailwarden 0.3.0
 

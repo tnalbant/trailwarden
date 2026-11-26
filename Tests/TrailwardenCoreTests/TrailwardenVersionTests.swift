@@ -10,7 +10,7 @@ final class TrailwardenVersionTests: XCTestCase {
     }
 
     func testVersionIsTheReleaseBeingBuilt() {
-        XCTAssertEqual(TrailwardenVersion.current, "0.5.0")
+        XCTAssertEqual(TrailwardenVersion.current, "0.9.0")
     }
 
     func testSchemaVersionIsStable() {

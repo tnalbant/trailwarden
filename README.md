@@ -22,7 +22,7 @@ monthly (off by default). "Update prices" is one GET for the public
 `prices.json` in this repository, used for the cost estimate, made only when you
 click it. CI fails if a network API shows up anywhere else in `Sources/`.
 
-> Status: **v0.5.0** — your protections checked, session modes, what to do next, a macOS theme, search, ⌘K, turns, quota and cost, Insights, 28 rules.
+> Status: **v0.9.0** — search across every message and ⌘K, turns, your protections checked, what to do next, Insights with charts, quota and cost, a macOS theme, 28 rules.
 > Interface in English (US), Turkish, German, Spanish, Italian and French.
 
 ![Insights](docs/screenshots/report-light.png)
@@ -64,8 +64,8 @@ so no real project appears in them.
 - **Search** — ⌘K on any tab finds a message in every session and shows the passage with your words highlighted. Filters: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) and "quoted phrases". Resume copies the command; Open jumps to the session.
 - **Turns** — a session reads as "You: …", the actions that followed (edits, commands, warnings), and "Agent: …". Expand a turn for its actions; the raw stream is one chip away.
 - **Changes** — each edit is kept as a redacted diff (at most 16 KB), with the request that led to it, and a session lists the files it changed.
-- **Outside the project folder** — LaunchAgents, crontab, shell startup files, `~/.ssh`, `~/.aws`, agent settings, global installs and deletes beyond the project, in the session and in Insights. Never a notification.
-- **Did your protection apply?** — Trailwarden reads the deny lists you set (Claude Code `permissions.deny`, Gemini CLI tool exclusions) and keeps a redacted snapshot of what was in effect and when. If an agent ran something your own deny list should have stopped, "Your protection did not apply" (R30) is critical and notifies by default; an allowance silences it, and a "Suggested deny list" is offered as text to copy. Protections are only read, never written. Codex has no deny list, so it has no R30.
+- **Done outside the project** — LaunchAgents, crontab, shell startup files, `~/.ssh`, `~/.aws`, agent settings, global installs and deletes beyond the project, in the session and in Insights. Never a notification.
+- **Did your protection apply?** — Trailwarden reads the deny lists you set (Claude Code `permissions.deny`, Gemini CLI tool exclusions) and keeps a redacted snapshot of what was in effect and when. If an agent ran something your own deny list should have stopped, "Your protection did not apply" (R30) is critical and notifies by default; an allowance silences it, and "You can have Claude Code block these" offers deny entries as text to copy, each with a checkbox; everyday commands are never suggested. Protections are only read, never written. Codex has no deny list, so it has no R30.
 - **Session modes** — a badge shows a session that ran Unattended, in a Sandbox or on Auto (the usual mode shows none), and Insights says what share of the sessions with a known mode ran unattended.
 - **What now?** — every finding comes with plain steps to recover, some with a command to copy. Trailwarden never runs them.
 - **Sequences** — a secret read and then sent to a non-local host, a burst of deletes, repeated moves to one place: warnings inside a session, never a notification.
@@ -94,6 +94,7 @@ so no real project appears in them.
   record for a date range (API keys, tokens, private keys and long base64 blobs
   are masked; home-directory paths are shortened to `~`).
 - **Insights** — one period of agent work (7, 30, 90 days or All) on one page: commands, edits, files changed, who did the work, the most-changed files and the findings worth a look; "Copy summary" gives you counts and rule names only, safe to paste. Then a token chart stacked by agent, a per-agent breakdown, split by model, with an "API equivalent" cost per session and per project. It is an estimate, not a bill: on a subscription the same tokens cost something else. Prices are built in, can be refreshed by hand, and any price you enter (or mark as free) always wins. Quota comes from the transcripts too, labelled estimated: Codex rate-limit fullness and reset time, and Claude Code "usage limit reached" episodes. It is hidden when there is nothing to show.
+- **At a glance** — Insights shows three charts (tokens by agent, cost at API prices, rule hits), with the total in the middle and the amount on hover, daily tokens per agent on hover, long lists folded behind "Show all (N)", and the critical and warning tiles open the Inbox filtered to them.
 - **Resume** — the exact command to carry on from a session (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   quoted and ready to copy.

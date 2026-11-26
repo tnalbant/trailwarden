@@ -23,7 +23,7 @@ Ajustes, como mucho una vez por semana o por mes (desactivado por defecto).
 la estimación de coste, y solo se hace cuando lo pulsas. La CI falla si aparece una
 API de red en cualquier otro punto de `Sources/`.
 
-> Estado: **v0.5.0** — tus protecciones comprobadas, modos de sesión, qué hacer ahora, un tema de macOS, búsqueda, ⌘K, turnos, cuota y coste, Panorama, 28 reglas.
+> Estado: **v0.9.0** — búsqueda en cada mensaje y ⌘K, turnos, tus protecciones comprobadas, qué hacer ahora, Panorama con gráficos, cuota y coste, un tema de macOS, 28 reglas.
 > Interfaz en inglés (EE. UU.), turco, alemán, español, italiano y francés.
 
 ![Panorama](docs/screenshots/report-light.png)
@@ -65,8 +65,8 @@ así que no aparece ningún proyecto real.
 - **Búsqueda** — ⌘K en cualquier pestaña encuentra un mensaje en todas las sesiones y muestra el pasaje con tus palabras resaltadas. Filtros: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) y «frases entre comillas». Retomar copia el comando; Abrir salta a la sesión.
 - **Turnos** — una sesión se lee como «Tú: …», las acciones que siguieron (ediciones, comandos, avisos) y «Agente: …». Despliega un turno para ver sus acciones; el flujo en bruto queda a un toque.
 - **Cambios** — cada edición se guarda como un diff enmascarado (máximo 16 KB), con la petición que la provocó; una sesión lista los archivos que cambió.
-- **Fuera de la carpeta del proyecto** — LaunchAgents, crontab, archivos de arranque del shell, `~/.ssh`, `~/.aws`, ajustes de agentes, instalaciones globales y borrados fuera del proyecto, en la sesión y en Panorama. Nunca una notificación.
-- **¿Se aplicó tu protección?** — Trailwarden lee las listas de denegación que has definido (Claude Code `permissions.deny`, exclusiones de herramientas de Gemini CLI) y guarda una instantánea enmascarada de lo que estaba en vigor y cuándo. Si un agente ejecutó algo que tu propia lista debería haber detenido, "Tu protección no se aplicó" (R30) es crítica y avisa por defecto; una excepción la silencia, y se ofrece una "Lista de denegación sugerida" como texto para copiar. Las protecciones solo se leen, nunca se escriben. Codex no tiene lista de denegación, así que no tiene R30.
+- **Hecho fuera del proyecto** — LaunchAgents, crontab, archivos de arranque del shell, `~/.ssh`, `~/.aws`, ajustes de agentes, instalaciones globales y borrados fuera del proyecto, en la sesión y en Panorama. Nunca una notificación.
+- **¿Se aplicó tu protección?** — Trailwarden lee las listas de denegación que has definido (Claude Code `permissions.deny`, exclusiones de herramientas de Gemini CLI) y guarda una instantánea enmascarada de lo que estaba en vigor y cuándo. Si un agente ejecutó algo que tu propia lista debería haber detenido, "Tu protección no se aplicó" (R30) es crítica y avisa por defecto; una excepción la silencia, y "Puedes hacer que Claude Code bloquee esto" ofrece entradas de denegación como texto para copiar, cada una con una casilla; nunca se sugieren comandos de uso diario. Las protecciones solo se leen, nunca se escriben. Codex no tiene lista de denegación, así que no tiene R30.
 - **Modos de sesión** — una insignia muestra si una sesión se ejecutó Sin supervisión, en un Sandbox o en Auto (el modo habitual no muestra ninguna); Panorama indica qué parte de las sesiones con modo conocido se ejecutó sin supervisión.
 - **¿Y ahora qué?** — cada hallazgo trae pasos sencillos para recuperarte, algunos con un comando para copiar. Trailwarden nunca los ejecuta.
 - **Secuencias** — un secreto leído y enviado a un host no local, una ráfaga de borrados, movimientos repetidos al mismo sitio: avisos dentro de una sesión, nunca una notificación.
@@ -95,6 +95,7 @@ así que no aparece ningún proyecto real.
   para un intervalo de fechas (se enmascaran claves de API, tokens, claves privadas y bloques largos de base64;
   las rutas del directorio personal se abrevian a `~`).
 - **Panorama**: el trabajo de los agentes en un periodo (7, 30, 90 días o Todo) en una página: comandos, ediciones, archivos modificados, quién hizo el trabajo, los archivos más modificados y los hallazgos que merecen un vistazo; «Copiar resumen» te da solo recuentos y nombres de reglas, seguro para pegar. Además, un gráfico de tokens apilado por agente, un desglose por agente y modelo, y un coste «equivalente en API» por sesión y por proyecto. Es una estimación, no una factura: con una suscripción los mismos tokens cuestan otra cosa. Los precios vienen incluidos, se pueden actualizar a mano y el precio que tú pongas (o marques como gratis) siempre manda. La cuota también sale de las transcripciones y se marca como estimada: ocupación del límite de Codex y hora de reinicio, y episodios de «límite de uso alcanzado» de Claude Code. Si no hay nada que mostrar, se oculta.
+- **De un vistazo**: Panorama muestra tres gráficos (Tokens por agente, Coste a precios de API, Reglas activadas), con el total en el centro y la cantidad al pasar el cursor, los tokens diarios por agente también al pasar el cursor, las listas largas plegadas tras «Mostrar todo (N)», y los mosaicos de críticos y avisos abren la bandeja filtrada por ellos.
 - **Retomar**: el comando exacto para continuar desde una sesión (`claude --resume`,
   `codex resume`, `gemini --resume`, `opencode --session`, `hermes --resume`),
   entrecomillado y listo para copiar.
