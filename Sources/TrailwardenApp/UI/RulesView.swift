@@ -175,6 +175,10 @@ struct RulesView: View {
                     .font(Tokens.Typography.font(.codeSmall))
                     .foregroundStyle(Tokens.Palette.secondary)
             }
+            Text(L(.mutedRulesHint))
+                .font(Tokens.Typography.font(.callout))
+                .foregroundStyle(Tokens.Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if model.allowances.isEmpty {
                 Text(L(.noMutes))
                     .font(Tokens.Typography.font(.callout))
@@ -208,6 +212,10 @@ struct RulesView: View {
                 .font(Tokens.Typography.font(.codeSmall))
                 .lineLimit(1)
                 .truncationMode(.middle)
+            Text(Lf(.mutedSince, [allowance.created.formatted(date: .abbreviated, time: .omitted)]))
+                .font(Tokens.Typography.font(.caption))
+                .foregroundStyle(Tokens.Palette.secondary)
+                .fixedSize()
             Spacer(minLength: 6)
             Menu(L(.scopeEditLabel)) {
                 Button(L(.scopeEditPattern)) {
@@ -324,29 +332,63 @@ struct RulesView: View {
     // MARK: - Footer
 
     private var footer: some View {
-        HStack(spacing: 10) {
+        HStack(alignment: .center, spacing: 10) {
             if model.isReapplying {
-                ProgressView().controlSize(.small)
-                Text(L(.reapplying))
-                    .font(Tokens.Typography.font(.callout))
-                    .foregroundStyle(Tokens.Palette.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(L(.reapplying))
+                            .font(Tokens.Typography.font(.callout))
+                        if let fraction = model.reapplyFraction {
+                            Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+                                .font(Tokens.Typography.font(.codeSmall))
+                                .foregroundStyle(Tokens.Palette.secondary)
+                        }
+                    }
+                    progressBar
+                    Text(L(.reapplyingHint))
+                        .font(Tokens.Typography.font(.caption))
+                        .foregroundStyle(Tokens.Palette.secondary)
+                }
+                .frame(maxWidth: Tokens.Metrics.scaled(420), alignment: .leading)
             } else if let status = model.ruleStatus {
                 Text(status)
                     .font(Tokens.Typography.font(.codeSmall))
                     .foregroundStyle(Tokens.Palette.secondary)
+            } else if let check = model.lastRuleCheck {
+                Text(Lf(.ruleLastChecked, [
+                    check.date.formatted(date: .abbreviated, time: .shortened),
+                    check.records
+                ]))
+                .font(Tokens.Typography.font(.codeSmall))
+                .foregroundStyle(Tokens.Palette.secondary)
             }
             Spacer()
-            Button {
-                Task { await model.reapplyRules() }
+            Menu {
+                Button(L(.reapply)) {
+                    Task { await model.reapplyRules() }
+                }
+                .disabled(model.isReapplying)
             } label: {
-                Text(L(.reapply))
-                    .font(Tokens.Typography.font(.callout, weight: .medium))
-                    .foregroundStyle(Tokens.Palette.accentText)
+                Image(systemName: "ellipsis.circle")
+                    .foregroundStyle(Tokens.Palette.secondary)
             }
-            .buttonStyle(.plain)
-            .disabled(model.isReapplying)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(L(.ruleCheckMore))
+            .help(L(.ruleCheckMore))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
+    }
+
+    @ViewBuilder
+    private var progressBar: some View {
+        if let fraction = model.reapplyFraction {
+            ProgressView(value: fraction)
+        } else {
+            ProgressView()
+                .progressViewStyle(.linear)
+        }
     }
 }

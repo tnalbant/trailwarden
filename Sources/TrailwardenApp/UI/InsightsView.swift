@@ -31,6 +31,7 @@ struct InsightsView: View {
     /// Owned by the window, outside the views a theme switch rebuilds.
     @ObservedObject var insights: InsightsModel
     @State private var copied = false
+    @State private var modeInfoOpen = false
 
     private var card: ReportCard? {
         insights.card
@@ -77,9 +78,6 @@ struct InsightsView: View {
                         Hairline()
                         DenySuggestionView(entries: suggestion)
                     }
-                    Text(L(.reportSummaryHint))
-                        .font(Tokens.Typography.font(.callout))
-                        .foregroundStyle(Tokens.Palette.tertiary)
                 }
             }
             .padding(24)
@@ -109,9 +107,28 @@ struct InsightsView: View {
                         .font(Tokens.Typography.font(.body))
                         .foregroundStyle(Tokens.Palette.secondary)
                     if let percent = card.unattendedPercent {
-                        Text(Lf(.modeUnattendedShare, [percent]))
-                            .font(Tokens.Typography.font(.body))
-                            .foregroundStyle(Tokens.Palette.secondary)
+                        HStack(spacing: 6) {
+                            Text(Lf(.modeUnattendedShare, [percent]))
+                                .font(Tokens.Typography.font(.body))
+                                .foregroundStyle(Tokens.Palette.secondary)
+                            Button {
+                                modeInfoOpen.toggle()
+                            } label: {
+                                Image(systemName: "info.circle")
+                                    .foregroundStyle(Tokens.Palette.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L(.modeInfoLabel))
+                            .help(L(.modeInfoLabel))
+                            .popover(isPresented: $modeInfoOpen, arrowEdge: .trailing) {
+                                Text(L(.modeUnattendedInfo))
+                                    .font(Tokens.Typography.font(.callout))
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(width: Tokens.Metrics.scaled(340), alignment: .leading)
+                                    .padding(14)
+                            }
+                        }
                     }
                 }
             }
@@ -138,6 +155,7 @@ struct InsightsView: View {
             }
             .disabled(card?.isEmpty ?? true)
             .help(L(.reportSummaryHint))
+            .accessibilityHint(L(.reportSummaryHint))
         }
     }
 

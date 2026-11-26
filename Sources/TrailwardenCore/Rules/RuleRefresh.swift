@@ -20,14 +20,26 @@ public extension RuleEngine {
     /// hits changed. Turning a rule off, re-grading it or allowing a situation only
     /// takes effect in the timeline once this has run.
     @discardableResult
-    func reapply(to store: EventStore) throws -> RuleRefreshReport {
+    func reapply(
+        to store: EventStore,
+        progress: (@Sendable (_ done: Int, _ total: Int) -> Void)? = nil) throws -> RuleRefreshReport
+    {
         let started = Date()
         let events = try store.eventsForReevaluation()
         var changed: [String: [RiskHit]] = [:]
+        progress?(0, events.count)
 
         // Sequences are judged afresh from the new hits of every event (a rule that
         // is off no longer makes a secret read), not carried like R30.
-        let rejudged = events.map { $0.withRisk(carryingProtectionHit(hits(for: $0), for: $0)) }
+        var rejudged: [Event] = []
+        rejudged.reserveCapacity(events.count)
+        for (index, event) in events.enumerated() {
+            rejudged.append(event.withRisk(carryingProtectionHit(hits(for: event), for: event)))
+            if (index + 1) % 500 == 0 {
+                progress?(index + 1, events.count)
+            }
+        }
+        progress?(events.count, events.count)
         let updated = applySequences(to: rejudged)
         for (event, new) in zip(events, updated) where !Self.sameHits(new.risk, event.risk) {
             changed[event.id] = new.risk

@@ -49,12 +49,13 @@ public extension EventStore {
     @discardableResult
     func reapplyCurrentRules(
         _ rules: () throws -> [Rule] = RulePreferences.effectiveRules,
-        maximumPasses: Int = 5) throws -> RuleRefreshReport
+        maximumPasses: Int = 5,
+        progress: (@Sendable (_ done: Int, _ total: Int) -> Void)? = nil) throws -> RuleRefreshReport
     {
         var report = RuleRefreshReport(events: 0, changed: 0, duration: 0)
         for _ in 0 ..< max(1, maximumPasses) {
             let generation = try rulesGeneration()
-            report = try RuleEngine.grading(self, rules: rules()).reapply(to: self)
+            report = try RuleEngine.grading(self, rules: rules()).reapply(to: self, progress: progress)
             if try rulesGeneration() == generation {
                 break
             }

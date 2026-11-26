@@ -48,6 +48,22 @@ final class RuleRefreshTests: XCTestCase {
         XCTAssertEqual(try store.eventCount(matching: EventQuery(minimumSeverity: .critical)), 1)
     }
 
+    func testReapplyReportsProgressFromZeroToTotal() throws {
+        try store.insert(events: (0 ..< 1200).map { event(id: "p\($0)", command: "ls") })
+        let seen = ProgressLog()
+
+        _ = try RuleEngine.builtIn().reapply(to: store) { done, total in
+            seen.add(done, total)
+        }
+
+        let steps = seen.steps
+        XCTAssertEqual(steps.first?.0, 0)
+        XCTAssertEqual(steps.last?.0, 1200)
+        XCTAssertTrue(steps.allSatisfy { $0.1 == 1200 })
+        XCTAssertEqual(steps.map(\.0), steps.map(\.0).sorted())
+        XCTAssertGreaterThan(steps.count, 2)
+    }
+
     func testReapplyIsIdempotent() throws {
         try store.insert(events: [event(id: "e1", command: "rm -rf /")])
         try RuleEngine.builtIn().reapply(to: store)
@@ -121,5 +137,23 @@ final class RuleRefreshTests: XCTestCase {
 
         XCTAssertNil(loaded.rawJSON, "raw lines are not needed to re-run the rules")
         XCTAssertEqual(loaded.command, "sudo ls")
+    }
+}
+
+/// Collects progress callbacks, which are `@Sendable`.
+private final class ProgressLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [(Int, Int)] = []
+
+    func add(_ done: Int, _ total: Int) {
+        lock.lock()
+        values.append((done, total))
+        lock.unlock()
+    }
+
+    var steps: [(Int, Int)] {
+        lock.lock()
+        defer { lock.unlock() }
+        return values
     }
 }

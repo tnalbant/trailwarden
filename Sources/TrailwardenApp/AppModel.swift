@@ -76,6 +76,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var allowances: [Allowance] = []
     @Published private(set) var ruleStatus: String?
     @Published private(set) var isReapplying = false
+    /// 0...1 while a pass runs; nil until the first progress report arrives.
+    @Published private(set) var reapplyFraction: Double?
+    @Published private(set) var lastRuleCheck = RuleCheckStamp.load()
 
     let databaseURL: URL
 
@@ -407,20 +410,35 @@ final class AppModel: ObservableObject {
             rulesDirty = false
             let rulesCopy = rules
             let url = databaseURL
-            let summary = await Task.detached(priority: .userInitiated) { () -> (String, [String: Int]) in
+            reapplyFraction = nil
+            let publish: @MainActor @Sendable (Int, Int) -> Void = { [weak self] done, total in
+                self?.reapplyFraction = total > 0 ? Double(done) / Double(total) : nil
+            }
+            let outcome = await Task.detached(priority: .userInitiated) { () -> (
+                RuleRefreshReport?,
+                String?,
+                [String: Int]) in
                 do {
                     let store = try EventStore(url: url)
-                    let report = try store.reapplyCurrentRules { rulesCopy }
+                    let report = try store.reapplyCurrentRules {
+                        rulesCopy
+                    } progress: { done, total in
+                        Task { @MainActor in publish(done, total) }
+                    }
                     let counts = try store.ruleHitCounts(matching: EventQuery(onlyFindings: true))
-                    let text = LocalizationStore.current.format(
-                        .statusScan, report.events, report.changed, report.duration)
-                    return (text, counts)
+                    return (report, nil, counts)
                 } catch {
-                    return (LocalizationStore.current.format(.statusError, "\(error)"), [:])
+                    return (nil, LocalizationStore.current.format(.statusError, "\(error)"), [:])
                 }
             }.value
-            ruleStatus = summary.0
-            ruleHitCounts = summary.1
+            ruleStatus = outcome.1
+            if let report = outcome.0 {
+                let stamp = RuleCheckStamp(date: Date(), records: report.events)
+                stamp.save()
+                lastRuleCheck = stamp
+            }
+            ruleHitCounts = outcome.2
+            reapplyFraction = nil
         }
         indexChanged()
     }

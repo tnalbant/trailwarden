@@ -38,10 +38,15 @@ final class LocalizationTests: XCTestCase {
         for language in languages where language != .english {
             let table = Localizer.table(for: language)
             for key in UIString.allCases {
+                // A literal "%%" may move ("%%%d" in Turkish, "%d%%" in English); the
+                // arguments themselves must keep their order and type.
                 let reference = Self.specifiers(in: UITranslations.english[key] ?? "")
                 let translated = Self.specifiers(in: table[key] ?? "")
                 XCTAssertEqual(
-                    reference, translated,
+                    reference.filter { $0 != "%%" }, translated.filter { $0 != "%%" },
+                    "\(language.rawValue)/\(key.rawValue) has \(translated) instead of \(reference)")
+                XCTAssertEqual(
+                    reference.filter { $0 == "%%" }.count, translated.filter { $0 == "%%" }.count,
                     "\(language.rawValue)/\(key.rawValue) has \(translated) instead of \(reference)")
             }
         }
