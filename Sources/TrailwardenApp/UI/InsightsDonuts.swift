@@ -128,6 +128,7 @@ private struct DonutCard: View {
     let empty: String
     let isLoading: Bool
     @State private var hovered: String?
+    @State private var calloutSize = CGSize.zero
 
     private var sum: Double {
         slices.reduce(0) { $0 + $1.value }
@@ -159,6 +160,7 @@ private struct DonutCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)
+        .zIndex(hovered == nil ? 0 : 1)
     }
 
     private var chart: some View {
@@ -172,55 +174,78 @@ private struct DonutCard: View {
         }
         .chartLegend(.hidden)
         .animation(.easeOut(duration: 0.15), value: hovered)
-        .chartOverlay { proxy in
-            GeometryReader { geometry in
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case let .active(point):
-                            hovered = slice(at: point, in: geometry, proxy: proxy)
-                        case .ended:
-                            hovered = nil
-                        }
-                    }
+        .frame(width: Self.size, height: Self.size)
+        .contentShape(Rectangle())
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case let .active(point):
+                hovered = slice(at: point)
+            case .ended:
+                hovered = nil
             }
         }
-        .frame(width: 130, height: 130)
         .overlay { hole }
+        .overlay { callout }
         .frame(maxWidth: .infinity)
     }
 
-    /// The total, or the hovered slice's name and share.
+    /// Side of the chart square; the ring fills it when a slice is hovered.
+    private static let size: CGFloat = 130
+
+    /// Always the total; the hovered slice speaks through `callout`.
     private var hole: some View {
-        VStack(spacing: 1) {
-            if let slice = slices.first(where: { $0.id == hovered }) {
-                Text(slice.name)
-                    .font(Tokens.Typography.font(.callout, weight: .medium))
-                Text(share(slice.value))
-                    .font(Tokens.Typography.font(.code, weight: .semibold))
-                    .monospacedDigit()
-            } else {
-                Text(total(sum))
-                    .font(Tokens.Typography.font(.code, weight: .semibold))
-                    .monospacedDigit()
-            }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .frame(width: 130 * 0.6 * 0.85)
-        .allowsHitTesting(false)
+        Text(total(sum))
+            .font(Tokens.Typography.font(.code, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(width: Self.size * 0.6 * 0.85)
+            .allowsHitTesting(false)
     }
 
-    /// Which slice the pointer is over: the ring starts at twelve o'clock and
-    /// runs clockwise, so the angle maps onto the cumulative values.
-    private func slice(at point: CGPoint, in geometry: GeometryProxy, proxy: ChartProxy) -> String? {
-        guard sum > 0, let plot = proxy.plotFrame else { return nil }
-        let frame = geometry[plot]
-        let centre = CGPoint(x: frame.midX, y: frame.midY)
-        let dx = point.x - centre.x
-        let dy = point.y - centre.y
-        let radius = min(frame.width, frame.height) / 2
+    /// The hovered slice's name and amount in its own unit, just outside the
+    /// ring at the slice's middle angle.
+    @ViewBuilder private var callout: some View {
+        if let index = slices.firstIndex(where: { $0.id == hovered }), sum > 0 {
+            let slice = slices[index]
+            let before = slices[..<index].reduce(0) { $0 + $1.value }
+            let angle = (before + slice.value / 2) / sum * 2 * .pi
+            let sine = CGFloat(sin(angle))
+            let cosine = CGFloat(cos(angle))
+            let reach = Self.size / 2 + 4
+            // The label hangs off the corner that points away from the ring, so
+            // it never covers it; near the axes it is centred on that axis.
+            let alongVertical = abs(sine) < 0.3
+            let alongHorizontal = abs(cosine) < 0.3
+            let pushX = alongVertical ? 0 : (sine > 0 ? 0.5 : -0.5) * calloutSize.width
+            let pushY = alongHorizontal ? 0 : (cosine > 0 ? -0.5 : 0.5) * calloutSize.height
+            Text("\(slice.name) · \(value(slice.value))")
+                .font(Tokens.Typography.font(.callout, weight: .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Tokens.Palette.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Tokens.Palette.hairline))
+                .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { calloutSize = $0 })
+                // Centre the label on a point pushed out by half its own size, so
+                // the edge facing the ring sits just outside it.
+                .offset(x: sine * reach + pushX, y: -cosine * reach + pushY)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+        }
+    }
+
+    /// Which slice the pointer is over, in the chart square's own space: the
+    /// ring starts at twelve o'clock and runs clockwise, so the angle maps onto
+    /// the cumulative values.
+    private func slice(at point: CGPoint) -> String? {
+        guard sum > 0 else { return nil }
+        let radius = Self.size / 2
+        let dx = point.x - radius
+        let dy = point.y - radius
         let distance = (dx * dx + dy * dy).squareRoot()
         guard distance <= radius, distance >= radius * 0.5 else { return nil }
         var angle = atan2(dx, -dy)
