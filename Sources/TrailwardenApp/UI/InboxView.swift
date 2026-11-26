@@ -11,6 +11,7 @@ struct InboxView: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @AppStorage(TechnicalDetails.storageKey) private var technical = false
     @AppStorage(ArchiveSetting.enabledKey) private var archiveEnabled = false
+    @EnvironmentObject private var router: DashboardRouter
     @ObservedObject var model: InboxModel
     @ObservedObject var feed: FeedModel
     @ObservedObject var app: AppModel
@@ -34,14 +35,18 @@ struct InboxView: View {
                         .padding(.horizontal, Tokens.Metrics.gutter)
                         .padding(.vertical, 8)
                 }
-                if model.findings.isEmpty {
+                if let severity = router.inboxSeverity {
+                    severityFilterBar(severity)
+                    Hairline()
+                }
+                if shownFindings.isEmpty {
                     Text(L(.inboxEmpty))
                         .font(Tokens.Typography.font(.body))
                         .foregroundStyle(Tokens.Palette.secondary)
                         .padding(.horizontal, Tokens.Metrics.gutter)
                         .padding(.vertical, 16)
                 }
-                ForEach(model.findings) { finding in
+                ForEach(shownFindings) { finding in
                     row(finding)
                     Hairline()
                 }
@@ -57,6 +62,27 @@ struct InboxView: View {
         .onChange(of: model.findings.map(\.id)) { _, _ in
             app.refresh()
         }
+    }
+
+    private var shownFindings: [InboxFinding] {
+        guard let severity = router.inboxSeverity else { return model.findings }
+        return model.findings.filter { $0.severity == severity }
+    }
+
+    private func severityFilterBar(_ severity: Severity) -> some View {
+        HStack(spacing: 10) {
+            Text(Lf(.inboxFilterActive, [LocalizationStore.current.severity(severity)]))
+                .font(Tokens.Typography.font(.body, weight: .medium))
+            Button(L(.inboxFilterClear)) {
+                router.inboxSeverity = nil
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            Spacer(minLength: 0)
+        }
+        .padding(Tokens.Metrics.gutter)
+        .background(Tokens.Palette.surface)
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: - Backlog banner

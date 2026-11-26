@@ -44,27 +44,26 @@ struct ReportSummarySection: View {
             tile(card.edits, L(.reportEdits))
             tile(card.reads, L(.reportReads))
             tile(card.filesChanged, L(.reportFilesChanged))
-            tile(card.critical, L(.severityCritical), tint: criticalTint(card))
-            tile(card.warnings, L(.severityWarning))
+            tile(card.critical, L(.severityCritical), tint: criticalTint(card), opens: .critical)
+            tile(card.warnings, L(.severityWarning), opens: .warn)
         }
     }
 
-    private func tile(_ value: Int, _ label: String, tint: Color? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value.formatted())
-                .font(Tokens.Typography.font(.display, weight: .semibold))
-                .foregroundStyle(tint ?? Tokens.Palette.ink)
-                .monospacedDigit()
-            Text(label)
-                .font(Tokens.Typography.font(.callout))
-                .foregroundStyle(Tokens.Palette.secondary)
-                .lineLimit(1)
+    @ViewBuilder
+    private func tile(
+        _ value: Int,
+        _ label: String,
+        tint: Color? = nil,
+        opens severity: Severity? = nil) -> some View
+    {
+        if let severity {
+            LinkTile(value: value, label: label, tint: tint) {
+                router.showInbox(severity: severity)
+            }
+            .help(Lf(.tileOpenHelp, [label]))
+        } else {
+            StatTile(value: value, label: label, tint: tint, highlighted: false)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Tokens.Palette.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Tokens.Metrics.radius))
     }
 
     private func agents(_ card: ReportCard) -> some View {
@@ -181,6 +180,56 @@ struct ReportSummarySection: View {
         .background(Tokens.Palette.surface)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
+    }
+}
+
+/// One headline number with its label.
+private struct StatTile: View {
+    let value: Int
+    let label: String
+    let tint: Color?
+    let highlighted: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value.formatted())
+                .font(Tokens.Typography.font(.display, weight: .semibold))
+                .foregroundStyle(tint ?? Tokens.Palette.ink)
+                .monospacedDigit()
+            Text(label)
+                .font(Tokens.Typography.font(.callout))
+                .foregroundStyle(Tokens.Palette.secondary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tokens.Palette.surface)
+        .overlay {
+            RoundedRectangle(cornerRadius: Tokens.Metrics.radius)
+                .stroke(Tokens.Palette.secondary.opacity(highlighted ? 0.6 : 0))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Metrics.radius))
+    }
+}
+
+/// A tile that opens the matching list; it outlines on hover.
+private struct LinkTile: View {
+    @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
+    let value: Int
+    let label: String
+    let tint: Color?
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            StatTile(value: value, label: label, tint: tint, highlighted: hovering)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel("\(label), \(value.formatted())")
+        .accessibilityHint(L(.tileOpenHint))
     }
 }
 

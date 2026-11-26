@@ -3,6 +3,7 @@
 
 import Foundation
 import SwiftUI
+import TrailwardenCore
 
 /// The sections of the one window. Every menu bar action lands on a tab instead
 /// of opening a window of its own, so there is still exactly one place where the
@@ -49,7 +50,18 @@ enum DashboardTab: String, CaseIterable, Identifiable {
 /// menu commands. Whoever asks for a section sets it here and opens the window.
 @MainActor
 final class DashboardRouter: ObservableObject {
-    @Published var tab: DashboardTab = .inbox
+    @Published var tab: DashboardTab = .inbox {
+        didSet {
+            // A severity filter belongs to one visit to the Inbox.
+            if tab != .inbox {
+                inboxSeverity = nil
+            }
+        }
+    }
+
+    /// When set, the Inbox lists only findings of this severity (the report's
+    /// critical and warning tiles open it this way).
+    @Published var inboxSeverity: Severity?
     /// Bumped on every request so a window that is already open still reacts when
     /// the same section is asked for twice.
     @Published private(set) var requests = 0
@@ -58,6 +70,11 @@ final class DashboardRouter: ObservableObject {
 
     func showPalette() {
         paletteVisible = true
+    }
+
+    func showInbox(severity: Severity) {
+        show(.inbox)
+        inboxSeverity = severity
     }
 
     func show(_ tab: DashboardTab) {

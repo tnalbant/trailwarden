@@ -107,7 +107,8 @@ public enum UIString: String, CaseIterable, Sendable {
     case windowReport, reportTitle, reportWork, reportCommands, reportEdits, reportReads, reportFilesChanged
     case reportWorthALook, reportNoFindings, reportByAgent, reportHotFiles, reportRules, reportCopySummary
     case chartTokensByAgent, chartCostByAgent, chartRulesBySeverity, showAllCount, showLess,
-         chartNoPricedUsage, chartNoDataPeriod
+         chartNoPricedUsage, chartNoDataPeriod,
+         inboxFilterActive, inboxFilterClear, tileOpenHelp, tileOpenHint
     case reportSummaryHint, reportEmpty, reportShareTitle, reportShareTitleAll, reportShareFiles,
          reportShareFindings
     case reportShareFooter, reportOpen
@@ -451,6 +452,10 @@ public enum UITranslations {
         .chartRulesBySeverity: "Rule hits",
         .chartNoPricedUsage: "No priced usage",
         .chartNoDataPeriod: "No data in this period",
+        .inboxFilterActive: "Only %@ findings",
+        .inboxFilterClear: "Show all",
+        .tileOpenHelp: "Show these in the Inbox: %@",
+        .tileOpenHint: "Opens the Inbox filtered to this severity",
         .showAllCount: "Show all (%d)",
         .showLess: "Show less",
         .reportCopySummary: "Copy summary",
