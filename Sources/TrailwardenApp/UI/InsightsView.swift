@@ -40,6 +40,8 @@ struct InsightsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                InsightsDonuts(model: model, card: card)
+                Hairline()
                 if let card {
                     if card.isEmpty {
                         Text(L(.reportEmpty))

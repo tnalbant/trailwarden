@@ -55,10 +55,16 @@ struct UsageView: View {
     }
 
     /// One colour per agent from the paper-and-ink palette; the legend names them.
-    private static let agentColors: [Color] = [
+    static let agentColors: [Color] = [
         Tokens.Palette.accent, Tokens.Palette.ink, Tokens.Palette.secondary, Tokens.Palette.tertiary,
         Tokens.Palette.diffHeader, Tokens.Palette.diffAddition, Tokens.Palette.diffRemoval
     ]
+
+    /// The colour an agent has in every chart: its place in `Agent.allCases`.
+    static func color(for agent: Agent) -> Color {
+        let index = Agent.allCases.firstIndex(of: agent) ?? 0
+        return agentColors[index % agentColors.count]
+    }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -121,12 +127,19 @@ struct UsageView: View {
         }
     }
 
+    /// Agents that reported any tokens or context in the period.
+    private var shownAgents: [Agent] {
+        Agent.allCases.filter { agent in
+            guard let totals = model.usage[agent] else { return false }
+            return totals.processed > 0 || totals.peakContext > 0
+        }
+    }
+
     private var agents: some View {
         VStack(alignment: .leading, spacing: 9) {
             SectionLabel(text: L(.byAgent), trailing: L(.processedTokens))
-            ForEach(Agent.allCases, id: \.self) { agent in
-                let totals = model.usage[agent]
-                if let totals, totals.processed > 0 || totals.peakContext > 0 {
+            ShowMoreList(items: shownAgents, rowSpacing: 9) { agent in
+                if let totals = model.usage[agent] {
                     HStack(spacing: 10) {
                         Text(EventFormatting.agentLabel(agent))
                             .font(Tokens.Typography.font(.body, weight: .medium))
@@ -171,7 +184,7 @@ struct UsageView: View {
                     .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.secondary)
             }
-            ForEach(model.modelUsage) { row in
+            ShowMoreList(items: model.modelUsage, rowSpacing: 7) { row in
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(row.model)

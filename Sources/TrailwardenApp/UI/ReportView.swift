@@ -65,7 +65,7 @@ struct ReportSummarySection: View {
         VStack(alignment: .leading, spacing: 9) {
             SectionLabel(text: L(.reportByAgent))
             let top = max(card.agents.map(\.toolCalls).max() ?? 1, 1)
-            ForEach(card.agents) { share in
+            ShowMoreList(items: card.agents, rowSpacing: 9) { share in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(share.agent.displayName)
@@ -89,7 +89,7 @@ struct ReportSummarySection: View {
     private func hotFiles(_ card: ReportCard) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: L(.reportHotFiles))
-            ForEach(card.hotFiles) { file in
+            ShowMoreList(items: card.hotFiles) { file in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(file.changes)")
                         .font(Tokens.Typography.font(.code, weight: .semibold))
@@ -122,7 +122,7 @@ struct ReportSummarySection: View {
                     .font(Tokens.Typography.font(.body))
                     .foregroundStyle(Tokens.Palette.secondary)
             }
-            ForEach(card.worthALook) { event in
+            ShowMoreList(items: card.worthALook) { event in
                 Button {
                     model.openEvent(event.id, in: event.sessionId)
                     router.show(.sessions)
@@ -186,7 +186,7 @@ struct OutsideSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: L(.sideEffectsTitle))
-            ForEach(card.outside) { item in
+            ShowMoreList(items: card.outside) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(item.count)")
                         .font(Tokens.Typography.font(.code, weight: .semibold))
@@ -209,30 +209,32 @@ struct RulesActivitySection: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: L(.reportRules))
             let localizer = LocalizationStore.current
-            FlowRow(spacing: 6) {
-                ForEach(card.rules) { count in
-                    let title = RuleLocalization.text(forRule: count.ruleId, language: localizer.language)?
-                        .title
-                        ?? count.ruleId
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(Tokens.Palette.severity(count.severity))
-                            .frame(width: 6, height: 6)
-                        Text("\(title) ×\(count.count)")
-                            .font(Tokens.Typography.font(.callout))
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Tokens.Palette.surface)
-                    .clipShape(Capsule())
+            ShowMoreList(
+                items: card.rules,
+                limit: 12,
+                layout: AnyLayout(FlowRow(spacing: 6)))
+            { count in
+                let title = RuleLocalization.text(forRule: count.ruleId, language: localizer.language)?
+                    .title
+                    ?? count.ruleId
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(Tokens.Palette.severity(count.severity))
+                        .frame(width: 6, height: 6)
+                    Text("\(title) ×\(count.count)")
+                        .font(Tokens.Typography.font(.callout))
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Tokens.Palette.surface)
+                .clipShape(Capsule())
             }
         }
     }
 }
 
 /// Lays chips out left to right and wraps to the next line.
-private struct FlowRow: Layout {
+struct FlowRow: Layout {
     var spacing: CGFloat = 6
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {

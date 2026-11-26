@@ -214,7 +214,7 @@ struct ProjectCostSection: View {
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     SectionLabel(text: L(.costByProject), trailing: L(.apiEquivalent))
-                    ForEach(rows.prefix(8)) { row in
+                    ShowMoreList(items: rows, rowSpacing: 6) { row in
                         HStack {
                             Text((row.project as NSString).lastPathComponent)
                                 .font(Tokens.Typography.font(.body, weight: .medium))

@@ -13,6 +13,18 @@ struct DenySuggestionView: View {
     let entries: [String]
     @State private var copied = false
 
+    private struct Line: Identifiable {
+        let id: Int
+        let text: String
+    }
+
+    /// One line per entry, comma-separated the way they are pasted.
+    private var lines: [Line] {
+        entries.enumerated().map { index, entry in
+            Line(id: index, text: "\"\(entry)\"" + (index == entries.count - 1 ? "" : ","))
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -27,10 +39,12 @@ struct DenySuggestionView: View {
                 .font(Tokens.Typography.font(.caption))
                 .foregroundStyle(Tokens.Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(entries.map { "\"\($0)\"" }.joined(separator: ",\n"))
-                .font(Tokens.Typography.font(.codeSmall))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            ShowMoreList(items: lines, rowSpacing: 2) { line in
+                Text(line.text)
+                    .font(Tokens.Typography.font(.codeSmall))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
