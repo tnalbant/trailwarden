@@ -112,7 +112,7 @@ extension UITranslations {
         .whatNow: "Und jetzt?",
         .copyCommandAccessibility: "Befehl kopieren: %@",
 
-        .rulesIntro: "Eine Regel abzuschalten oder ihren Schweregrad zu ändern, wertet den Index sofort neu aus – vergangene Ereignisse werden nach der neuen Einstellung markiert.",
+        .rulesIntro: "Schaltest du eine Regel ab oder änderst ihre Wichtigkeit, werden auch vergangene Warnungen sofort angepasst.",
         .disableRule: "Regel ausschalten",
         .enableRule: "Regel einschalten",
         .ruleHits: "%d Ereignisse",
@@ -129,8 +129,8 @@ extension UITranslations {
         .scopeEditApply: "Anwenden",
         .allowEllipsis: "Erlauben…",
         .allowHint: "Trailwarden mitteilen, dass das erwartet ist, für einen Bereich und eine Dauer deiner Wahl",
-        .allowSheetTitle: "Diesen Befund erlauben",
-        .allowScopeLabel: "Wo soll es erlaubt sein?",
+        .allowSheetTitle: "Diesen Befund als erwartet markieren",
+        .allowScopeLabel: "Wo ist er zu erwarten?",
         .allowPatternLabel: "Muster",
         .allowPatternHint: "* bleibt in einem Ordner, ** geht über Ordner hinweg.",
         .scopeCommand: "Genau dieser Befehl",
@@ -147,10 +147,10 @@ extension UITranslations {
         .durationThirtyDays: "30 Tage",
         .durationForever: "Für immer",
         .allowForeverRemaining: "unbegrenzt",
-        .allowConfirm: "Erlauben",
+        .allowConfirm: "Als erwartet markieren",
         .cancel: "Abbrechen",
-        .allowedBadge: "Erlaubt",
-        .allowedAccessibility: "Erlaubt: %@",
+        .allowedBadge: "Erwartet",
+        .allowedAccessibility: "Erwartet: %@",
         .reapplying: "Frühere Warnungen werden nach den aktuellen Regeln aktualisiert…",
         .reapply: "Frühere Warnungen erneut prüfen",
 
@@ -434,7 +434,7 @@ extension UITranslations {
         .reportTitleAll: "Ihre Agenten, die ganze Zeit",
         .usageSummaryAll: "Gesamte Zeit · %@ Tokens · %@",
         .reportShareTitleAll: "Meine Coding-Agenten, die ganze Zeit",
-        .mutedRulesHint: "Befehle, die du für ein Projekt als erwartet markiert hast. Dort wirst du dazu nicht noch einmal gewarnt.",
+        .mutedRulesHint: "Befehle, die du für ein Projekt als erwartet markiert hast, mit der Schaltfläche „In diesem Projekt erwartet“ im Eingang oder über „Erlauben…“. Dort wirst du dazu nicht noch einmal gewarnt.",
         .reapplyingHint: "Das passiert einmal nach einer Regeländerung und kann einige Minuten dauern.",
         .ruleLastChecked: "Zuletzt geprüft: %@ · %d Einträge",
         .ruleCheckMore: "Mehr",
@@ -452,6 +452,13 @@ extension UITranslations {
         .denySuggestWhy: "Sperrt Befehle, die mit ‚%@‘ beginnen",
         .denySuggestFrom: "aus %d Funden",
         .denySuggestHowTitle: "So fügst du sie hinzu",
-        .denySuggestHowSteps: "1. Öffne ~/.claude/settings.json (lege sie an, falls sie fehlt).\n2. Füge unter \"permissions\" eine \"deny\"-Liste hinzu.\n3. Füge die kopierten Zeilen dort ein.\n4. Starte Claude Code neu."
+        .denySuggestHowSteps: "1. Öffne ~/.claude/settings.json (lege sie an, falls sie fehlt).\n2. Füge unter \"permissions\" eine \"deny\"-Liste hinzu.\n3. Füge die kopierten Zeilen dort ein.\n4. Starte Claude Code neu.",
+        .denySuggestBroad: "Sperrt auch die normale Nutzung",
+        .outsideFirstLook: "Zuerst ansehen",
+        .outsideExpanded: "Aufgeklappt",
+        .outsideCollapsed: "Zugeklappt",
+        .outsideToggleHint: "Zeigt oder verbirgt die Befehle dahinter",
+        .ruleLastCheckedOne: "Zuletzt geprüft: %@ · 1 Eintrag",
+        .denySuggestFromOne: "aus 1 Fund"
     ]
 }

@@ -12,14 +12,19 @@ import TrailwardenCore
 struct DenySuggestionView: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     let suggestions: [DenySuggestion]
-    /// Entries the person turned off; everything is on until then, also for
-    /// entries that appear after a refresh.
-    @State private var off: Set<String> = []
+    /// Entries whose box the person flipped from its starting state (on, or
+    /// off for the ones that also block normal use); kept by entry so a refresh
+    /// does not reset them.
+    @State private var flipped: Set<String> = []
     @State private var copied = false
     @State private var howOpen = false
 
+    private func isOn(_ suggestion: DenySuggestion) -> Bool {
+        !suggestion.blocksNormalUse != flipped.contains(suggestion.entry)
+    }
+
     private var ticked: [DenySuggestion] {
-        suggestions.filter { !off.contains($0.entry) }
+        suggestions.filter(isOn)
     }
 
     var body: some View {
@@ -56,26 +61,35 @@ struct DenySuggestionView: View {
 
     private func row(_ suggestion: DenySuggestion) -> some View {
         Toggle(isOn: Binding(
-            get: { !off.contains(suggestion.entry) },
-            set: { isOn in
-                if isOn {
-                    off.remove(suggestion.entry)
+            get: { isOn(suggestion) },
+            set: { _ in
+                if flipped.contains(suggestion.entry) {
+                    flipped.remove(suggestion.entry)
                 } else {
-                    off.insert(suggestion.entry)
+                    flipped.insert(suggestion.entry)
                 }
             })) {
+                // No text selection here: it would swallow the click that ticks the box.
                 VStack(alignment: .leading, spacing: 2) {
                     Text(suggestion.entry)
                         .font(Tokens.Typography.font(.codeSmall))
-                        .textSelection(.enabled)
-                    Text(Lf(.denySuggestWhy, [suggestion.prefix]) + " · "
-                        + Lf(.denySuggestFrom, [suggestion.findings]))
+                    Text(note(for: suggestion))
                         .font(Tokens.Typography.font(.caption))
                         .foregroundStyle(Tokens.Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .toggleStyle(.checkbox)
+    }
+
+    private func note(for suggestion: DenySuggestion) -> String {
+        let from = suggestion.findings == 1
+            ? L(.denySuggestFromOne) : Lf(.denySuggestFrom, [suggestion.findings])
+        var parts = [Lf(.denySuggestWhy, [suggestion.prefix]), from]
+        if suggestion.blocksNormalUse {
+            parts.append(L(.denySuggestBroad))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var howPopover: some View {

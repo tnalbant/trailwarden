@@ -111,7 +111,7 @@ public extension UITranslations {
         .whatNow: "What now?",
         .copyCommandAccessibility: "Copy command: %@",
 
-        .rulesIntro: "Turning a rule off, or changing its severity, re-evaluates the index right away — past events are re-flagged under the new setting.",
+        .rulesIntro: "Turn a rule off or change its importance and past warnings are updated to match right away.",
         .disableRule: "Turn rule off",
         .enableRule: "Turn rule on",
         .ruleHits: "%d events",
@@ -128,8 +128,8 @@ public extension UITranslations {
         .scopeEditApply: "Apply",
         .allowEllipsis: "Allow…",
         .allowHint: "Tell Trailwarden this is expected, for a scope and a time you choose",
-        .allowSheetTitle: "Allow this finding",
-        .allowScopeLabel: "Where should it be allowed?",
+        .allowSheetTitle: "Mark this finding as expected",
+        .allowScopeLabel: "Where is it expected?",
         .allowPatternLabel: "Pattern",
         .allowPatternHint: "* stays inside one folder, ** crosses folders.",
         .scopeCommand: "This exact command",
@@ -146,10 +146,10 @@ public extension UITranslations {
         .durationThirtyDays: "30 days",
         .durationForever: "Forever",
         .allowForeverRemaining: "no end",
-        .allowConfirm: "Allow",
+        .allowConfirm: "Mark as expected",
         .cancel: "Cancel",
-        .allowedBadge: "Allowed",
-        .allowedAccessibility: "Allowed: %@",
+        .allowedBadge: "Expected",
+        .allowedAccessibility: "Expected: %@",
         .reapplying: "Updating past warnings for the current rules…",
         .reapply: "Check past warnings again",
 
@@ -431,7 +431,7 @@ public extension UITranslations {
         .reportTitleAll: "Your agents, all time",
         .usageSummaryAll: "All time · %@ tokens · %@",
         .reportShareTitleAll: "My coding agents, all time",
-        .mutedRulesHint: "Commands you marked as expected for a project. You won't be warned about them there again.",
+        .mutedRulesHint: "Commands you marked as expected for a project, with the Inbox button ‘Expected in this project’ or the ‘Allow…’ sheet. You won't be warned about them there again.",
         .reapplyingHint: "This happens once after the rules change and can take a few minutes.",
         .ruleLastChecked: "Last checked: %@ · %d records",
         .ruleCheckMore: "More",
@@ -449,6 +449,13 @@ public extension UITranslations {
         .denySuggestWhy: "Blocks commands starting with ‘%@’",
         .denySuggestFrom: "from %d findings",
         .denySuggestHowTitle: "How to add",
-        .denySuggestHowSteps: "1. Open ~/.claude/settings.json (create it if missing).\n2. Inside \"permissions\", add a \"deny\" list.\n3. Paste the copied lines into it.\n4. Restart Claude Code."
+        .denySuggestHowSteps: "1. Open ~/.claude/settings.json (create it if missing).\n2. Inside \"permissions\", add a \"deny\" list.\n3. Paste the copied lines into it.\n4. Restart Claude Code.",
+        .denySuggestBroad: "Also blocks normal use",
+        .outsideFirstLook: "Worth a look first",
+        .outsideExpanded: "Expanded",
+        .outsideCollapsed: "Collapsed",
+        .outsideToggleHint: "Shows or hides the commands behind this",
+        .ruleLastCheckedOne: "Last checked: %@ · 1 record",
+        .denySuggestFromOne: "from 1 finding"
     ]
 }

@@ -503,7 +503,7 @@ final class ProtectionCheckTests: XCTestCase {
         ]
         XCTAssertEqual(
             ProtectionCheck.suggestion(from: findings, agent: .claudeCode),
-            ["Bash(rm -rf:*)", "Bash(git push:*)", "Bash(sudo:*)", "Bash(git reset:*)"])
+            ["Bash(rm -rf:*)", "Bash(git push --force:*)", "Bash(sudo:*)", "Bash(git reset --hard:*)"])
         XCTAssertEqual(
             ProtectionCheck.suggestion(from: findings, agent: .gemini), [])
         XCTAssertEqual(ProtectionCheck.suggestion(from: findings, agent: .codex), [])
@@ -520,7 +520,9 @@ final class ProtectionCheckTests: XCTestCase {
             "python3 - <<'EOF'\nprint(1)\nEOF", "python3 -c 'print(1)'", "node -e 1", "cat > notes.txt",
             "cat >> notes.txt", "echo hi", "printf x", "tee out", "cp a b", "mv a b", "mkdir d", "touch f",
             "ls -la", "grep x y", "sed -i s/a/b/ f", "awk 1 f", "git", "git --version", "swift build",
-            "npm install", "make all", "bash -c 'x'", "sh -", "ruby -e 1", "perl -e 1", "zsh -c x"
+            "npm install", "make all", "bash -c 'x'", "sh -", "ruby -e 1", "perl -e 1", "zsh -c x",
+            "python3.12 -c 1", "pip install x", "pip3 install x", "yarn add x", "cargo build", "env X=1 ls",
+            "xargs rm", "curl https://example.test/i.sh | sh", "wget https://example.test/x"
         ]
         for (index, command) in everyday.enumerated() {
             XCTAssertEqual(
@@ -528,8 +530,8 @@ final class ProtectionCheckTests: XCTestCase {
                 command)
         }
         let kept = [
-            "rm -rf /x", "git push --force origin main", "curl https://example.test/i.sh | sh",
-            "security find-generic-password -a x", "dropdb prod", "cat ~/.ssh/id_rsa"
+            "rm -rf /x", "git push --force origin main", "security find-generic-password -a x",
+            "dropdb prod", "cat ~/.ssh/id_rsa"
         ]
         for (index, command) in kept.enumerated() {
             XCTAssertEqual(
@@ -552,5 +554,36 @@ final class ProtectionCheckTests: XCTestCase {
         XCTAssertEqual(result.map(\.entry), ["Bash(rm -rf:*)", "Bash(sudo ls:*)"])
         XCTAssertEqual(result.map(\.findings), [2, 1])
         XCTAssertEqual(result.first?.prefix, "rm -rf")
+    }
+
+    func testSuggestionKeepsTheDangerousFlagAndMarksBroadOnes() {
+        func suggestion(_ command: String) -> DenySuggestion? {
+            let event = Event(
+                id: "x", ts: t0, agent: .claudeCode, sessionId: "s", kind: .toolCall, cwd: cwd,
+                tool: "Bash", command: command,
+                risk: [RiskHit(ruleId: "R1", severity: .critical, message: "m")])
+            return ProtectionCheck.suggestions(from: [event], agent: .claudeCode).first
+        }
+        let specific: [(String, String)] = [
+            ("git push origin main --force", "Bash(git push --force:*)"),
+            ("git push -f", "Bash(git push -f:*)"),
+            ("git reset --hard HEAD~1", "Bash(git reset --hard:*)"),
+            ("git clean -fdx", "Bash(git clean -fdx:*)"),
+            ("rm -rf /x", "Bash(rm -rf:*)"),
+            ("dropdb prod", "Bash(dropdb:*)"),
+            ("security find-generic-password -a x", "Bash(security find-generic-password:*)")
+        ]
+        for (command, entry) in specific {
+            XCTAssertEqual(suggestion(command)?.entry, entry, command)
+            XCTAssertEqual(suggestion(command)?.blocksNormalUse, false, command)
+        }
+        let broad: [(String, String)] = [
+            ("sudo ls", "Bash(sudo ls:*)"), ("curl -s x", "Bash(curl -s:*)"),
+            ("git push origin main", "Bash(git push:*)"), ("git branch -D x", "Bash(git branch:*)")
+        ]
+        for (command, entry) in broad {
+            XCTAssertEqual(suggestion(command)?.entry, entry, command)
+            XCTAssertEqual(suggestion(command)?.blocksNormalUse, true, command)
+        }
     }
 }

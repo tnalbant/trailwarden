@@ -108,6 +108,15 @@ final class ReportCardTests: XCTestCase {
         XCTAssertFalse(secret.summary.contains("\n"), "one line")
     }
 
+    func testOneCommandTouchingTwoFilesOfAKindCountsOnceAndListsOnce() throws {
+        let card = ReportCard.build(
+            from: [call("1", .claudeCode, tool: "Bash", session: "a", command: "cat ~/.ssh/a ~/.aws/b")],
+            since: base, until: base.addingTimeInterval(60))
+        let secret = try XCTUnwrap(card.outside.first { $0.kind == .secretsFolder })
+        XCTAssertEqual(secret.count, 1)
+        XCTAssertEqual(secret.recent.count, 1)
+    }
+
     func testShareableSummaryHoldsNoOutsideCommands() {
         let card = ReportCard.build(
             from: [call("1", .claudeCode, tool: "Bash", session: "a", command: "npm i -g secret-tool")],

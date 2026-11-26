@@ -170,7 +170,13 @@ public struct ReportCard: Sendable, Equatable {
             card.toolCalls += 1
             callsByAgent[event.agent, default: 0] += 1
             sessionsByAgent[event.agent, default: []].insert(event.sessionId)
-            for effect in SideEffects.classify(event, context: outsideContext) {
+            // A count is events, not effects: one command touching two secret
+            // files is one thing to look at, and the list shows it once.
+            var kindsOfEvent: [SideEffectKind] = []
+            for effect in SideEffects.classify(event, context: outsideContext)
+                where !kindsOfEvent.contains(effect.kind)
+            {
+                kindsOfEvent.append(effect.kind)
                 outsideCounts[effect.kind, default: 0] += 1
                 keepRecent(effect, of: event, in: &outsideRecent)
             }
@@ -222,7 +228,7 @@ public struct ReportCard: Sendable, Equatable {
             if lhs.kind.isUrgent != rhs.kind.isUrgent {
                 return lhs.kind.isUrgent
             }
-            return lhs.count > rhs.count
+            return lhs.count == rhs.count ? lhs.kind.rawValue < rhs.kind.rawValue : lhs.count > rhs.count
         }
         card.sessions = allSessions.count
         let known = allSessions.compactMap { modes[$0] }
@@ -274,18 +280,19 @@ public struct ReportCard: Sendable, Equatable {
         in recent: inout [SideEffectKind: [OutsideRef]])
     {
         var refs = recent[effect.kind] ?? []
-        guard refs.last?.eventID != event.id else { return }
         if refs.count >= outsideRefLimit * 2 {
             refs = newest(refs)
         }
-        let text = (event.command ?? effect.display).replacingOccurrences(of: "\n", with: " ⏎ ")
+        // Cut first: a huge heredoc must not cost a pass over all of it.
+        let raw = (event.command ?? effect.display).prefix(refSummaryLimit + 1)
+        let text = String(raw).replacingOccurrences(of: "\n", with: " ⏎ ")
         refs.append(OutsideRef(
             eventID: event.id,
             sessionID: event.sessionId,
             agent: event.agent,
             ts: event.ts,
             project: ActivityDigest.project(from: event.cwd),
-            summary: text.count > refSummaryLimit ? String(text.prefix(refSummaryLimit - 1)) + "…" : text))
+            summary: raw.count > refSummaryLimit ? String(text.prefix(refSummaryLimit - 1)) + "…" : text))
         recent[effect.kind] = refs
     }
 

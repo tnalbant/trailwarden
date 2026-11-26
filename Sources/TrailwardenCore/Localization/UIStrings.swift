@@ -156,6 +156,8 @@ public enum UIString: String, CaseIterable, Sendable {
     // Clarity pass: outside the project and deny suggestions
     case sideEffectsHint, sideEffectLaunchItemWhy, sideEffectCronWhy, sideEffectShellStartupWhy
     case sideEffectSecretsFolderWhy, sideEffectAgentSettingsWhy, sideEffectGlobalInstallWhy
+    case denySuggestBroad, outsideFirstLook, outsideExpanded, outsideCollapsed, outsideToggleHint
+    case ruleLastCheckedOne, denySuggestFromOne
     case sideEffectDeleteOutsideWhy, denySuggestWhy, denySuggestFrom, denySuggestHowTitle, denySuggestHowSteps
 }
 

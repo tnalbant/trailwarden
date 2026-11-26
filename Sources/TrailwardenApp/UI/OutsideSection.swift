@@ -45,6 +45,7 @@ struct OutsideSection: View {
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: item.kind.symbolName)
+                        .accessibilityHidden(true)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(item.kind.isUrgent
                             ? Tokens.Palette.severity(.warn) : Tokens.Palette.secondary)
@@ -69,7 +70,10 @@ struct OutsideSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityLabel(item, localizer))
+            .accessibilityValue(isOpen ? L(.outsideExpanded) : L(.outsideCollapsed))
+            .accessibilityHint(L(.outsideToggleHint))
             .accessibilityAddTraits(.isButton)
             if isOpen {
                 VStack(alignment: .leading, spacing: 4) {
@@ -84,6 +88,17 @@ struct OutsideSection: View {
         .padding(.horizontal, 10)
         .background(Tokens.Palette.surface)
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// Kind, importance (not only colour), sentence and count in one phrase.
+    private func accessibilityLabel(_ item: ReportCard.OutsideCount, _ localizer: Localizer) -> String {
+        var parts = [item.kind.label(localizer)]
+        if item.kind.isUrgent {
+            parts.append(L(.outsideFirstLook))
+        }
+        parts.append(item.kind.explanation(localizer))
+        parts.append("\(item.count)")
+        return parts.joined(separator: ". ")
     }
 
     private func refRow(_ ref: ReportCard.OutsideRef) -> some View {

@@ -112,7 +112,7 @@ extension UITranslations {
         .whatNow: "E ora?",
         .copyCommandAccessibility: "Copia comando: %@",
 
-        .rulesIntro: "Disattivare una regola o cambiarne la gravità rivaluta subito l'indice: anche gli eventi passati vengono risegnalati con la nuova impostazione.",
+        .rulesIntro: "Se disattivi una regola o ne cambi l'importanza, anche gli avvisi passati vengono aggiornati subito.",
         .disableRule: "Disattiva la regola",
         .enableRule: "Attiva la regola",
         .ruleHits: "%d eventi",
@@ -129,8 +129,8 @@ extension UITranslations {
         .scopeEditApply: "Applica",
         .allowEllipsis: "Consenti…",
         .allowHint: "Comunica a Trailwarden che è previsto, per l'ambito e la durata che scegli",
-        .allowSheetTitle: "Consenti questo rilevamento",
-        .allowScopeLabel: "Dove va consentito?",
+        .allowSheetTitle: "Segna questo rilevamento come previsto",
+        .allowScopeLabel: "Dove è previsto?",
         .allowPatternLabel: "Modello",
         .allowPatternHint: "* resta in una cartella, ** attraversa le cartelle.",
         .scopeCommand: "Esattamente questo comando",
@@ -147,10 +147,10 @@ extension UITranslations {
         .durationThirtyDays: "30 giorni",
         .durationForever: "Per sempre",
         .allowForeverRemaining: "senza fine",
-        .allowConfirm: "Consenti",
+        .allowConfirm: "Segna come previsto",
         .cancel: "Annulla",
-        .allowedBadge: "Consentito",
-        .allowedAccessibility: "Consentito: %@",
+        .allowedBadge: "Previsto",
+        .allowedAccessibility: "Previsto: %@",
         .reapplying: "Aggiornamento dei vecchi avvisi in base alle regole attuali…",
         .reapply: "Ricontrolla i vecchi avvisi",
 
@@ -434,7 +434,7 @@ extension UITranslations {
         .reportTitleAll: "I tuoi agenti, da sempre",
         .usageSummaryAll: "Da sempre · %@ token · %@",
         .reportShareTitleAll: "I miei agenti di codice, da sempre",
-        .mutedRulesHint: "Comandi che hai segnato come previsti per un progetto. In quel progetto non riceverai più avvisi su di essi.",
+        .mutedRulesHint: "Comandi che hai segnato come previsti per un progetto, con il pulsante «Previsto in questo progetto» di Posta in arrivo o con «Consenti…». In quel progetto non riceverai più avvisi su di essi.",
         .reapplyingHint: "Succede una sola volta dopo una modifica delle regole e può richiedere qualche minuto.",
         .ruleLastChecked: "Ultimo controllo: %@ · %d record",
         .ruleCheckMore: "Altro",
@@ -452,6 +452,13 @@ extension UITranslations {
         .denySuggestWhy: "Blocca i comandi che iniziano con ‘%@’",
         .denySuggestFrom: "da %d rilevamenti",
         .denySuggestHowTitle: "Come aggiungerle",
-        .denySuggestHowSteps: "1. Apri ~/.claude/settings.json (crealo se manca).\n2. Dentro \"permissions\", aggiungi una lista \"deny\".\n3. Incolla lì le righe copiate.\n4. Riavvia Claude Code."
+        .denySuggestHowSteps: "1. Apri ~/.claude/settings.json (crealo se manca).\n2. Dentro \"permissions\", aggiungi una lista \"deny\".\n3. Incolla lì le righe copiate.\n4. Riavvia Claude Code.",
+        .denySuggestBroad: "Blocca anche l'uso normale",
+        .outsideFirstLook: "Da guardare per primo",
+        .outsideExpanded: "Aperto",
+        .outsideCollapsed: "Chiuso",
+        .outsideToggleHint: "Mostra o nasconde i comandi dietro",
+        .ruleLastCheckedOne: "Ultimo controllo: %@ · 1 record",
+        .denySuggestFromOne: "da 1 rilevamento"
     ]
 }

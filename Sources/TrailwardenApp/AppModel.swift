@@ -380,17 +380,21 @@ final class AppModel: ObservableObject {
     func reapplyIfCatalogueChanged() async {
         let rulesCopy = rules
         let url = databaseURL
-        let changed = await Task.detached(priority: .utility) { () -> Bool in
+        let records = await Task.detached(priority: .utility) { () -> Int? in
             do {
                 let store = try EventStore(url: url)
                 let engine = try RuleEngine.grading(store, rules: rulesCopy)
-                return try store.reapplyRulesIfCatalogueChanged(engine: engine)
+                guard try store.reapplyRulesIfCatalogueChanged(engine: engine) else { return nil }
+                return try store.eventCount()
             } catch {
                 NSLog("Trailwarden could not re-apply the rules: %@", String(describing: error))
-                return false
+                return nil
             }
         }.value
-        if changed {
+        if let records {
+            let stamp = RuleCheckStamp(date: Date(), records: records)
+            stamp.save()
+            lastRuleCheck = stamp
             refresh()
         }
     }
