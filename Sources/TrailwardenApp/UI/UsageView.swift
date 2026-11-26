@@ -244,7 +244,7 @@ struct UsageView: View {
             .accessibilityLabel(L(.noteTitle))
             .accessibilityHint(L(.noteHint))
             .help(L(.noteTitle))
-            .popover(isPresented: $noteOpen, arrowEdge: .top) { notePopover }
+            .popover(isPresented: $noteOpen, arrowEdge: .trailing) { notePopover }
             Spacer(minLength: 0)
         }
     }
