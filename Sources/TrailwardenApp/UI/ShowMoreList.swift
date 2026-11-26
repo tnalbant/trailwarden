@@ -47,7 +47,6 @@ struct ShowMoreList<Item: Identifiable, Row: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(label)
-                .accessibilityAddTraits(.isButton)
             }
         }
     }

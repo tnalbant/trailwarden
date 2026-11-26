@@ -22,7 +22,8 @@ public extension PriceTable {
 }
 
 public extension ReportCard {
-    /// How many times rules fired per severity, most severe first; severities
+    /// How many rule hits there were per severity (one event can hit several
+    /// rules, so this counts hits, not events like the report tiles do), most severe first; severities
     /// with none are left out.
     var severityTotals: [(severity: Severity, count: Int)] {
         [Severity.critical, .warn, .info].compactMap { severity in

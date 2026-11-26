@@ -106,7 +106,8 @@ public enum UIString: String, CaseIterable, Sendable {
     // Report card
     case windowReport, reportTitle, reportWork, reportCommands, reportEdits, reportReads, reportFilesChanged
     case reportWorthALook, reportNoFindings, reportByAgent, reportHotFiles, reportRules, reportCopySummary
-    case chartTokensByAgent, chartCostByAgent, chartRulesBySeverity, showAllCount, showLess
+    case chartTokensByAgent, chartCostByAgent, chartRulesBySeverity, showAllCount, showLess,
+         chartNoPricedUsage, chartNoDataPeriod
     case reportSummaryHint, reportEmpty, reportShareTitle, reportShareTitleAll, reportShareFiles,
          reportShareFindings
     case reportShareFooter, reportOpen
@@ -447,7 +448,9 @@ public enum UITranslations {
         .reportRules: "Rules that fired",
         .chartTokensByAgent: "Tokens by agent",
         .chartCostByAgent: "Cost at API prices",
-        .chartRulesBySeverity: "Rules by severity",
+        .chartRulesBySeverity: "Rule hits",
+        .chartNoPricedUsage: "No priced usage",
+        .chartNoDataPeriod: "No data in this period",
         .showAllCount: "Show all (%d)",
         .showLess: "Show less",
         .reportCopySummary: "Copy summary",

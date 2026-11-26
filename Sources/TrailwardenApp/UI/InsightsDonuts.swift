@@ -14,53 +14,56 @@ struct InsightsDonuts: View {
     /// The report card on screen; `nil` while the first one loads.
     let card: ReportCard?
 
-    var body: some View {
-        let tokens = tokenSlices
-        let cost = costSlices
-        let rules = ruleSlices
-        let minimum = Tokens.Metrics.scaled(230)
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 14) {
-                donut(
-                    L(.chartTokensByAgent),
-                    tokens,
-                    total: { UsageView.tokens(Int($0)) },
-                    empty: L(.noCounterData))
-                    .frame(minWidth: minimum, maxWidth: .infinity)
-                donut(L(.chartCostByAgent), cost, total: { UsageView.dollars($0) }, empty: L(.noCounterData))
-                    .frame(minWidth: minimum, maxWidth: .infinity)
-                rulesDonut(rules, minimum: minimum)
-            }
-            VStack(alignment: .leading, spacing: 18) {
-                donut(
-                    L(.chartTokensByAgent),
-                    tokens,
-                    total: { UsageView.tokens(Int($0)) },
-                    empty: L(.noCounterData))
-                donut(L(.chartCostByAgent), cost, total: { UsageView.dollars($0) }, empty: L(.noCounterData))
-                rulesDonut(rules, minimum: 0)
-            }
-        }
-    }
+    @State private var width: CGFloat = 0
 
-    private func rulesDonut(_ slices: [DonutSlice], minimum: CGFloat) -> some View {
-        DonutCard(
+    var body: some View {
+        let minimum = Tokens.Metrics.scaled(230)
+        let spacing: CGFloat = 14
+        let threeAcross = width >= minimum * 3 + spacing * 2
+        let loading = model.usageUpdatedAt == nil
+        let tokens = DonutCard(
+            title: L(.chartTokensByAgent),
+            slices: tokenSlices,
+            total: { UsageView.tokens(Int($0)) },
+            value: { UsageView.tokens(Int($0)) },
+            empty: L(.chartNoDataPeriod),
+            isLoading: loading)
+        let cost = DonutCard(
+            title: L(.chartCostByAgent),
+            slices: costSlices,
+            total: { UsageView.dollars($0) },
+            value: { UsageView.dollars($0) },
+            empty: L(.chartNoPricedUsage),
+            isLoading: loading)
+        let rules = DonutCard(
             title: L(.chartRulesBySeverity),
-            slices: slices,
+            slices: ruleSlices,
             total: { Int($0).formatted() },
             value: { Int($0).formatted() },
             empty: L(.reportNoFindings),
             isLoading: card == nil)
-            .frame(minWidth: minimum, maxWidth: .infinity)
-    }
-
-    private func donut(
-        _ title: String,
-        _ slices: [DonutSlice],
-        total: @escaping (Double) -> String,
-        empty: String) -> some View
-    {
-        DonutCard(title: title, slices: slices, total: total, value: total, empty: empty, isLoading: false)
+        Group {
+            if threeAcross {
+                HStack(alignment: .top, spacing: spacing) {
+                    tokens
+                    cost
+                    rules
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 18) {
+                    tokens
+                    cost
+                    rules
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { width = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, new in width = new }
+            })
     }
 
     private var tokenSlices: [DonutSlice] {
@@ -132,10 +135,12 @@ private struct DonutCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: title)
+                .accessibilityHidden(true)
             if slices.isEmpty {
                 if isLoading {
                     ProgressView()
                         .controlSize(.small)
+                        .accessibilityLabel(title)
                 } else {
                     Text(empty)
                         .font(Tokens.Typography.font(.callout))
@@ -170,6 +175,9 @@ private struct DonutCard: View {
             Text(total(sum))
                 .font(Tokens.Typography.font(.code, weight: .semibold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(width: 130 * 0.6 * 0.85)
         }
     }
 
@@ -200,6 +208,9 @@ private struct DonutCard: View {
 
     private func share(_ amount: Double) -> String {
         guard sum > 0 else { return "" }
+        if amount / sum < 0.005 {
+            return "<1%"
+        }
         return (amount / sum).formatted(.percent.precision(.fractionLength(0)))
     }
 
