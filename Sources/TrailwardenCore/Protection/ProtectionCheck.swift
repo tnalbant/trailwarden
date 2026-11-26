@@ -34,34 +34,9 @@ public enum ProtectionCheck {
         return try judge.hit(for: event) { Outcomes(events: session) }.map { [$0] } ?? []
     }
 
-    /// Deny entries that would have stopped what these critical findings did.
-    /// Claude: `Bash(<first two words>:*)`; Gemini: `run_shell_command(<first two words>)`,
-    /// the words taken from the first part of the command that does something
-    /// (not `cd`/`pushd`, not a bare `NAME=value`). Codex has no deny list.
-    /// Deduplicated, in the order first seen. Only text: Trailwarden never
-    /// writes it into an agent's settings.
-    public static func suggestion(from findings: [Event], agent: Agent) -> [String] {
-        guard agent == .claudeCode || agent == .gemini else { return [] }
-        var seen = Set<String>()
-        var result: [String] = []
-        for event in findings
-            where event.agent == agent && event.activeRisk.contains(where: isCatalogueCritical)
-        {
-            guard RuleEngine.canonicalTool(event.tool) == "Bash",
-                  let command = event.command,
-                  let words = actingWords(of: command) else { continue }
-            let prefix = words.prefix(2).joined(separator: " ")
-            let entry = agent == .claudeCode ? "Bash(\(prefix):*)" : "run_shell_command(\(prefix))"
-            if seen.insert(entry).inserted {
-                result.append(entry)
-            }
-        }
-        return result
-    }
-
     /// The words of the first part of `command` that acts: parts that only change
     /// folder or set a variable are skipped, and heredoc bodies are not parts.
-    private static func actingWords(of command: String) -> [Substring]? {
+    static func actingWords(of command: String) -> [Substring]? {
         let parts = RuleEngine.splitCommandParts(RuleEngine.withoutHeredocBodies(command))
         for part in parts {
             let words = RuleEngine.normalizedCommand(part.body)
@@ -74,13 +49,13 @@ public enum ProtectionCheck {
         return nil
     }
 
-    private static func isAssignment(_ word: Substring) -> Bool {
+    static func isAssignment(_ word: Substring) -> Bool {
         guard let equals = word.firstIndex(of: "="), equals != word.startIndex else { return false }
         return word[..<equals].allSatisfy { $0 == "_" || $0.isLetter || $0.isNumber }
     }
 
     /// A finding of the command rules (R1 to R28), not R29 or R30.
-    private static func isCatalogueCritical(_ hit: RiskHit) -> Bool {
+    static func isCatalogueCritical(_ hit: RiskHit) -> Bool {
         guard hit.severity == .critical, hit.ruleId.hasPrefix("R"),
               let number = Int(hit.ruleId.dropFirst()) else { return false }
         return (1 ... 28).contains(number)

@@ -153,6 +153,10 @@ public enum UIString: String, CaseIterable, Sendable {
     // Clarity pass: rules tab and insights wording
     case mutedRulesHint, reapplyingHint, ruleLastChecked, ruleCheckMore, mutedSince
     case modeUnattendedInfo, modeInfoLabel
+    // Clarity pass: outside the project and deny suggestions
+    case sideEffectsHint, sideEffectLaunchItemWhy, sideEffectCronWhy, sideEffectShellStartupWhy
+    case sideEffectSecretsFolderWhy, sideEffectAgentSettingsWhy, sideEffectGlobalInstallWhy
+    case sideEffectDeleteOutsideWhy, denySuggestWhy, denySuggestFrom, denySuggestHowTitle, denySuggestHowSteps
 }
 
 public enum UITranslations {}

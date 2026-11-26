@@ -23,6 +23,41 @@ public enum SideEffectKind: String, CaseIterable, Sendable {
     public func label(_ localizer: Localizer) -> String {
         localizer.text(uiKey)
     }
+
+    /// One plain sentence: what happened and why it matters.
+    var explanationKey: UIString {
+        switch self {
+        case .launchItem: .sideEffectLaunchItemWhy
+        case .cron: .sideEffectCronWhy
+        case .shellStartup: .sideEffectShellStartupWhy
+        case .secretsFolder: .sideEffectSecretsFolderWhy
+        case .agentSettings: .sideEffectAgentSettingsWhy
+        case .globalInstall: .sideEffectGlobalInstallWhy
+        case .deleteOutside: .sideEffectDeleteOutsideWhy
+        }
+    }
+
+    public func explanation(_ localizer: Localizer) -> String {
+        localizer.text(explanationKey)
+    }
+
+    /// Secret-key folders and startup items come first and carry the warning colour.
+    public var isUrgent: Bool {
+        self == .secretsFolder || self == .launchItem
+    }
+
+    /// The SF Symbol that stands for this kind.
+    public var symbolName: String {
+        switch self {
+        case .launchItem: "power"
+        case .cron: "clock.arrow.circlepath"
+        case .shellStartup: "terminal"
+        case .secretsFolder: "key.fill"
+        case .agentSettings: "gearshape"
+        case .globalInstall: "shippingbox"
+        case .deleteOutside: "trash"
+        }
+    }
 }
 
 public struct SideEffect: Sendable, Equatable {

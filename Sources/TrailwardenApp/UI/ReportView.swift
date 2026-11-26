@@ -233,28 +233,6 @@ private struct LinkTile: View {
     }
 }
 
-/// Side effects outside the project folder; draws nothing when there were none.
-struct OutsideSection: View {
-    @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
-    let card: ReportCard
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: L(.sideEffectsTitle))
-            ShowMoreList(items: card.outside) { item in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(item.count)")
-                        .font(Tokens.Typography.font(.code, weight: .semibold))
-                        .fixedSize()
-                        .frame(minWidth: Tokens.Metrics.scaled(30), alignment: .trailing)
-                    Text(item.kind.label(LocalizationStore.current))
-                        .font(Tokens.Typography.font(.body))
-                }
-            }
-        }
-    }
-}
-
 /// Which rules fired in the period, as chips.
 struct RulesActivitySection: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
@@ -353,7 +331,7 @@ struct ReportView: View {
                 ReportSummarySection(model: model, card: card)
                 if !card.outside.isEmpty {
                     Hairline()
-                    OutsideSection(card: card)
+                    OutsideSection(model: model, card: card)
                 }
                 if !card.rules.isEmpty {
                     Hairline()

@@ -62,11 +62,58 @@ final class ReportCardTests: XCTestCase {
         let card = ReportCard.build(
             from: [
                 call("1", .claudeCode, tool: "Bash", session: "a", command: "brew install jq"),
-                call("2", .claudeCode, tool: "Bash", session: "a", command: "npm i -g tsx"),
+                call("2", .claudeCode, tool: "Bash", session: "a", command: "npm i -g tsx", minutes: 1),
                 call("3", .claudeCode, tool: "Bash", session: "a", command: "swift test")
             ],
             since: base, until: base.addingTimeInterval(60))
-        XCTAssertEqual(card.outside, [.init(kind: .globalInstall, count: 2)])
+        XCTAssertEqual(card.outside.map(\.kind), [.globalInstall])
+        XCTAssertEqual(card.outside.map(\.count), [2])
+        XCTAssertEqual(card.outside.first?.recent.map(\.eventID), ["2", "1"], "newest first")
+    }
+
+    func testOutsideKindsKeepRecentCommandsAndAreOrderedByImportance() throws {
+        var events = (0 ..< 45).map { index in
+            call(
+                "g\(index)",
+                .claudeCode,
+                tool: "Bash",
+                session: "a",
+                command: "npm i -g tool\(index)",
+                minutes: Double(index))
+        }
+        events.append(call(
+            "k",
+            .codex,
+            tool: "Bash",
+            session: "b",
+            cwd: "/Users/demo/dev/ledger",
+            command: "cat ~/.ssh/id_rsa > /tmp/x\nmore",
+            minutes: 1))
+        events.append(call("w", .codex, tool: "Bash", session: "b", command: "crontab job", minutes: 2))
+        let card = ReportCard.build(from: events, since: base, until: base.addingTimeInterval(7200))
+
+        XCTAssertEqual(
+            card.outside.map(\.kind),
+            [.secretsFolder, .globalInstall, .cron],
+            "secret-key folders first, then by count")
+        let install = try XCTUnwrap(card.outside.first { $0.kind == .globalInstall })
+        XCTAssertEqual(install.count, 45)
+        XCTAssertEqual(install.recent.count, ReportCard.outsideRefLimit)
+        XCTAssertEqual(install.recent.first?.eventID, "g44")
+        XCTAssertEqual(install.recent.last?.eventID, "g25")
+        let secret = try XCTUnwrap(card.outside.first?.recent.first)
+        XCTAssertEqual(secret.agent, .codex)
+        XCTAssertEqual(secret.project, "ledger")
+        XCTAssertEqual(secret.sessionID, "b")
+        XCTAssertFalse(secret.summary.contains("\n"), "one line")
+    }
+
+    func testShareableSummaryHoldsNoOutsideCommands() {
+        let card = ReportCard.build(
+            from: [call("1", .claudeCode, tool: "Bash", session: "a", command: "npm i -g secret-tool")],
+            since: base, until: base.addingTimeInterval(60))
+        let summary = card.shareableSummary(localizer: Localizer(language: .english))
+        XCTAssertFalse(summary.contains("secret-tool"))
     }
 
     func testCountsWorkByKindAgentAndProject() {

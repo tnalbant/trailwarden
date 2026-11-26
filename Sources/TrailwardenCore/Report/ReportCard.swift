@@ -39,14 +39,43 @@ public struct ReportCard: Sendable, Equatable {
         }
     }
 
+    /// One command or file change behind an "outside the project" count; enough
+    /// to list it and open its session.
+    public struct OutsideRef: Sendable, Equatable, Identifiable {
+        public let eventID: String
+        public let sessionID: String
+        public let agent: Agent
+        public let ts: Date
+        /// The project folder's name, if the event had a working folder.
+        public let project: String?
+        /// The command (or path) on one line.
+        public let summary: String
+
+        public var id: String {
+            eventID
+        }
+    }
+
     public struct OutsideCount: Sendable, Equatable, Identifiable {
         public let kind: SideEffectKind
         public let count: Int
+        /// The most recent ones, newest first, at most `ReportCard.outsideRefLimit`.
+        public var recent: [OutsideRef] = []
+
+        public init(kind: SideEffectKind, count: Int, recent: [OutsideRef] = []) {
+            self.kind = kind
+            self.count = count
+            self.recent = recent
+        }
 
         public var id: String {
             kind.rawValue
         }
     }
+
+    /// How many recent commands each outside-the-project kind keeps.
+    public static let outsideRefLimit = 20
+    private static let refSummaryLimit = 200
 
     public let since: Date
     public let until: Date
@@ -134,6 +163,7 @@ public struct ReportCard: Sendable, Equatable {
         var ruleCounts: [String: (Severity, Int)] = [:]
         var findings: [Event] = []
         var outsideCounts: [SideEffectKind: Int] = [:]
+        var outsideRecent: [SideEffectKind: [OutsideRef]] = [:]
         let outsideContext = SideEffects.Context()
 
         for event in events where event.kind == .toolCall {
@@ -142,6 +172,7 @@ public struct ReportCard: Sendable, Equatable {
             sessionsByAgent[event.agent, default: []].insert(event.sessionId)
             for effect in SideEffects.classify(event, context: outsideContext) {
                 outsideCounts[effect.kind, default: 0] += 1
+                keepRecent(effect, of: event, in: &outsideRecent)
             }
             allSessions.insert(event.sessionId)
             if let cwd = event.cwd, !cwd.isEmpty {
@@ -181,8 +212,17 @@ public struct ReportCard: Sendable, Equatable {
             }
         }
 
-        card.outside = SideEffectKind.allCases.compactMap { kind in
-            outsideCounts[kind].map { OutsideCount(kind: kind, count: $0) }
+        let order = SideEffectKind.allCases
+        card.outside = order.compactMap { kind in
+            outsideCounts[kind].map {
+                OutsideCount(kind: kind, count: $0, recent: newest(outsideRecent[kind] ?? []))
+            }
+        }
+        .sorted { lhs, rhs in
+            if lhs.kind.isUrgent != rhs.kind.isUrgent {
+                return lhs.kind.isUrgent
+            }
+            return lhs.count > rhs.count
         }
         card.sessions = allSessions.count
         let known = allSessions.compactMap { modes[$0] }
@@ -223,6 +263,36 @@ public struct ReportCard: Sendable, Equatable {
             }
         card.worthALook = Array(card.worthALook.prefix(findingLimit))
         return card
+    }
+
+    /// Remembers an effect's event while the pass goes by. The list is trimmed
+    /// to the newest few only when it grows to twice the limit, so the cost
+    /// stays flat however many effects there are.
+    private static func keepRecent(
+        _ effect: SideEffect,
+        of event: Event,
+        in recent: inout [SideEffectKind: [OutsideRef]])
+    {
+        var refs = recent[effect.kind] ?? []
+        guard refs.last?.eventID != event.id else { return }
+        if refs.count >= outsideRefLimit * 2 {
+            refs = newest(refs)
+        }
+        let text = (event.command ?? effect.display).replacingOccurrences(of: "\n", with: " ⏎ ")
+        refs.append(OutsideRef(
+            eventID: event.id,
+            sessionID: event.sessionId,
+            agent: event.agent,
+            ts: event.ts,
+            project: ActivityDigest.project(from: event.cwd),
+            summary: text.count > refSummaryLimit ? String(text.prefix(refSummaryLimit - 1)) + "…" : text))
+        recent[effect.kind] = refs
+    }
+
+    /// Newest first, at most the limit; ties by id so the result is stable.
+    private static func newest(_ refs: [OutsideRef]) -> [OutsideRef] {
+        Array(refs.sorted { $0.ts == $1.ts ? $0.eventID < $1.eventID : $0.ts > $1.ts }
+            .prefix(outsideRefLimit))
     }
 
     private static func absolute(_ path: String, cwd: String?) -> String {

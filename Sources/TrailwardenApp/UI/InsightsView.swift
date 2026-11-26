@@ -71,12 +71,12 @@ struct InsightsView: View {
                     }
                     if !card.outside.isEmpty {
                         Hairline()
-                        OutsideSection(card: card)
+                        OutsideSection(model: model, card: card)
                     }
-                    let suggestion = ProtectionCheck.suggestion(from: card.worthALook, agent: .claudeCode)
+                    let suggestion = ProtectionCheck.suggestions(from: card.worthALook, agent: .claudeCode)
                     if !suggestion.isEmpty {
                         Hairline()
-                        DenySuggestionView(entries: suggestion)
+                        DenySuggestionView(suggestions: suggestion)
                     }
                 }
             }
