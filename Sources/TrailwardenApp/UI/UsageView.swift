@@ -59,7 +59,28 @@ struct UsageView: View {
         Tokens.Palette.agent(agent)
     }
 
+    /// True until the first usage load for this window has finished, so the page
+    /// does not flash "0 tokens" and "no data" while it waits.
+    private var isLoading: Bool {
+        model.usageUpdatedAt == nil
+    }
+
+    private var loadingIndicator: some View {
+        ProgressView()
+            .controlSize(.small)
+            .accessibilityLabel(L(.dailyTokens))
+    }
+
+    @ViewBuilder
     private var summary: some View {
+        if isLoading {
+            loadingIndicator
+        } else {
+            summaryContent
+        }
+    }
+
+    private var summaryContent: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(summaryLine)
                 .font(Tokens.Typography.font(.code))
@@ -83,39 +104,14 @@ struct UsageView: View {
     private var chart: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: L(.dailyTokens))
-            if model.dailyUsage.isEmpty {
+            if isLoading {
+                loadingIndicator
+            } else if model.dailyUsage.isEmpty {
                 Text(L(.noTokenData))
                     .font(Tokens.Typography.font(.body))
                     .foregroundStyle(Tokens.Palette.secondary)
             } else {
-                Chart(dailyByAgent) { day in
-                    BarMark(
-                        x: .value(L(.axisDay), day.day, unit: .day),
-                        y: .value("Token", day.tokens))
-                        .foregroundStyle(by: .value(L(.byAgent), EventFormatting.agentLabel(day.agent)))
-                }
-                .chartForegroundStyleScale(
-                    domain: Agent.allCases.map(EventFormatting.agentLabel),
-                    range: Agent.allCases.map(Tokens.Palette.agent))
-                .chartXAxis {
-                    AxisMarks(values: .stride(by: .day, count: max(2, model.dailyUsage.count / 4))) { _ in
-                        AxisGridLine().foregroundStyle(Tokens.Palette.hairline)
-                        AxisValueLabel(format: .dateTime.day().month(.abbreviated), centered: true)
-                            .font(Tokens.Typography.font(.caption))
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .leading) { value in
-                        AxisValueLabel {
-                            if let tokens = value.as(Int.self) {
-                                Text(UsageView.tokens(tokens)).font(Tokens.Typography.font(.codeSmall))
-                            }
-                        }
-                        .foregroundStyle(Tokens.Palette.secondary)
-                        AxisGridLine().foregroundStyle(Tokens.Palette.hairline)
-                    }
-                }
-                .frame(height: 170)
+                DailyTokensChart(rows: dailyByAgent, dayCount: model.dailyUsage.count)
             }
         }
     }
@@ -161,7 +157,7 @@ struct UsageView: View {
                     }
                 }
             }
-            if model.usage.values.allSatisfy({ $0.processed == 0 && $0.peakContext == 0 }) {
+            if !isLoading, model.usage.values.allSatisfy({ $0.processed == 0 && $0.peakContext == 0 }) {
                 Text(L(.noCounterData))
                     .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.secondary)
@@ -172,7 +168,7 @@ struct UsageView: View {
     private var models: some View {
         VStack(alignment: .leading, spacing: 7) {
             SectionLabel(text: L(.byModel), trailing: L(.apiEquivalent))
-            if model.modelUsage.isEmpty {
+            if !isLoading, model.modelUsage.isEmpty {
                 Text(L(.noCounterData))
                     .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.secondary)
@@ -232,58 +228,77 @@ struct UsageView: View {
         ].compactMap(\.self).joined(separator: " · ")
     }
 
+    @State private var noteOpen = false
+
     private var footnote: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 6) {
             SectionLabel(text: L(.noteTitle))
+                .fixedSize()
+            Button {
+                noteOpen.toggle()
+            } label: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(Tokens.Palette.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L(.noteTitle))
+            .help(L(.noteTitle))
+            .popover(isPresented: $noteOpen, arrowEdge: .top) { notePopover }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var notePopover: some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text(L(.usageNote))
-                .font(Tokens.Typography.font(.callout))
-                .foregroundStyle(Tokens.Palette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             Text(Lf(.priceNote, [model.prices.asOf]))
-                .font(Tokens.Typography.font(.callout))
-                .foregroundStyle(Tokens.Palette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             if model.prices.isStale() {
                 Text(L(.pricesStale))
-                    .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.accentText)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if let error = model.priceFileError {
                 Text(Lf(.priceFileError, [error]))
-                    .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.accentText)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .font(Tokens.Typography.font(.callout))
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: Tokens.Metrics.scaled(380), alignment: .leading)
+        .padding(14)
     }
 
-    /// $1,234 above a hundred dollars, cents below, and "< $0.01" for crumbs.
+    /// The locale numbers are written in: the app's language, not the Mac's.
+    private static var numberLocale: Locale {
+        LocalizationStore.current.locale
+    }
+
+    /// $1,234 above a hundred dollars, cents below, and "< $0.01" for crumbs;
+    /// the digits follow the app language.
     static func dollars(_ value: Double) -> String {
+        let locale = numberLocale
         switch value {
         case 100...:
-            "$" + value.formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "en_US")))
+            return "$" + value.formatted(.number.precision(.fractionLength(0)).locale(locale))
         case 0.01...:
-            "$" + value.formatted(.number.precision(.fractionLength(2)).locale(Locale(identifier: "en_US")))
+            return "$" + value.formatted(.number.precision(.fractionLength(2)).locale(locale))
         case 0:
-            "$0"
+            return "$0"
         default:
-            "< $0.01"
+            return "< $0.01"
         }
     }
 
-    /// 1.2M, 34.5K — the way Apple formats large counts in a label.
+    /// 1.2M, 34.5K in the app language ("3,3 Mr", "153,6 Mn" in Turkish). A
+    /// language with no short form for thousands gets the grouped number.
     static func tokens(_ value: Int) -> String {
-        switch value {
-        case 1_000_000_000...:
-            String(format: "%.1fB", Double(value) / 1_000_000_000)
-        case 1_000_000...:
-            String(format: "%.1fM", Double(value) / 1_000_000)
-        case 1000...:
-            String(format: "%.1fK", Double(value) / 1000)
-        default:
-            "\(value)"
-        }
+        let locale = numberLocale
+        guard value >= 1000 else { return value.formatted(.number.locale(locale)) }
+        let compact = Double(value).formatted(
+            .number.notation(.compactName).precision(.fractionLength(1)).locale(locale))
+        return compact.contains(where: \.isLetter)
+            ? compact
+            : value.formatted(.number.grouping(.automatic).locale(locale))
     }
 
     private func share(_ totals: TokenTotals) -> CGFloat {
