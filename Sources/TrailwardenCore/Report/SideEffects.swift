@@ -71,7 +71,8 @@ public enum SideEffects {
         }
 
         let cwd = event.cwd.flatMap { $0.isEmpty ? nil : expanded($0, home: home) }
-        for (candidate, written) in pathCandidates(event) where isAbsolute(candidate) {
+        let segments = commandSegments(event)
+        for (candidate, written) in pathCandidates(event, segments: segments) where isAbsolute(candidate) {
             let path = expanded(candidate, home: home)
             let shown = EventPresentation.displayPath(path, cwd: cwd, home: home.path)
             if cwd != nil, !shown.outsideProject {
@@ -93,7 +94,7 @@ public enum SideEffects {
             }
         }
 
-        for segment in commandSegments(event) where !segment.isHeredocBody {
+        for segment in segments where !segment.isHeredocBody {
             classifyCommand(segment, event: event, cwd: cwd, home: home, add: add)
         }
         if let tool = event.tool?.lowercased(), deleteTools.contains(tool), let cwd {
@@ -125,8 +126,10 @@ public enum SideEffects {
     /// is judged per command: `cat ~/.zshrc; npm i` reads the file and writes
     /// nothing outside, while `echo x >> ~/.zshrc && npm test` writes it. A
     /// read-only command writes only to its redirect targets.
-    private static func pathCandidates(_ event: Event) -> [(path: String, written: Bool)] {
-        let segments = commandSegments(event)
+    private static func pathCandidates(
+        _ event: Event,
+        segments: [Segment]) -> [(path: String, written: Bool)]
+    {
         guard !segments.isEmpty else {
             let verb = EventPresentation.verb(for: event)
             let written = verb != .read && verb != .searched
@@ -165,12 +168,19 @@ public enum SideEffects {
             isHeredocBody || (SideEffects.readOnlyCommands.contains(command) && redirectTargets.isEmpty)
         }
 
+        /// A heredoc line: nothing about it is read but that it is there.
+        static let heredocBody = Segment(
+            command: "", words: [], text: "", pathTokens: [], redirectTargets: [], isHeredocBody: true)
+
         static func targets(in part: String) -> [String] {
-            let bare = part.replacingOccurrences(
-                of: #""[^"]*"|'[^']*'"#, with: "Q", options: .regularExpression)
+            // Without a `>` there is no redirect, quoted or not.
+            guard ASCIIScan.contains(part, ">") else { return [] }
+            let bare = ASCIIScan.containsBytes(part, "\"") || ASCIIScan.containsBytes(part, "'")
+                ? replacing(SideEffects.quotedString, in: part, with: "Q")
+                : part
             var targets: [String] = []
             var pending = false
-            for word in bare.split(whereSeparator: \.isWhitespace).map(String.init) {
+            for word in ASCIIScan.words(bare[...]).map(String.init) {
                 var target = word
                 if pending {
                     pending = false
@@ -212,6 +222,33 @@ public enum SideEffects {
     private static let secretPrefixes = ["~/.ssh", "~/.aws", "~/.gnupg", "~/.kube"]
     private static let maxDisplay = 80
 
+    // Compiled once: building a pattern per call was most of the time a
+    // report card spent on long command lines.
+
+    /// A closed double- or single-quoted string.
+    private static let quotedString = pattern(#""[^"]*"|'[^']*'"#)
+    /// Descriptor duplication: `2>&1`, `>&2`, `>&-1`.
+    private static let descriptorDuplication = pattern(#"\d*>&-?\d+"#)
+    /// The start of a heredoc: `<<WORD`, `<<-'WORD'`, `<< "WORD"`.
+    private static let heredocStart = pattern(#"<<-?\s*['"]?\w+"#)
+
+    private static func pattern(_ source: String) -> NSRegularExpression {
+        do {
+            return try NSRegularExpression(pattern: source)
+        } catch {
+            preconditionFailure("invalid built-in pattern \(source): \(error)")
+        }
+    }
+
+    private static func replacing(
+        _ regex: NSRegularExpression,
+        in text: String,
+        with template: String) -> String
+    {
+        regex.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
+    }
+
     private static func matches(_ path: String, _ folder: String) -> Bool {
         path == folder || path.hasPrefix(folder + "/")
     }
@@ -228,16 +265,20 @@ public enum SideEffects {
         guard let command = event.command, !command.isEmpty,
               RuleEngine.canonicalTool(event.tool) == "Bash" else { return [] }
         // `2>&1` and `>&2` duplicate a descriptor and `&>` is a redirect; none is a command separator.
-        let plain = command
-            .replacingOccurrences(of: #"\d*>&-?\d+"#, with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "&>", with: ">")
+        var plain = ASCIIScan.containsBytes(command, ">&")
+            ? replacing(descriptorDuplication, in: command, with: " ") : command
+        if ASCIIScan.containsBytes(plain, "&>") {
+            plain = plain.replacingOccurrences(of: "&>", with: ">")
+        }
         var result: [Segment] = []
         var terminator: String?
-        for line in plain.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) {
+        for line in ASCIIScan.lines(plain).map(String.init) {
             if let end = terminator {
-                if line.trimmingCharacters(in: .whitespaces) == end {
+                if ASCIIScan.isLine(line, trimmedEqualTo: end) {
                     terminator = nil
-                } else {
+                } else if result.isEmpty {
+                    // Heredoc lines only tell that the command line is not empty;
+                    // once anything else has, they add nothing.
                     result += lineSegments(line, heredocBody: true)
                 }
                 continue
@@ -252,33 +293,45 @@ public enum SideEffects {
     }
 
     private static func lineSegments(_ line: String, heredocBody: Bool) -> [Segment] {
-        line
-            .replacingOccurrences(of: "&&", with: ";").replacingOccurrences(of: "||", with: ";")
-            .split(whereSeparator: { $0 == ";" || $0 == "|" || $0 == "&" })
+        // `&&` and `||` split like `&` and `|`: the empty part between the pair is dropped.
+        ASCIIScan.split(
+            line[...],
+            byte: { $0 == 0x3B || $0 == 0x7C || $0 == 0x26 },
+            character: { $0 == ";" || $0 == "|" || $0 == "&" })
             .compactMap { part -> Segment? in
-                var words = part.split(whereSeparator: \.isWhitespace).map(String.init)
-                while let first = words.first, first == "sudo" || first == "env" || first.contains("=") {
-                    words.removeFirst()
+                var words = ASCIIScan.words(part)[...]
+                while let first = words.first,
+                      first == "sudo" || first == "env" || ASCIIScan.contains(first, "=")
+                {
+                    words = words.dropFirst()
                 }
                 guard let command = words.first else { return nil }
-                let text = words.joined(separator: " ")
+                // Heredoc content is file text, not commands: only its presence matters.
+                if heredocBody {
+                    return .heredocBody
+                }
+                let kept = words.map(String.init)
+                let text = kept.joined(separator: " ")
                 let tokens = RuleEngine.tokens(in: RuleEngine.strippingQuotedArguments(String(part)))
                     .dropFirst()
-                    .filter { !$0.contains(">") && !$0.contains("<") }
+                    .filter { !ASCIIScan.contains($0, ">") && !ASCIIScan.contains($0, "<") }
                     .map(RuleEngine.normalizePathToken)
                 return Segment(
-                    command: (command as NSString).lastPathComponent,
-                    words: Array(words.dropFirst()),
+                    command: (String(command) as NSString).lastPathComponent,
+                    words: Array(kept.dropFirst()),
                     text: text.count > maxDisplay ? String(text.prefix(maxDisplay - 1)) + "…" : text,
-                    pathTokens: heredocBody ? [] : tokens,
-                    redirectTargets: heredocBody ? [] : Segment.targets(in: String(part)),
-                    isHeredocBody: heredocBody)
+                    pathTokens: tokens,
+                    redirectTargets: Segment.targets(in: String(part)),
+                    isHeredocBody: false)
             }
     }
 
     /// The terminator of a `<<WORD` (or `<<-'WORD'`) on this line, if any.
     private static func heredocMarker(in line: String) -> String? {
-        guard let match = line.range(of: #"<<-?\s*['"]?\w+"#, options: .regularExpression) else { return nil }
+        guard ASCIIScan.containsBytes(line, "<<"),
+              let found = heredocStart.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+              let match = Range(found.range, in: line)
+        else { return nil }
         return String(line[match].drop { !$0.isLetter && !$0.isNumber && $0 != "_" })
     }
 

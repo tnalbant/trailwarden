@@ -417,7 +417,7 @@ public struct RuleEngine: Sendable {
     /// piped into a shell, an interpreter or `xargs`, or redirected into a shell
     /// startup file, keeps its text because that text runs or is used as paths.
     static func strippingQuotedArguments(_ command: String) -> String {
-        guard command.contains("-m") || command.contains("echo") || command.contains("printf") else {
+        guard ["-m", "echo", "printf"].contains(where: { ASCIIScan.contains(command, $0) }) else {
             return command
         }
         let parts = splitCommandParts(command)
@@ -552,8 +552,7 @@ public struct RuleEngine: Sendable {
     }
 
     static func tokens(in command: String) -> [String] {
-        command
-            .split(whereSeparator: { $0.isWhitespace || $0 == ";" || $0 == "|" || $0 == "&" })
+        ASCIIScan.split(command[...], byte: ASCIIScan.isTokenSeparator, character: ASCIIScan.isTokenSeparator)
             .map(String.init)
     }
 
