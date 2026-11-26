@@ -22,6 +22,7 @@ struct MainWindowView: View {
     @State private var allowRequest: AllowRequest?
     @StateObject private var feed: FeedModel
     @StateObject private var inbox: InboxModel
+    @StateObject private var insights: InsightsModel
     @FocusState private var searchFocused: Bool
 
     init(model: AppModel, updates: UpdateChecker, router: DashboardRouter, loginItem: LoginItem) {
@@ -32,6 +33,7 @@ struct MainWindowView: View {
         _timeline = StateObject(wrappedValue: TimelineModel(databaseURL: model.databaseURL))
         _feed = StateObject(wrappedValue: FeedModel(databaseURL: model.databaseURL))
         _inbox = StateObject(wrappedValue: InboxModel(databaseURL: model.databaseURL))
+        _insights = StateObject(wrappedValue: InsightsModel(databaseURL: model.databaseURL))
     }
 
     var body: some View {
@@ -288,7 +290,7 @@ struct MainWindowView: View {
         case .sessions:
             timelineView
         case .insights:
-            InsightsView(model: model)
+            InsightsView(model: model, insights: insights)
         case .rules:
             RulesView(model: model)
         case .settings:

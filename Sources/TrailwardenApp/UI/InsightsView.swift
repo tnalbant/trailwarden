@@ -28,9 +28,13 @@ enum InsightsPeriod: Int, CaseIterable, Identifiable {
 struct InsightsView: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @ObservedObject var model: AppModel
-    @State private var period = InsightsPeriod.month
-    @State private var card: ReportCard?
+    /// Owned by the window, outside the views a theme switch rebuilds.
+    @ObservedObject var insights: InsightsModel
     @State private var copied = false
+
+    private var card: ReportCard? {
+        insights.card
+    }
 
     var body: some View {
         ScrollView {
@@ -49,8 +53,16 @@ struct InsightsView: View {
                     ProgressView()
                         .controlSize(.small)
                 }
-                QuotaCard(databaseURL: model.databaseURL, version: model.indexVersion)
-                UsageView(model: model, days: period.rawValue, isAllTime: period == .all)
+                QuotaCard(
+                    databaseURL: model.databaseURL,
+                    version: model.indexVersion,
+                    snapshot: $insights.quota)
+                UsageView(
+                    model: model,
+                    days: insights.period.rawValue,
+                    isAllTime: insights.period == .all,
+                    dailyByAgent: $insights.dailyByAgent,
+                    projectCosts: $insights.projectCosts)
                 if let card, !card.isEmpty {
                     if !card.rules.isEmpty {
                         Hairline()
@@ -77,16 +89,20 @@ struct InsightsView: View {
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
         .tint(Tokens.Palette.accent)
-        .task(id: period) { await load() }
-        .onChange(of: model.snapshot) { _, _ in
-            Task { await load() }
+        // A live pass bumps the index version; the model decides whether that
+        // is worth a new card yet.
+        .task(id: "\(insights.period.rawValue)|\(model.indexVersion)") {
+            await insights.refresh(version: model.indexVersion)
         }
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
+            // The title names the period of the card on screen, which is the
+            // previous one until the selected period's first card arrives.
+            let shown = insights.shownPeriod ?? insights.period
             VStack(alignment: .leading, spacing: 4) {
-                Text(period == .all ? L(.reportTitleAll) : Lf(.reportTitle, [period.rawValue]))
+                Text(shown == .all ? L(.reportTitleAll) : Lf(.reportTitle, [shown.rawValue]))
                     .font(Tokens.Typography.font(.display, weight: .semibold))
                 if let card, !card.isEmpty {
                     Text(Lf(.reportWork, [card.toolCalls, card.sessions, card.projects]))
@@ -100,7 +116,11 @@ struct InsightsView: View {
                 }
             }
             Spacer()
-            Picker(L(.rangePickerLabel), selection: $period) {
+            if card != nil, insights.isLoading {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            Picker(L(.rangePickerLabel), selection: $insights.period) {
                 ForEach(InsightsPeriod.allCases) { value in
                     Text(value.label).tag(value)
                 }
@@ -119,19 +139,6 @@ struct InsightsView: View {
             .disabled(card?.isEmpty ?? true)
             .help(L(.reportSummaryHint))
         }
-    }
-
-    private func load() async {
-        let url = model.databaseURL
-        let span = period.rawValue
-        let wanted = period
-        let allTime = wanted == .all
-        let loaded = await Task.detached(priority: .userInitiated) { () -> ReportCard? in
-            guard let store = try? EventStore(url: url) else { return nil }
-            return try? ReportCard.build(from: store, days: span, allTime: allTime)
-        }.value
-        guard period == wanted else { return }
-        card = loaded ?? ReportCard(since: Date(), until: Date())
     }
 
     private func copySummary() {

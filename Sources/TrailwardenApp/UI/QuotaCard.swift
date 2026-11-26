@@ -34,7 +34,8 @@ struct QuotaCard: View {
     let databaseURL: URL
     /// Changes whenever the index did, so the card reloads.
     let version: Int
-    @State private var snapshot = QuotaSnapshot()
+    /// Kept by the Insights model, so a view rebuild shows the last reading.
+    @Binding var snapshot: QuotaSnapshot
 
     var body: some View {
         Group {
@@ -205,7 +206,8 @@ struct ProjectCostSection: View {
     let days: Int
     /// Changes when the index or the prices did, so the costs are redone.
     let token: String
-    @State private var rows: [Row] = []
+    /// Kept by the Insights model, so a view rebuild shows the last costs.
+    @Binding var rows: [Row]
 
     var body: some View {
         Group {

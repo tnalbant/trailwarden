@@ -16,7 +16,9 @@ struct UsageView: View {
     let days: Int
     /// Whether the period is "all", which words the summary line differently.
     let isAllTime: Bool
-    @State private var dailyByAgent: [DailyAgentTokens] = []
+    /// Kept by the Insights model, so a view rebuild shows the last chart.
+    @Binding var dailyByAgent: [DailyAgentTokens]
+    @Binding var projectCosts: [ProjectCostSection.Row]
 
     private var total: Int {
         model.usage.values.reduce(0) { $0.saturatingAdd($1.processed) }
@@ -30,7 +32,8 @@ struct UsageView: View {
             ProjectCostSection(
                 databaseURL: model.databaseURL,
                 days: days,
-                token: "\(model.indexVersion)|\(model.usageUpdatedAt?.timeIntervalSince1970 ?? 0)")
+                token: "\(model.indexVersion)|\(model.usageUpdatedAt?.timeIntervalSince1970 ?? 0)",
+                rows: $projectCosts)
             agents
             Hairline()
             models
