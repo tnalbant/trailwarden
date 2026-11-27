@@ -88,26 +88,24 @@ struct EventDetailView: View {
     /// One compact block instead of four loose lines: who, what, where, when.
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 7) {
-                let verb = EventPresentation.verb(for: event)
-                Image(systemName: verb.symbolName)
-                    .font(Tokens.Typography.font(.callout))
-                    .foregroundStyle(Tokens.Palette.secondary)
-                    .accessibilityHidden(true)
-                Text("\(verb.label(LocalizationStore.current)) · \(event.agent.displayName)")
-                    .font(Tokens.Typography.font(.heading))
-                if technical {
-                    Text(event.tool ?? event.kind.rawValue)
-                        .font(Tokens.Typography.font(.codeSmall))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Tokens.Palette.surface)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
+            // One line when it fits. In a narrow column with large text the tool
+            // and the time move under the verb, rather than all three breaking
+            // mid-word ("Ausgeführ/t", "run_shel/l_comman/d").
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 7) {
+                    verbLine
+                    toolTag
+                    Spacer(minLength: 6)
+                    stamp
                 }
-                Spacer(minLength: 6)
-                Text(EventFormatting.stamp(event.ts))
-                    .font(Tokens.Typography.font(.codeSmall))
-                    .foregroundStyle(Tokens.Palette.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    verbLine
+                    HStack(spacing: 7) {
+                        toolTag
+                        Spacer(minLength: 6)
+                        stamp
+                    }
+                }
             }
             VStack(alignment: .leading, spacing: 2) {
                 if technical {
@@ -128,6 +126,38 @@ struct EventDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tokens.Palette.surface.opacity(0.45))
         .clipShape(RoundedRectangle(cornerRadius: Tokens.Metrics.radius))
+    }
+
+    private var verbLine: some View {
+        HStack(spacing: 7) {
+            let verb = EventPresentation.verb(for: event)
+            Image(systemName: verb.symbolName)
+                .font(Tokens.Typography.font(.callout))
+                .foregroundStyle(Tokens.Palette.secondary)
+                .accessibilityHidden(true)
+            Text("\(verb.label(LocalizationStore.current)) · \(event.agent.displayName)")
+                .font(Tokens.Typography.font(.heading))
+        }
+    }
+
+    @ViewBuilder
+    private var toolTag: some View {
+        if technical {
+            Text(event.tool ?? event.kind.rawValue)
+                .font(Tokens.Typography.font(.codeSmall))
+                .lineLimit(1)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(Tokens.Palette.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+        }
+    }
+
+    private var stamp: some View {
+        Text(EventFormatting.stamp(event.ts))
+            .font(Tokens.Typography.font(.codeSmall))
+            .foregroundStyle(Tokens.Palette.secondary)
+            .lineLimit(1)
     }
 
     // MARK: - Resume

@@ -43,10 +43,11 @@ struct MainWindowView: View {
             content
         }
         .id("\(textSize)-\(theme)")
-        // Three columns need 200 + 400 + 340 plus two dividers. Below that the
-        // split view squeezed them and the panes clipped their own content — the
-        // sidebar cut on the left, timestamps losing their first digit.
-        .frame(minWidth: 960, minHeight: 520)
+        // Three columns need 200 + 400 + 340 plus two dividers, grown with the
+        // text size. Below that the split view squeezed them and the panes
+        // clipped their own content — the sidebar cut on the left, timestamps
+        // losing their first digit, German words broken in the middle.
+        .frame(minWidth: Tokens.Metrics.windowMinWidth, minHeight: 520)
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
         .overlay {
@@ -240,7 +241,8 @@ struct MainWindowView: View {
                 .font(Tokens.Typography.font(.body, weight: .medium))
                 .foregroundStyle(Tokens.Palette.secondary)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                // A title or a project name: its start says what it is.
+                .truncationMode(.tail)
         }
         .frame(minWidth: 0)
         .help(selectionHelp)

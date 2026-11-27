@@ -61,9 +61,12 @@ struct TimelineView: View {
         // own row keeps the space it reserves.
         HSplitView {
             sidebar
-                .frame(minWidth: 200, idealWidth: 240, maxWidth: 300)
+                .frame(
+                    minWidth: Tokens.Metrics.sidebarMinWidth,
+                    idealWidth: Tokens.Metrics.scaled(240),
+                    maxWidth: Tokens.Metrics.scaled(300))
             stream
-                .frame(minWidth: 400, idealWidth: 620)
+                .frame(minWidth: Tokens.Metrics.streamMinWidth, idealWidth: Tokens.Metrics.scaled(620))
             Group {
                 if let event = model.selectedEvent {
                     EventDetailView(
@@ -80,7 +83,10 @@ struct TimelineView: View {
                     detailPlaceholder
                 }
             }
-            .frame(minWidth: 340, idealWidth: 460, maxWidth: 720)
+            .frame(
+                minWidth: Tokens.Metrics.detailMinWidth,
+                idealWidth: Tokens.Metrics.scaled(460),
+                maxWidth: Tokens.Metrics.scaled(720))
             .focusable()
             .focused($focusedPane, equals: .detail)
             .onKeyPress(.escape) {

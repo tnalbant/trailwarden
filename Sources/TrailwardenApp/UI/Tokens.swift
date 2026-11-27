@@ -160,6 +160,30 @@ enum Tokens {
             base * TextSize.current.factor
         }
 
+        /// The Sessions screen's three columns at their narrowest. They grow with
+        /// the text size like every other fixed width: at "Larger" German the
+        /// fixed 200 + 400 + 340 clipped labels and broke words in the middle.
+        static var sidebarMinWidth: CGFloat {
+            scaled(200)
+        }
+
+        static var streamMinWidth: CGFloat {
+            scaled(400)
+        }
+
+        static var detailMinWidth: CGFloat {
+            scaled(340)
+        }
+
+        /// The main window's narrowest: the three columns, the dividers and a
+        /// little air (960 at the standard size), but never wider than the
+        /// screen it is on, so a large text size on a small display still opens.
+        static var windowMinWidth: CGFloat {
+            let columns = sidebarMinWidth + streamMinWidth + detailMinWidth + 20
+            guard let screen = NSScreen.main?.visibleFrame.width, screen > 0 else { return columns }
+            return min(columns, screen)
+        }
+
         static let gutter: CGFloat = 14
         static let gap: CGFloat = 8
         static let radius: CGFloat = 10
