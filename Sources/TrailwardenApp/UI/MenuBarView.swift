@@ -64,6 +64,8 @@ struct MenuBarView: View {
                     QuotaPanelLine(databaseURL: model.databaseURL, version: model.indexVersion)
                 }
                 activity
+                Hairline()
+                searchRow
             } else {
                 OnboardingView(model: model, loginItem: loginItem)
             }
@@ -384,6 +386,43 @@ struct MenuBarView: View {
                 icon: "exclamationmark.triangle", text: L(.updateCheckFailed),
                 tint: Tokens.Palette.secondary, weight: .regular, link: nil)
         }
+    }
+
+    // MARK: - Search
+
+    /// ⌘K made visible: a field-shaped row that opens the search palette in the
+    /// main window. The panel is too narrow to show results itself, and a
+    /// shortcut nobody can see is one nobody finds.
+    private var searchRow: some View {
+        Button {
+            router.showPalette()
+            openMain(nil)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Tokens.Palette.tertiary)
+                Text(L(.palettePlaceholder))
+                    .font(Tokens.Typography.font(.body))
+                    .foregroundStyle(Tokens.Palette.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text("⌘K")
+                    .font(Tokens.Typography.font(.codeSmall))
+                    .foregroundStyle(Tokens.Palette.tertiary)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background {
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(Tokens.Palette.hairline)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L(.paletteMenuItem))
+        .padding(.horizontal, Tokens.Metrics.gutter)
+        .padding(.vertical, 8)
     }
 
     // MARK: - Footer
