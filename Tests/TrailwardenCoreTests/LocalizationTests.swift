@@ -105,6 +105,33 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    /// German talks to the reader as "du" everywhere ("öffne", "deine Agenten");
+    /// a stray "Sie"/"Ihr" read as a different app. "Sie erscheinen" (they
+    /// appear) is fine, so the check looks for the formal possessive and for an
+    /// imperative with "Sie".
+    func testGermanNeverSwitchesToTheFormalAddress() throws {
+        let formal =
+            try NSRegularExpression(
+                pattern: "\\b(Ihnen|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres)\\b|\\b\\p{L}+en Sie\\b")
+        func count(_ text: String) -> Int {
+            formal.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
+        }
+        XCTAssertEqual(count("Schalten Sie technische Details ein"), 1)
+        XCTAssertEqual(count("Löscht Ihren Home-Ordner"), 1)
+        XCTAssertEqual(count("Sie erscheinen, sobald ein Agent Token meldet."), 0)
+        var texts = UIString.allCases.compactMap { UITranslations.german[$0] }
+        let ids = try RuleCatalog.builtIn().map(\.id) + [AgentSettingsScan.ruleID]
+        for id in ids {
+            if let rule = RuleLocalization.text(forRule: id, language: .german) {
+                texts += [rule.title, rule.message, rule.consequence]
+            }
+            texts += RuleRecovery.steps(forRule: id, language: .german).map(\.text)
+        }
+        for text in texts {
+            XCTAssertEqual(count(text), 0, text)
+        }
+    }
+
     func testRuleTextDiffersBetweenLanguages() {
         // A title copied across languages without translating it is the failure
         // mode this catches: German must not be identical to English for all rules.

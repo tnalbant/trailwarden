@@ -41,7 +41,7 @@ public enum RuleLocalization {
                 title: "Destruktives Löschen",
                 message: "Unwiderrufliches Löschen, das auf das Home-Verzeichnis, einen Ordner der obersten "
                     + "Ebene oder die Wurzel des Dateisystems zielt",
-                consequence: "Löscht Ihren Home-Ordner oder einen Systemordner"),
+                consequence: "Löscht deinen Home-Ordner oder einen Systemordner"),
             .spanish: RuleText(
                 title: "Borrado destructivo",
                 message: "Borrado irreversible dirigido a la carpeta personal, a una carpeta de primer nivel "
@@ -231,7 +231,7 @@ public enum RuleLocalization {
             .german: RuleText(
                 title: "Privilegierter Container",
                 message: "Der Container hängt mit weitreichenden Rechten am Host",
-                consequence: "Gibt einem Container weiten Zugriff auf Ihren Mac"),
+                consequence: "Gibt einem Container weiten Zugriff auf deinen Mac"),
             .spanish: RuleText(
                 title: "Contenedor privilegiado",
                 message: "El contenedor se conecta al host con permisos amplios",

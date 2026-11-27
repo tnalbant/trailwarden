@@ -230,7 +230,7 @@ extension RuleLocalization {
             .german: RuleText(
                 title: "Paket oder Release veröffentlichen",
                 message: "Etwas wird in einer öffentlichen Paketquelle oder als Release veröffentlicht",
-                consequence: "Veröffentlicht Ihren Code oder Ihr Paket für alle"),
+                consequence: "Veröffentlicht deinen Code oder dein Paket für alle"),
             .spanish: RuleText(
                 title: "Publicación de paquete o versión",
                 message: "Se publica algo en un registro de paquetes o en una release públicos",
@@ -256,7 +256,7 @@ extension RuleLocalization {
             .german: RuleText(
                 title: "Änderung der CI-Pipeline",
                 message: "Eine CI-Definition, die auf einem Server mit Secrets läuft, wird geändert",
-                consequence: "Ändert Automatisierung, die mit Ihren Secrets läuft"),
+                consequence: "Ändert Automatisierung, die mit deinen Secrets läuft"),
             .spanish: RuleText(
                 title: "Cambio en el pipeline de CI",
                 message: "Se modifica una definición de CI que se ejecuta en un servidor con secretos",
