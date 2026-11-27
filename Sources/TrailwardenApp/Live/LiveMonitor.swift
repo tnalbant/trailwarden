@@ -268,21 +268,20 @@ private final class LiveWorker: @unchecked Sendable {
     /// A session goes quiet without writing anything, so the check cannot wait
     /// for a pass: once a minute it looks again. Called from `start()` with
     /// `lock` held, so it must not take it.
+    ///
+    /// The timer is made only when the worker is still running, and resumed
+    /// before `timerLock` is released: libdispatch traps when a source that
+    /// was never activated is released, so a `stop()` that lands during
+    /// `start()` must never leave a made-but-inactive timer behind.
     private func startSummaryTimer() {
+        timerLock.lock()
+        defer { timerLock.unlock() }
+        guard !stopRequested else { return }
         let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
         timer.schedule(deadline: .now() + 60, repeating: 60, leeway: .seconds(5))
         timer.setEventHandler { [weak self] in self?.summaryTick() }
-        timerLock.lock()
-        let stopped = stopRequested
-        if !stopped {
-            summaryTimer = timer
-        }
-        timerLock.unlock()
-        if stopped {
-            timer.cancel()
-        } else {
-            timer.resume()
-        }
+        summaryTimer = timer
+        timer.resume()
     }
 
     private func summaryTick() {
