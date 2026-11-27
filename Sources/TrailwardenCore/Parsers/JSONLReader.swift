@@ -17,15 +17,46 @@ enum JSONLReader {
         url.pathExtension == "zst"
     }
 
-    static func forEachLine(at url: URL, _ body: (Int, String) throws -> Void) throws {
+    /// The longest line read. The largest real transcript line seen was under
+    /// 2 MB and an inline screenshot is a few MB; a file with no newline for a
+    /// gigabyte (broken, or not a transcript) would otherwise all be buffered.
+    static let maxLineBytes = 32 << 20
+
+    /// What a parser gets in place of a line over the limit. Not JSON, so each
+    /// parser counts it as a skipped line, and the line still takes its number.
+    static let oversizedLine = "\u{1}trailwarden: line over the length limit, not read"
+
+    static func forEachLine(
+        at url: URL,
+        maxLineBytes: Int = maxLineBytes,
+        _ body: (Int, String) throws -> Void) throws
+    {
         var buffer = Data()
         var lineNumber = 0
         // Bytes of `buffer` already searched for a newline. A line of several
         // megabytes arrives over many chunks; without this every chunk would
         // search the whole unfinished line again.
         var searched = 0
+        // Inside a line already over the limit: its bytes are dropped until the
+        // newline that ends it.
+        var dropping = false
 
-        func consume(_ chunk: Data) throws {
+        func deliver(_ slice: Data) throws {
+            lineNumber += 1
+            try body(
+                lineNumber,
+                slice.count > maxLineBytes ? oversizedLine : String(decoding: slice, as: UTF8.self))
+        }
+
+        func consume(_ incoming: Data) throws {
+            var chunk = incoming
+            if dropping {
+                guard let newline = chunk.firstIndex(of: 0x0A) else { return }
+                dropping = false
+                lineNumber += 1
+                try body(lineNumber, oversizedLine)
+                chunk = chunk.subdata(in: (newline + 1) ..< chunk.endIndex)
+            }
             buffer.append(chunk)
 
             var lines: [Range<Int>] = []
@@ -46,14 +77,18 @@ enum JSONLReader {
 
             let origin = buffer.startIndex
             for range in lines {
-                lineNumber += 1
-                let slice = buffer[(origin + range.lowerBound) ..< (origin + range.upperBound)]
-                try body(lineNumber, String(decoding: slice, as: UTF8.self))
+                try deliver(buffer[(origin + range.lowerBound) ..< (origin + range.upperBound)])
             }
 
             if let last = lines.last {
                 buffer.removeSubrange(origin ..< (origin + last.upperBound + 1))
                 searched -= last.upperBound + 1
+            }
+            // The unfinished line is already too long: stop keeping it.
+            if buffer.count > maxLineBytes {
+                buffer = Data()
+                searched = 0
+                dropping = true
             }
         }
 
@@ -67,9 +102,11 @@ enum JSONLReader {
             }
         }
 
-        if !buffer.isEmpty {
+        if dropping {
             lineNumber += 1
-            try body(lineNumber, String(decoding: buffer, as: UTF8.self))
+            try body(lineNumber, oversizedLine)
+        } else if !buffer.isEmpty {
+            try deliver(buffer)
         }
     }
 }
