@@ -137,17 +137,13 @@ final class AppModel: ObservableObject {
                 self?.windowRequested += 1
             }
         }
-        // An index opened with TRAILWARDEN_DB is someone else's — the demo, or a
-        // copy for a bug report — so live transcripts are not written into it
-        // unless TRAILWARDEN_LIVE=1 asks for that.
-        let overridden = ProcessInfo.processInfo.environment["TRAILWARDEN_DB"] != nil
-        let liveAllowed = !overridden || ProcessInfo.processInfo.environment["TRAILWARDEN_LIVE"] == "1"
-        if onboardingDone, liveAllowed {
+        // `LiveMonitor.start` keeps live transcripts out of a TRAILWARDEN_DB index.
+        if onboardingDone {
             live.sync()
         }
         // The live guard re-grades the history after an update that changed the
         // built-in rules; without it running, the app does it here.
-        if onboardingDone, !(liveAllowed && LiveMonitor.isEnabled) {
+        if onboardingDone, !LiveMonitor.willRun {
             Task { await reapplyIfCatalogueChanged() }
         }
     }

@@ -97,8 +97,14 @@ final class LiveMonitor: ObservableObject {
         }
     }
 
+    /// The setting is on and this index may take live transcripts.
+    static var willRun: Bool {
+        isEnabled && EventStore.liveScanAllowed()
+    }
+
     func start() {
-        guard worker == nil else { return }
+        // Onboarding, the Settings switch and the menu bar all end up here.
+        guard worker == nil, EventStore.liveScanAllowed() else { return }
         let worker = LiveWorker(databaseURL: databaseURL, threshold: Self.threshold) { [weak self] in
             Task { @MainActor in
                 self?.lastPass = Date()

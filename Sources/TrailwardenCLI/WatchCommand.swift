@@ -25,6 +25,13 @@ struct WatchCommand: ParsableCommand {
     var json = false
 
     func run() throws {
+        // `--db` is an explicit choice; TRAILWARDEN_DB may be left over in the
+        // shell from a demo, and watching would fill that index with real transcripts.
+        if store.db == nil, !EventStore.liveScanAllowed() {
+            throw ValidationError(
+                "TRAILWARDEN_DB points at another index; watch would write your real transcripts into it. "
+                    + "Set TRAILWARDEN_LIVE=1 to do it anyway, or pass --db.")
+        }
         let url = try store.url
         let threshold = severity
         let asJSON = json

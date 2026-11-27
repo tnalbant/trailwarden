@@ -186,8 +186,8 @@ TRAILWARDEN_DB=/tmp/trailwarden-demo.sqlite \
 The CLI reads the same file: `trailwarden who --db /tmp/trailwarden-demo.sqlite src/router.ts`.
 
 `TRAILWARDEN_DB` points the app, the CLI and the MCP server at another index — the
-demo, or a copy taken for a bug report; `--db` still wins on the command line. The live guard stays off for such an index (it would write your
-real transcripts into it) unless `TRAILWARDEN_LIVE=1` is set.
+demo, or a copy taken for a bug report; `--db` still wins on the command line. The live guard and `trailwarden watch` stay off for such an index (they would
+write your real transcripts into it) unless `TRAILWARDEN_LIVE=1` is set.
 
 ## Development
 

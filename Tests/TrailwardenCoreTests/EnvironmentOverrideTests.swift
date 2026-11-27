@@ -41,6 +41,26 @@ final class EnvironmentOverrideTests: XCTestCase {
         XCTAssertNil(EventStore.environmentOverride, "an empty value must not become the current directory")
     }
 
+    // The live guard and `trailwarden watch` scan the real agent folders. Into
+    // an index opened with TRAILWARDEN_DB (the demo, a bug-report copy) that
+    // would put real transcripts where screenshots are taken from.
+
+    func testTheRealIndexAllowsALiveScan() {
+        XCTAssertTrue(EventStore.liveScanAllowed(environment: [:]))
+        XCTAssertTrue(EventStore.liveScanAllowed(environment: ["TRAILWARDEN_DB": ""]))
+    }
+
+    func testAnotherIndexRefusesALiveScan() {
+        XCTAssertFalse(EventStore.liveScanAllowed(environment: ["TRAILWARDEN_DB": "/tmp/demo.sqlite"]))
+        XCTAssertFalse(EventStore.liveScanAllowed(
+            environment: ["TRAILWARDEN_DB": "/tmp/demo.sqlite", "TRAILWARDEN_LIVE": "yes"]))
+    }
+
+    func testTrailwardenLiveOneAllowsItAnyway() {
+        XCTAssertTrue(EventStore.liveScanAllowed(
+            environment: ["TRAILWARDEN_DB": "/tmp/demo.sqlite", "TRAILWARDEN_LIVE": "1"]))
+    }
+
     func testAStoreOpensWhereTheVariablePoints() throws {
         let path = FileManager.default.temporaryDirectory
             .appendingPathComponent("override-\(UUID().uuidString).sqlite").path
