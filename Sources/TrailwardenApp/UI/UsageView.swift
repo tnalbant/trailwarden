@@ -40,7 +40,7 @@ struct UsageView: View {
             Hairline()
             footnote
         }
-        .tint(Tokens.Palette.accent)
+        .tint(Tokens.Palette.accentText)
         .task(id: days) { await model.loadUsage(days: days) }
         .task(id: "\(days)|\(model.indexVersion)") { await loadDailyByAgent() }
     }

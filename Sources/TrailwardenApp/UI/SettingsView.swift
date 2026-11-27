@@ -47,7 +47,7 @@ struct SettingsView: View {
         }
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
-        .tint(Tokens.Palette.accent)
+        .tint(Tokens.Palette.accentText)
     }
 
     private var content: some View {

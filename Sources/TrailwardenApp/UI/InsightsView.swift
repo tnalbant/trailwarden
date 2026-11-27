@@ -86,7 +86,7 @@ struct InsightsView: View {
         .frame(minWidth: 720, minHeight: 560)
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
-        .tint(Tokens.Palette.accent)
+        .tint(Tokens.Palette.accentText)
         // A live pass bumps the index version; the model decides whether that
         // is worth a new card yet.
         .task(id: "\(insights.period.rawValue)|\(model.indexVersion)") {

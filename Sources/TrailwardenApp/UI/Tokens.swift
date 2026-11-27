@@ -19,9 +19,11 @@ enum Tokens {
         static let ink = color(.ink)
         static let secondary = color(.secondary)
         static let tertiary = color(.tertiary)
-        /// Terracotta for marks only (dots, bars, strips, fills). Text uses `accentText`.
+        /// Terracotta for marks only (dots, bars, strips, fills). Text, symbols
+        /// and control tints use `accentText`.
         static let accent = color(.accent)
-        /// The terracotta that meets 4.5:1 as text on paper and surface.
+        /// The accent that meets 4.5:1 as text on paper and surface: Paper's tuned
+        /// terracotta, or the system accent moved just enough to read.
         static let accentText = color(.accentText)
         static let hairline = color(.hairline)
         static let selection = color(.selection)
@@ -30,12 +32,15 @@ enum Tokens {
         static let diffHeader = color(.diffHeader)
 
         /// Text that sits on an `accentText` fill. Paper uses its page colour; the
-        /// macOS theme uses the system's text-on-accent colour (white), because the
-        /// window background would not read on the system accent.
+        /// macOS theme uses black or white, whichever reads on the accent the
+        /// reader picked: white on a yellow fill did not.
         static let onAccent = Color(nsColor: NSColor(name: nil) { appearance in
             switch ThemeStore.current {
-            case .paper: nsColor(paperPage(appearance))
-            case .macOS: .alternateSelectedControlTextColor
+            case .paper:
+                return nsColor(paperPage(appearance))
+            case .macOS:
+                let fill = readableSystem(.controlAccent, in: appearance)
+                return nsColor(PaletteSpec.textOn(fill))
             }
         })
 
@@ -75,13 +80,37 @@ enum Tokens {
         static func color(_ role: PaletteRole) -> Color {
             let spec = PaletteSpec.paper
             guard let light = spec.light[role], let dark = spec.dark[role] else { return .clear }
-            let system = PaletteSpec.macOSRoles[role].map(ThemeStore.nsColor)
+            let name = PaletteSpec.macOSRoles[role]
+            let tinted = PaletteSpec.macOSTintedTextRoles.contains(role)
             return Color(nsColor: NSColor(name: nil) { appearance in
-                if ThemeStore.current == .macOS, let system {
-                    return system
+                if ThemeStore.current == .macOS, let name {
+                    // A system hue as text keeps its hue but not always its
+                    // lightness: yellow on a white window read at 1.4:1.
+                    return tinted
+                        ? nsColor(readableSystem(name, in: appearance))
+                        : ThemeStore.nsColor(name)
                 }
                 return nsColor(isDark(appearance) ? dark : light)
             })
+        }
+
+        /// The system colour `name` in `appearance`, moved just enough to read at
+        /// 4.5:1 on both the window and the control background.
+        private static func readableSystem(_ name: SystemColorName, in appearance: NSAppearance) -> RGBA {
+            var result = RGBA(red: 0, green: 0, blue: 0)
+            appearance.performAsCurrentDrawingAppearance {
+                let colour = rgba(ThemeStore.nsColor(name))
+                let grounds = [NSColor.windowBackgroundColor, .controlBackgroundColor].map(rgba)
+                result = PaletteSpec.readable(colour, on: grounds)
+            }
+            return result
+        }
+
+        private static func rgba(_ colour: NSColor) -> RGBA {
+            guard let srgb = colour.usingColorSpace(.sRGB) else { return RGBA(red: 0, green: 0, blue: 0) }
+            return RGBA(
+                red: Double(srgb.redComponent), green: Double(srgb.greenComponent),
+                blue: Double(srgb.blueComponent), alpha: Double(srgb.alphaComponent))
         }
 
         private static func isDark(_ appearance: NSAppearance) -> Bool {

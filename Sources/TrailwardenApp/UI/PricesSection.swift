@@ -110,7 +110,7 @@ struct PricesWindow: View {
         .frame(minWidth: 760, minHeight: 420)
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
-        .tint(Tokens.Palette.accent)
+        .tint(Tokens.Palette.accentText)
         .task { await book.reload() }
     }
 

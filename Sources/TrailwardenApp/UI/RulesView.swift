@@ -26,7 +26,7 @@ struct RulesView: View {
         .frame(minWidth: 760, minHeight: 580)
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
-        .tint(Tokens.Palette.accent)
+        .tint(Tokens.Palette.accentText)
         .onAppear {
             model.loadRules()
             if model.rulesDirty {
@@ -72,7 +72,7 @@ struct RulesView: View {
             } label: {
                 Image(systemName: rule.isEnabled ? "checkmark.square.fill" : "square")
                     .font(.system(size: 13))
-                    .foregroundStyle(rule.isEnabled ? Tokens.Palette.accent : Tokens.Palette.secondary)
+                    .foregroundStyle(rule.isEnabled ? Tokens.Palette.accentText : Tokens.Palette.secondary)
             }
             .buttonStyle(.plain)
             .help(rule.isEnabled ? L(.disableRule) : L(.enableRule))

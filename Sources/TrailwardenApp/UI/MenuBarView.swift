@@ -117,7 +117,7 @@ struct MenuBarView: View {
         HStack(spacing: 6) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 9))
-                .foregroundStyle(Tokens.Palette.accent)
+                .foregroundStyle(Tokens.Palette.accentText)
             Text(L(.guardOffBanner))
                 .font(Tokens.Typography.font(.caption, weight: .medium))
             Spacer(minLength: 2)
@@ -138,7 +138,7 @@ struct MenuBarView: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 9))
-                .foregroundStyle(Tokens.Palette.accent)
+                .foregroundStyle(Tokens.Palette.accentText)
             Text(message)
                 .font(Tokens.Typography.font(.caption, weight: .medium))
                 .lineLimit(2)

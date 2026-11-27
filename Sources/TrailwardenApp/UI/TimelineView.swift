@@ -17,7 +17,7 @@ private struct FilterChip: View {
             HStack(spacing: 4) {
                 Image(systemName: isOn ? "checkmark.square.fill" : "square")
                     .font(.system(size: 11))
-                    .foregroundStyle(isOn ? Tokens.Palette.accent : Tokens.Palette.secondary)
+                    .foregroundStyle(isOn ? Tokens.Palette.accentText : Tokens.Palette.secondary)
                 Text(title)
                     .font(Tokens.Typography.font(.callout, weight: isOn ? .medium : .regular))
                     .foregroundStyle(Tokens.Palette.ink)
@@ -249,7 +249,7 @@ struct TimelineView: View {
         }
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
-        .tint(Tokens.Palette.accent)
+        .tint(Tokens.Palette.accentText)
     }
 
     private var filters: some View {
