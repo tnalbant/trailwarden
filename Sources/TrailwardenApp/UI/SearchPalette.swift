@@ -15,8 +15,6 @@ struct SearchPalette: View {
     let onOpen: (SessionHit) -> Void
     let onClose: () -> Void
 
-    private static let filterKeys = ["agent:", "project:", "rule:", "since:"]
-
     init(databaseURL: URL, onOpen: @escaping (SessionHit) -> Void, onClose: @escaping () -> Void) {
         _model = StateObject(wrappedValue: SearchModel(databaseURL: databaseURL))
         self.onOpen = onOpen
@@ -147,7 +145,7 @@ struct SearchPalette: View {
                 .font(Tokens.Typography.font(.body))
                 .foregroundStyle(Tokens.Palette.secondary)
             HStack(spacing: 8) {
-                ForEach(Self.filterKeys, id: \.self) { key in
+                ForEach(L(.paletteFilterKeys).split(separator: " ").map(String.init), id: \.self) { key in
                     Text(key)
                         .font(Tokens.Typography.font(.code))
                         .foregroundStyle(Tokens.Palette.ink)

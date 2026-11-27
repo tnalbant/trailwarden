@@ -5,9 +5,10 @@ import Foundation
 
 /// What a person typed into the search box, split into words and filters.
 ///
-/// `agent:` `project:` `rule:` `since:` are filters; any other `key:value`, and a
-/// filter whose value makes no sense (`since:abc`, `agent:unknown`), stays an
-/// ordinary word. A quoted run of words is one term.
+/// `agent:` `project:` `rule:` `since:` are filters, also under their names in
+/// the app's other languages (`ajan:` `proje:` `kural:` `son:` and so on); any
+/// other `key:value`, and a filter whose value makes no sense (`since:abc`,
+/// `agent:unknown`), stays an ordinary word. A quoted run of words is one term.
 public struct SearchQuery: Equatable, Sendable {
     public var text: [String] = []
     public var agents: [Agent] = []
@@ -102,9 +103,8 @@ public struct SearchQuery: Equatable, Sendable {
 
     private mutating func apply(filter token: String, now: Date, calendar: Calendar, home: URL) -> Bool {
         guard let colon = token.firstIndex(of: ":") else { return false }
-        let key = token[..<colon].lowercased()
         let value = String(token[token.index(after: colon)...])
-        guard !value.isEmpty else { return false }
+        guard !value.isEmpty, let key = Self.filterKeys[Self.folded(token[..<colon])] else { return false }
         switch key {
         case "agent":
             guard let agent = Self.agent(named: value) else { return false }
@@ -123,6 +123,49 @@ public struct SearchQuery: Equatable, Sendable {
         }
         return true
     }
+
+    /// Every filter name, in every app language, mapped to its English one.
+    /// English always works; the others let the palette hint speak the
+    /// reader's language.
+    static let filterKeys: [String: String] = {
+        let names: [String: [String]] = [
+            "agent": ["agent", "ajan", "agente"],
+            "project": ["project", "proje", "projekt", "proyecto", "projet", "progetto"],
+            "rule": ["rule", "kural", "regel", "regla", "regle", "regola"],
+            "since": ["since", "son", "seit", "desde", "depuis", "da"]
+        ]
+        var map: [String: String] = [:]
+        for (english, aliases) in names {
+            for alias in aliases {
+                map[alias] = english
+            }
+        }
+        return map
+    }()
+
+    /// Lowercased, accents dropped: `Règle` and `regle`, `dün` and `dun` match.
+    private static func folded(_ text: some StringProtocol) -> String {
+        String(text).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+
+    private static let todayWords: Set = [
+        "today",
+        "bugun",
+        "heute",
+        "hoy",
+        "aujourd'hui",
+        "aujourdhui",
+        "oggi"
+    ]
+    private static let yesterdayWords: Set = ["yesterday", "dun", "gestern", "ayer", "hier", "ieri"]
+
+    /// `h` is an hour in every app language, so the Turkish week is `hafta`
+    /// and the Turkish hour also takes `sa` (saat).
+    private static let units: [String: Calendar.Component] = [
+        "h": .hour, "sa": .hour, "saat": .hour, "std": .hour,
+        "d": .day, "g": .day, "gun": .day, "t": .day, "j": .day,
+        "w": .weekOfYear, "hafta": .weekOfYear, "sem": .weekOfYear, "sett": .weekOfYear
+    ]
 
     private static func expandingHome(_ value: String, home: URL) -> String {
         if value == "~" {
@@ -143,20 +186,21 @@ public struct SearchQuery: Equatable, Sendable {
     }
 
     private static func date(since value: String, now: Date, calendar: Calendar) -> Date? {
-        switch value.lowercased() {
-        case "today":
+        let word = folded(value)
+        if todayWords.contains(word) {
             return calendar.startOfDay(for: now)
-        case "yesterday":
-            return calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now))
-        default:
-            break
         }
-        if let unit = value.last, let count = Int(value.dropLast()), (1 ... 36500).contains(count) {
-            switch unit.lowercased() {
-            case "h": return now.addingTimeInterval(-Double(count) * 3600)
-            case "d": return calendar.date(byAdding: .day, value: -count, to: now)
-            case "w": return calendar.date(byAdding: .day, value: -7 * count, to: now)
-            default: return nil
+        if yesterdayWords.contains(word) {
+            return calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now))
+        }
+        let digits = word.prefix { $0.isASCII && $0.isNumber }
+        if !digits.isEmpty, let count = Int(digits), (1 ... 36500).contains(count),
+           let unit = units[String(word.dropFirst(digits.count))]
+        {
+            switch unit {
+            case .hour: return now.addingTimeInterval(-Double(count) * 3600)
+            case .day: return calendar.date(byAdding: .day, value: -count, to: now)
+            default: return calendar.date(byAdding: .day, value: -7 * count, to: now)
             }
         }
         return isoDate(value, calendar: calendar)

@@ -78,6 +78,34 @@ final class SearchQueryTests: XCTestCase {
         XCTAssertEqual(parse("since:2026-13-45").text, ["since:2026-13-45"])
     }
 
+    func testFilterNamesInTheAppLanguages() {
+        let turkish = parse("ajan:codex proje:api kural:r4 son:7g döngü")
+        XCTAssertEqual(turkish.agents, [.codex])
+        XCTAssertEqual(turkish.projects, ["api"])
+        XCTAssertEqual(turkish.ruleIDs, ["R4"])
+        XCTAssertEqual(turkish.since, now.addingTimeInterval(-7 * 86400))
+        XCTAssertEqual(turkish.text, ["döngü"])
+        XCTAssertEqual(parse("Règle:R4").ruleIDs, ["R4"])
+        XCTAssertEqual(parse("projekt:api").projects, ["api"])
+    }
+
+    func testSinceWordsAndUnitsInTheAppLanguages() {
+        let today = calendar.startOfDay(for: now)
+        for word in ["bugün", "bugun", "heute", "hoy", "aujourd'hui", "oggi"] {
+            XCTAssertEqual(parse("son:\(word)").since, today, word)
+        }
+        for word in ["dün", "gestern", "ayer", "hier", "ieri"] {
+            XCTAssertEqual(parse("since:\(word)").since, today.addingTimeInterval(-86400), word)
+        }
+        XCTAssertEqual(parse("son:12sa").since, now.addingTimeInterval(-12 * 3600))
+        XCTAssertEqual(parse("seit:12h").since, now.addingTimeInterval(-12 * 3600))
+        XCTAssertEqual(parse("son:2hafta").since, now.addingTimeInterval(-14 * 86400))
+        XCTAssertEqual(parse("depuis:3j").since, now.addingTimeInterval(-3 * 86400))
+        XCTAssertEqual(parse("desde:2sem").since, now.addingTimeInterval(-14 * 86400))
+        XCTAssertEqual(parse("da:2sett").since, now.addingTimeInterval(-14 * 86400))
+        XCTAssertEqual(parse("son:7x").text, ["son:7x"])
+    }
+
     func testEventQueryCarriesTheFilters() {
         let query = parse("agent:codex rule:r4 project:api retry").eventQuery(limit: 20)
         XCTAssertEqual(query.agents, [.codex])

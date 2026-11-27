@@ -128,7 +128,7 @@ public enum UIString: String, CaseIterable, Sendable {
     // Claude Code cleanup notice
     case cleanupNoticeOne, cleanupNoticeMany, cleanupKeepCopies
     /// Search from anywhere: the palette
-    case paletteMenuItem, palettePlaceholder, paletteHintTitle, paletteHintSince
+    case paletteMenuItem, palettePlaceholder, paletteHintTitle, paletteHintSince, paletteFilterKeys
     case paletteNoResults, paletteResume, paletteOpen
     // For your agents (MCP setup)
     case agentsSection, agentsHint, agentsNoServer, agentsCopy, agentsCopied, agentsConfigAt
