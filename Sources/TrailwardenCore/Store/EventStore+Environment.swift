@@ -25,4 +25,24 @@ public extension EventStore {
         let overridden = !(environment["TRAILWARDEN_DB"] ?? "").isEmpty
         return !overridden || environment["TRAILWARDEN_LIVE"] == "1"
     }
+
+    /// The `meta` key `scripts/seed-demo.py` sets on the index it invents.
+    internal static let demoIndexKey = "demo_index"
+
+    /// An index made by `scripts/seed-demo.py`. Screenshots are taken from it,
+    /// so `TranscriptScanner` never reads real transcripts into it, however it
+    /// was opened.
+    var isDemoIndex: Bool {
+        (try? metaValue(Self.demoIndexKey)) == "1"
+    }
+}
+
+/// A scan into a demo index: it would mix real transcripts into invented ones.
+public struct DemoIndexRefusal: Error, CustomStringConvertible {
+    public init() {}
+
+    public var description: String {
+        "this is a demo index (scripts/seed-demo.py); it never takes real transcripts. "
+            + "Scan into a different index instead."
+    }
 }

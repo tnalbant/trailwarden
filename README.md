@@ -187,7 +187,9 @@ The CLI reads the same file: `trailwarden who --db /tmp/trailwarden-demo.sqlite 
 
 `TRAILWARDEN_DB` points the app, the CLI and the MCP server at another index — the
 demo, or a copy taken for a bug report; `--db` still wins on the command line. The live guard and `trailwarden watch` stay off for such an index (they would
-write your real transcripts into it) unless `TRAILWARDEN_LIVE=1` is set.
+write your real transcripts into it) unless `TRAILWARDEN_LIVE=1` is set. The demo
+index itself is marked by `seed-demo.py`: no scan, Rescan, live guard or `watch` reads
+real transcripts into it, however it is opened.
 
 ## Development
 

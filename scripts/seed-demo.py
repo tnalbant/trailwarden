@@ -34,6 +34,10 @@ ALTER TABLE events ADD COLUMN tok_reasoning INTEGER;
 """)
 db.execute("CREATE TABLE IF NOT EXISTS rereads (agent TEXT PRIMARY KEY)")
 db.execute("PRAGMA user_version = 7")
+# The mark the scanner checks: this index never takes real transcripts, however
+# it is opened (TRAILWARDEN_DB, --db, Rescan, the live guard, watch).
+db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('demo_index', '1')")
 # One or two models per agent, as an agent would write them. opencode's runs on
 # a model the built-in price list does not know, so the estimate shows how an
 # unpriced model is reported.

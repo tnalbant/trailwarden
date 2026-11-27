@@ -46,9 +46,12 @@ struct ExportCommand: ParsableCommand {
 
         // Make sure the record reflects the transcripts as they are now; the second
         // scan of an unchanged tree costs milliseconds (size + mtime signatures).
-        let engine = try RuleEngine.grading(database, rules: RuleCatalog.builtIn())
-        _ = try TranscriptScanner(store: database, rules: engine, protection: ProtectionJudge())
-            .scan(roots: ScanRoot.standard(agents: agents))
+        // A demo index is exported as it is: it never takes real transcripts.
+        if !database.isDemoIndex {
+            let engine = try RuleEngine.grading(database, rules: RuleCatalog.builtIn())
+            _ = try TranscriptScanner(store: database, rules: engine, protection: ProtectionJudge())
+                .scan(roots: ScanRoot.standard(agents: agents))
+        }
 
         var query = EventQuery(since: sinceDate, agents: agents, minimumSeverity: severity)
         query.includeRawJSON = false

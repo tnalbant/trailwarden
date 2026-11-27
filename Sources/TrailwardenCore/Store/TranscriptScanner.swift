@@ -117,6 +117,8 @@ public struct TranscriptScanner {
         databases: [DatabaseSource] = [],
         progress: ((ScanProgress) -> Void)? = nil) throws -> ScanReport
     {
+        // Every full scan (CLI, Rescan, the live guard's catch-up) comes here.
+        guard !store.isDemoIndex else { throw DemoIndexRefusal() }
         var report = ScanReport()
         // List first, so progress has a total to count against. Unchanged files
         // count too: they are skipped quickly, and leaving them out would make
@@ -208,6 +210,10 @@ public struct TranscriptScanner {
         databases: [DatabaseSource] = []) -> ScanReport
     {
         var report = ScanReport()
+        guard !store.isDemoIndex else {
+            report.failures.append(DemoIndexRefusal().description)
+            return report
+        }
         var databasesToRead: [DatabaseSource] = []
         for url in urls {
             let path = url.standardizedFileURL.path
