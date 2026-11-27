@@ -364,7 +364,7 @@ public extension UITranslations {
         .paletteMenuItem: "Search All Sessions…",
         .palettePlaceholder: "Search every session",
         .paletteHintTitle: "Search messages, prompts and commands in every session",
-        .paletteHintSince: "since: takes 7d, 2w, 12h, today, yesterday or a date (YYYY-MM-DD)",
+        .paletteHintSince: "For time: since:7d = last 7 days · since:12h = last 12 hours · since:yesterday · since:2026-11-20 = from that day on",
         .paletteFilterKeys: "agent: project: rule: since:",
         .paletteNoResults: "No session matches",
         .paletteResume: "Resume",

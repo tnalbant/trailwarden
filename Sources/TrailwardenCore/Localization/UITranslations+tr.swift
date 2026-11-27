@@ -367,7 +367,7 @@ extension UITranslations {
         .paletteMenuItem: "Tüm Oturumlarda Ara…",
         .palettePlaceholder: "Tüm oturumlarda ara",
         .paletteHintTitle: "Her oturumdaki mesajlarda, istemlerde ve komutlarda ara",
-        .paletteHintSince: "son: 7g, 2hafta, 12sa, bugün, dün ya da bir tarih (YYYY-AA-GG) alır",
+        .paletteHintSince: "Zaman için: son:7g = son 7 gün · son:12sa = son 12 saat · son:dün · son:2026-11-20 = o günden beri",
         .paletteFilterKeys: "ajan: proje: kural: son:",
         .paletteNoResults: "Eşleşen oturum yok",
         .paletteResume: "Devam et",

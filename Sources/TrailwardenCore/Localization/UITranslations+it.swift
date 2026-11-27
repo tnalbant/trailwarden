@@ -367,7 +367,7 @@ extension UITranslations {
         .paletteMenuItem: "Cerca in tutte le sessioni…",
         .palettePlaceholder: "Cerca in tutte le sessioni",
         .paletteHintTitle: "Cerca nei messaggi, nei prompt e nei comandi di ogni sessione",
-        .paletteHintSince: "da: accetta 7g, 2sett, 12h, oggi, ieri o una data (AAAA-MM-GG)",
+        .paletteHintSince: "Tempo: da:7g = ultimi 7 giorni · da:12h = ultime 12 ore · da:ieri · da:2026-11-20 = da quel giorno",
         .paletteFilterKeys: "agente: progetto: regola: da:",
         .paletteNoResults: "Nessuna sessione corrisponde",
         .paletteResume: "Riprendi",
