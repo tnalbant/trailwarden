@@ -456,6 +456,7 @@ public extension UITranslations {
         .outsideCollapsed: "Collapsed",
         .outsideToggleHint: "Shows or hides the commands behind this",
         .ruleLastCheckedOne: "Last checked: %@ · 1 record",
-        .denySuggestFromOne: "from 1 finding"
+        .denySuggestFromOne: "from 1 finding",
+        .sessionCriticalOne: "1 critical"
     ]
 }

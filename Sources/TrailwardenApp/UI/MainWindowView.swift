@@ -152,7 +152,8 @@ struct MainWindowView: View {
                     showFindings()
                 } label: {
                     HStack(spacing: 3) {
-                        Text(Lf(.sessionCritical, [model.snapshot.criticalToday]))
+                        Text(model.snapshot.criticalToday == 1
+                            ? L(.sessionCriticalOne) : Lf(.sessionCritical, [model.snapshot.criticalToday]))
                             .font(Tokens.Typography.font(.callout, weight: .medium))
                         Image(systemName: "chevron.right")
                             .font(.system(size: 7, weight: .semibold))
@@ -185,6 +186,7 @@ struct MainWindowView: View {
             .buttonStyle(.plain)
             .disabled(model.isScanning)
             .help(model.isScanning ? model.scanLabel : L(.rescan))
+            .accessibilityLabel(L(.rescan))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 9)

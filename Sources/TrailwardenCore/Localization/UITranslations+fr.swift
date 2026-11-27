@@ -459,6 +459,7 @@ extension UITranslations {
         .outsideCollapsed: "Replié",
         .outsideToggleHint: "Affiche ou masque les commandes derrière",
         .ruleLastCheckedOne: "Dernière vérification : %@ · 1 enregistrement",
-        .denySuggestFromOne: "issue d'1 constat"
+        .denySuggestFromOne: "issue d'1 constat",
+        .sessionCriticalOne: "1 critique"
     ]
 }

@@ -149,7 +149,8 @@ struct TimelineView: View {
         let isLive = liveSessionIDs.contains(session.id)
         var spoken = [title, detail]
         if session.criticalCount > 0 {
-            spoken.append(Lf(.sessionCritical, [session.criticalCount]))
+            spoken.append(session.criticalCount == 1
+                ? L(.sessionCriticalOne) : Lf(.sessionCritical, [session.criticalCount]))
         }
         if isLive {
             spoken.append(L(.liveTooltip))

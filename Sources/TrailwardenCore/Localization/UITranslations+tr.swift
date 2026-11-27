@@ -459,6 +459,7 @@ extension UITranslations {
         .outsideCollapsed: "Kapalı",
         .outsideToggleHint: "Bunun arkasındaki komutları gösterir veya gizler",
         .ruleLastCheckedOne: "Son kontrol: %@ · 1 kayıt",
-        .denySuggestFromOne: "1 bulgudan"
+        .denySuggestFromOne: "1 bulgudan",
+        .sessionCriticalOne: "1 kritik"
     ]
 }

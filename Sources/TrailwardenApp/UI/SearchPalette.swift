@@ -204,7 +204,10 @@ struct SearchPalette: View {
         .onTapGesture { model.selection = model.hits.firstIndex { $0.id == hit.id } ?? 0 }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(hit.agent.displayName), \(time), \(hit.snippet)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        // The combined row would otherwise press its first button (Resume);
+        // activating a row opens the session, as ⏎ does.
+        .accessibilityAction { onOpen(hit) }
         .accessibilityAction(named: L(.paletteOpen)) { onOpen(hit) }
         .accessibilityActions {
             if let command = hit.resumeCommand {
