@@ -15,6 +15,21 @@ extension EventStore {
         try database.execute("PRAGMA journal_mode = WAL")
         try database.execute("PRAGMA synchronous = NORMAL")
         guard try userVersion() < Self.schemaVersion || needsClaudeShapesReread() else { return }
+        // Another process may be running this same migration, and on a large
+        // index it holds the lock far longer than a scan: schema 9 → 11 took
+        // 9 s for 256 000 events on an M1, where the usual 5 s wait ended in
+        // "database is locked". Wait for it; once it commits, the version read
+        // below is current and this pass does nothing.
+        try database.waitingForLock(upTo: Self.migrationLockWaitMilliseconds) {
+            try upgrade()
+        }
+    }
+
+    /// Two minutes: room for an index several times the size measured above on
+    /// a slower Mac, and still an answer rather than a hang if a writer is stuck.
+    static let migrationLockWaitMilliseconds: Int32 = 120_000
+
+    private func upgrade() throws {
         try database.transaction {
             if try userVersion() < Self.schemaVersion {
                 try createOrUpgradeSchema()

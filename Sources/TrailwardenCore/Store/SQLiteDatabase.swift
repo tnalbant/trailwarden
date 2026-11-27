@@ -42,8 +42,19 @@ final class SQLiteDatabase {
         }
         // Another connection may hold the write lock (the scanner, the MCP
         // server, a second window): wait for it instead of failing at once.
-        sqlite3_busy_timeout(pointer, 5000)
+        sqlite3_busy_timeout(pointer, Self.busyTimeoutMilliseconds)
         handle = pointer
+    }
+
+    /// How long a statement waits for another connection's write lock. A scan
+    /// or a review holds it for well under a second.
+    static let busyTimeoutMilliseconds: Int32 = 5000
+
+    /// `body` with a longer wait for the write lock, then back to the usual one.
+    func waitingForLock<T>(upTo milliseconds: Int32, _ body: () throws -> T) rethrows -> T {
+        sqlite3_busy_timeout(handle, milliseconds)
+        defer { sqlite3_busy_timeout(handle, Self.busyTimeoutMilliseconds) }
+        return try body()
     }
 
     deinit {

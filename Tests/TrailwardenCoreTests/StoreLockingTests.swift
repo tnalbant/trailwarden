@@ -61,6 +61,22 @@ final class StoreLockingTests: XCTestCase {
         wait(for: [released], timeout: 5)
     }
 
+    /// A migration on a large index holds the lock longer than the usual 5 s
+    /// wait (9 s for 256 000 events, measured): a second process opening the
+    /// same index meanwhile waits for it instead of failing with "database is
+    /// locked", and finds the index current.
+    func testUpgradeOutwaitsAMigrationLongerThanTheUsualTimeout() throws {
+        let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
+        let old = try EventStore(url: url)
+        _ = try old.prepareRowStatement("PRAGMA user_version = 9").step()
+
+        let held = Double(SQLiteDatabase.busyTimeoutMilliseconds) / 1000 + 0.8
+        let released = holdWriteLock(on: url.path, for: held)
+        let store = try EventStore(url: url)
+        XCTAssertEqual(try store.schemaVersion(), EventStore.schemaVersion)
+        wait(for: [released], timeout: held + 5)
+    }
+
     /// A second migration pass on an index that is already current changes
     /// nothing: no reread is requested, the search index is not rebuilt.
     func testMigratingACurrentIndexAgainIsANoOp() throws {
