@@ -105,4 +105,55 @@ final class HermesDatabaseParserTests: XCTestCase {
             try store.events(matching: EventQuery(agents: [.hermes])).map(\.id).count,
             try Set(store.events(matching: EventQuery(agents: [.hermes])).map(\.id)).count)
     }
+
+    // MARK: - Schema changes
+
+    /// Runs SQL against the fixture, to shape it like a newer or older Hermes.
+    private func alter(_ sql: String) {
+        var handle: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        XCTAssertEqual(sqlite3_exec(handle, sql, nil, nil, nil), SQLITE_OK, sql)
+    }
+
+    func testMessagesWithoutTheActiveColumnAreAllRead() throws {
+        alter("ALTER TABLE messages DROP COLUMN active; ALTER TABLE messages DROP COLUMN tool_name")
+        let result = try HermesDatabaseParser().parse(database: url, since: nil)
+        XCTAssertEqual(result.events.filter { $0.kind == .toolCall }.map(\.tool), ["terminal", "read_file"])
+        XCTAssertTrue(result.events.contains { $0.preview == "deploy the beta" })
+    }
+
+    func testWithoutAMessagesTableTheTokenCountersStillCount() throws {
+        alter("ALTER TABLE messages RENAME TO messages_v2")
+        let result = try HermesDatabaseParser().parse(database: url, since: nil)
+        XCTAssertEqual(result.events.map(\.kind), [.tokenUsage])
+    }
+
+    func testWithoutASessionsTableTheCallsStillCount() throws {
+        alter("DROP TABLE sessions")
+        let result = try HermesDatabaseParser().parse(database: url, since: nil)
+        XCTAssertEqual(result.events.filter { $0.kind == .toolCall }.count, 2)
+        XCTAssertFalse(result.events.contains { $0.kind == .tokenUsage })
+    }
+
+    func testOptionalSessionColumnsReadAsEmpty() throws {
+        alter("ALTER TABLE sessions DROP COLUMN cwd; ALTER TABLE sessions DROP COLUMN output_tokens")
+        let result = try HermesDatabaseParser().parse(database: url, since: nil)
+        let tokens = try XCTUnwrap(result.events.first { $0.kind == .tokenUsage })
+        XCTAssertEqual(tokens.usage, TokenCount(model: "gpt", input: 1200, output: 0))
+    }
+
+    /// Tables that hold nothing the parser knows are a format change: the scan
+    /// says so instead of reporting an empty history.
+    func testAnUnknownLayoutIsReported() {
+        alter("DROP TABLE sessions; ALTER TABLE messages RENAME COLUMN session_id TO conversation_id")
+        XCTAssertThrowsError(try HermesDatabaseParser().parse(database: url, since: nil)) { error in
+            XCTAssertTrue("\(error)".contains("unknown table layout"), "\(error)")
+        }
+    }
+
+    func testADatabaseWithNoTablesYetIsEmpty() throws {
+        alter("DROP TABLE sessions; DROP TABLE messages")
+        XCTAssertTrue(try HermesDatabaseParser().parse(database: url, since: nil).events.isEmpty)
+    }
 }

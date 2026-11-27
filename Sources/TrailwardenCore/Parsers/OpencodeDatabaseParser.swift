@@ -62,79 +62,93 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         var skipped = 0
         var collector = TitleCollector()
 
-        // Token columns came in over several releases; a missing one reads as 0.
-        var columns = Set<String>()
-        try Self.query(handle, "PRAGMA table_info(session_v2)") { row in
-            if let name = row.text(1) {
-                columns.insert(name)
-            }
+        // Opencode's columns came in over several releases and its tables were
+        // renamed once already (`session_v2`). A column the parser can do
+        // without reads as NULL (0, no folder); a table without the ids is left
+        // out, so sessions alone still give token counts and messages alone
+        // still give the calls.
+        let sessionTable = try SQLiteTableShape(handle, table: "session_v2")
+        let messageTable = try SQLiteTableShape(handle, table: "session_message")
+        let readsSessions = sessionTable.has(["id"])
+        let readsMessages = messageTable.has(["id", "session_id", "type", "time_created", "data"])
+        let tables = [(sessionTable, readsSessions), (messageTable, readsMessages)]
+        guard try SQLiteTableShape.anythingToRead(tables, in: url) else {
+            return ParseResult(events: [], skippedLines: 0)
         }
-        func column(_ name: String) -> String {
-            columns.contains(name) ? name : "NULL"
+        func column(_ name: String, or fallback: String = "NULL") -> String {
+            sessionTable.column(name, or: fallback)
         }
-        try Self.query(
-            handle,
-            """
-            SELECT id, directory, time_created, \(column("tokens_input")), \(column("tokens_output")),
-                   \(column("tokens_cache_read")), time_updated, \(column("tokens_cache_write")),
-                   \(column("tokens_reasoning")), \(column("model"))
-            FROM session_v2
-            """) { row in
-                guard let id = row.text(0) else { return }
-                let directory = row.text(1)
-                sessions[id] = directory
-                let created = Date(timeIntervalSince1970: row.double(2) / 1000)
-                // Opencode keeps reasoning apart from output and bills it as output.
-                let reasoning = Int(saturating: row.double(8))
-                let usage = TokenCount(
-                    model: Self.modelName(row.text(9)),
-                    input: Int(saturating: row.double(3)),
-                    output: Int(saturating: row.double(4)) + reasoning,
-                    cacheRead: Int(saturating: row.double(5)),
-                    cacheWrite: Int(saturating: row.double(7)),
-                    reasoning: reasoning)
-                // A long session keeps adding tokens: refresh it while it is still updated.
-                guard row.double(6) >= cutoffMillis, !usage.isEmpty else { return }
-                events.append(Event(
-                    id: "opencode:\(id):tokens",
-                    ts: created,
-                    agent: .opencode,
-                    sessionId: id,
-                    kind: .tokenUsage,
-                    cwd: directory,
-                    preview: usage.preview,
-                    usage: usage))
-            }
+        // A session with no update time is refreshed by its start time.
+        let updated = column("time_updated", or: column("time_created"))
+        if readsSessions {
+            try Self.query(
+                handle,
+                """
+                SELECT id, \(column("directory")), \(column("time_created")), \(column("tokens_input")),
+                       \(column("tokens_output")), \(column("tokens_cache_read")), \(updated),
+                       \(column("tokens_cache_write")), \(column("tokens_reasoning")), \(column("model"))
+                FROM session_v2
+                """) { row in
+                    guard let id = row.text(0) else { return }
+                    let directory = row.text(1)
+                    sessions[id] = directory
+                    let created = Date(timeIntervalSince1970: row.double(2) / 1000)
+                    // Opencode keeps reasoning apart from output and bills it as output.
+                    let reasoning = Int(saturating: row.double(8))
+                    let usage = TokenCount(
+                        model: Self.modelName(row.text(9)),
+                        input: Int(saturating: row.double(3)),
+                        output: Int(saturating: row.double(4)) + reasoning,
+                        cacheRead: Int(saturating: row.double(5)),
+                        cacheWrite: Int(saturating: row.double(7)),
+                        reasoning: reasoning)
+                    // A long session keeps adding tokens: refresh it while it is still updated.
+                    guard row.double(6) >= cutoffMillis, !usage.isEmpty else { return }
+                    events.append(Event(
+                        id: "opencode:\(id):tokens",
+                        ts: created,
+                        agent: .opencode,
+                        sessionId: id,
+                        kind: .tokenUsage,
+                        cwd: directory,
+                        preview: usage.preview,
+                        usage: usage))
+                }
+        }
 
-        try Self.query(
-            handle,
-            """
-            SELECT id, session_id, type, time_created, data FROM session_message
-            WHERE time_created >= ? AND type IN ('user', 'assistant')
-            ORDER BY time_created, seq
-            """,
-            bind: cutoffMillis)
-        { row in
-            guard let messageID = row.text(0), let sessionID = row.text(1), let type = row.text(2),
-                  let json = row.text(4)
-            else { return }
-            guard let data = json.data(using: .utf8),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            else {
-                skipped += 1
-                return
+        // `seq` orders messages written in the same millisecond.
+        let order = messageTable.columns.contains("seq") ? "time_created, seq" : "time_created"
+        if readsMessages {
+            try Self.query(
+                handle,
+                """
+                SELECT id, session_id, type, time_created, data FROM session_message
+                WHERE time_created >= ? AND type IN ('user', 'assistant')
+                ORDER BY \(order)
+                """,
+                bind: cutoffMillis)
+            { row in
+                guard let messageID = row.text(0), let sessionID = row.text(1), let type = row.text(2),
+                      let json = row.text(4)
+                else { return }
+                guard let data = json.data(using: .utf8),
+                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                else {
+                    skipped += 1
+                    return
+                }
+                let ts = Date(timeIntervalSince1970: row.double(3) / 1000)
+                if type == "user" {
+                    collector.firstMessage(object["text"] as? String, session: sessionID)
+                }
+                events.append(contentsOf: Self.events(
+                    messageID: messageID,
+                    sessionID: sessionID,
+                    type: type,
+                    ts: ts,
+                    cwd: sessions[sessionID],
+                    data: object))
             }
-            let ts = Date(timeIntervalSince1970: row.double(3) / 1000)
-            if type == "user" {
-                collector.firstMessage(object["text"] as? String, session: sessionID)
-            }
-            events.append(contentsOf: Self.events(
-                messageID: messageID,
-                sessionID: sessionID,
-                type: type,
-                ts: ts,
-                cwd: sessions[sessionID],
-                data: object))
         }
         return ParseResult(events: events, skippedLines: skipped, titles: collector.titles)
     }

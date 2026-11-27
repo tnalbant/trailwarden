@@ -77,97 +77,113 @@ public struct HermesDatabaseParser: DatabaseAgentParser {
         // that began yesterday and is still running needs its folder for today's
         // messages and its growing token count. The table is one row per session.
         var tokenCandidates: [String: Event] = [:]
-        // Cache, reasoning and model columns are newer than the table; a
-        // missing one reads as 0 (or no model) instead of failing the pass.
-        var columns = Set<String>()
-        try query(handle, "PRAGMA table_info(sessions)") { row in
-            if let name = row.text(1) {
-                columns.insert(name)
-            }
+        // Hermes changes its schema between releases. Every column but the ids
+        // may be missing and reads as NULL (0, no model, no folder); a table
+        // without the ids is left out, so sessions alone still give token
+        // counts and messages alone still give the calls.
+        let sessionTable = try SQLiteTableShape(handle, table: "sessions")
+        let messageTable = try SQLiteTableShape(handle, table: "messages")
+        let readsSessions = sessionTable.has(["id"])
+        let readsMessages = messageTable.has(["id", "session_id", "role", "timestamp"])
+        let tables = [(sessionTable, readsSessions), (messageTable, readsMessages)]
+        guard try SQLiteTableShape.anythingToRead(tables, in: url) else {
+            return ParseResult(events: [], skippedLines: 0)
         }
-        func column(_ name: String) -> String {
-            columns.contains(name) ? name : "NULL"
+        func session(_ name: String) -> String {
+            sessionTable.column(name)
         }
-        try query(
-            handle,
-            """
-            SELECT id, cwd, started_at, input_tokens, output_tokens, \(column("cache_read_tokens")),
-                   \(column("cache_write_tokens")), \(column("reasoning_tokens")), \(column("model"))
-            FROM sessions
-            """) { row in
-                guard let id = row.text(0) else { return }
-                let cwd = row.text(1)
-                let started = Date(timeIntervalSince1970: row.double(2))
-                sessions[id] = (cwd, started)
+        if readsSessions {
+            try query(
+                handle,
+                """
+                SELECT id, \(session("cwd")), \(session("started_at")), \(session("input_tokens")),
+                       \(session("output_tokens")), \(session("cache_read_tokens")),
+                       \(session("cache_write_tokens")), \(session("reasoning_tokens")), \(session("model"))
+                FROM sessions
+                """) { row in
+                    guard let id = row.text(0) else { return }
+                    let cwd = row.text(1)
+                    let started = Date(timeIntervalSince1970: row.double(2))
+                    sessions[id] = (cwd, started)
 
-                let usage = TokenCount(
-                    model: row.text(8),
-                    input: Int(saturating: row.double(3)),
-                    output: Int(saturating: row.double(4)),
-                    cacheRead: Int(saturating: row.double(5)),
-                    cacheWrite: Int(saturating: row.double(6)),
-                    reasoning: Int(saturating: row.double(7)))
-                guard !usage.isEmpty else { return }
-                tokenCandidates[id] = Event(
-                    id: "hermes:\(id):tokens",
-                    ts: started,
-                    agent: .hermes,
-                    sessionId: id,
-                    kind: .tokenUsage,
-                    cwd: cwd,
-                    preview: usage.preview,
-                    usage: usage)
-            }
+                    let usage = TokenCount(
+                        model: row.text(8),
+                        input: Int(saturating: row.double(3)),
+                        output: Int(saturating: row.double(4)),
+                        cacheRead: Int(saturating: row.double(5)),
+                        cacheWrite: Int(saturating: row.double(6)),
+                        reasoning: Int(saturating: row.double(7)))
+                    guard !usage.isEmpty else { return }
+                    tokenCandidates[id] = Event(
+                        id: "hermes:\(id):tokens",
+                        ts: started,
+                        agent: .hermes,
+                        sessionId: id,
+                        kind: .tokenUsage,
+                        cwd: cwd,
+                        preview: usage.preview,
+                        usage: usage)
+                }
+        }
         var activeSessions = Set<String>()
         var collector = TitleCollector()
 
-        try query(
-            handle,
-            """
-            SELECT id, session_id, role, content, tool_name, tool_calls, timestamp FROM messages
-            WHERE timestamp >= ? AND active = 1 AND role IN ('user', 'assistant')
-            ORDER BY timestamp
-            """,
-            since: cutoff)
-        { row in
-            guard let sessionId = row.text(1), let role = row.text(2) else { return }
-            activeSessions.insert(sessionId)
-            let messageId = Int(saturating: row.double(0))
-            let ts = Date(timeIntervalSince1970: row.double(6))
-            let cwd = sessions[sessionId]?.cwd
-            let content = row.text(3)
+        func message(_ name: String) -> String {
+            messageTable.column(name)
+        }
+        // `active = 0` marks a message Hermes rewound; without the column every
+        // message counts.
+        let active = messageTable.columns.contains("active") ? "active = 1" : "1"
+        if readsMessages {
+            try query(
+                handle,
+                """
+                SELECT id, session_id, role, \(message("content")), \(message("tool_name")),
+                       \(message("tool_calls")), timestamp FROM messages
+                WHERE timestamp >= ? AND \(active) AND role IN ('user', 'assistant')
+                ORDER BY timestamp
+                """,
+                since: cutoff)
+            { row in
+                guard let sessionId = row.text(1), let role = row.text(2) else { return }
+                activeSessions.insert(sessionId)
+                let messageId = Int(saturating: row.double(0))
+                let ts = Date(timeIntervalSince1970: row.double(6))
+                let cwd = sessions[sessionId]?.cwd
+                let content = row.text(3)
 
-            if role == "user" {
-                guard let content, !content.isEmpty else { return }
-                collector.firstMessage(content, session: sessionId)
-                events.append(Event(
-                    id: "hermes:\(sessionId):\(messageId):u",
-                    ts: ts,
-                    agent: .hermes,
-                    sessionId: sessionId,
-                    kind: .message,
-                    cwd: cwd,
-                    preview: Self.trim(content),
-                    risk: [],
-                    rawJSON: nil,
-                    role: .user))
-                return
-            }
-
-            guard let calls = row.text(5), let parsed = Self.toolCalls(from: calls) else { return }
-            for (index, call) in parsed.enumerated() {
-                guard let event = Self.event(
-                    call: call,
-                    id: "hermes:\(sessionId):\(messageId):\(index)",
-                    ts: ts,
-                    sessionId: sessionId,
-                    cwd: cwd)
-                else {
-                    // A call with no command and no path (a todo update, a memory
-                    // write) is simply not an audit event — not a parse failure.
-                    continue
+                if role == "user" {
+                    guard let content, !content.isEmpty else { return }
+                    collector.firstMessage(content, session: sessionId)
+                    events.append(Event(
+                        id: "hermes:\(sessionId):\(messageId):u",
+                        ts: ts,
+                        agent: .hermes,
+                        sessionId: sessionId,
+                        kind: .message,
+                        cwd: cwd,
+                        preview: Self.trim(content),
+                        risk: [],
+                        rawJSON: nil,
+                        role: .user))
+                    return
                 }
-                events.append(event)
+
+                guard let calls = row.text(5), let parsed = Self.toolCalls(from: calls) else { return }
+                for (index, call) in parsed.enumerated() {
+                    guard let event = Self.event(
+                        call: call,
+                        id: "hermes:\(sessionId):\(messageId):\(index)",
+                        ts: ts,
+                        sessionId: sessionId,
+                        cwd: cwd)
+                    else {
+                        // A call with no command and no path (a todo update, a memory
+                        // write) is simply not an audit event — not a parse failure.
+                        continue
+                    }
+                    events.append(event)
+                }
             }
         }
 

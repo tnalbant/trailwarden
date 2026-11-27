@@ -114,4 +114,49 @@ final class OpencodeDatabaseParserTests: XCTestCase {
         let missing = URL(fileURLWithPath: "/nonexistent/opencode.db")
         XCTAssertTrue(try OpencodeDatabaseParser().parse(database: missing, since: nil).events.isEmpty)
     }
+
+    // MARK: - Schema changes
+
+    /// Runs SQL against the fixture, to shape it like a newer or older opencode.
+    private func alter(_ sql: String) {
+        var handle: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        XCTAssertEqual(sqlite3_exec(handle, sql, nil, nil, nil), SQLITE_OK, sql)
+    }
+
+    func testMessagesWithoutSeqAndSessionsWithoutUpdateTimeAreRead() throws {
+        alter("ALTER TABLE session_message DROP COLUMN seq; ALTER TABLE session_v2 DROP COLUMN time_updated")
+        let result = try OpencodeDatabaseParser().parse(database: url, since: nil)
+        XCTAssertEqual(
+            result.events.filter { $0.kind == .toolCall }.map(\.tool),
+            ["shell", "edit", "grep", "read"])
+        XCTAssertNotNil(result.events.first { $0.kind == .tokenUsage })
+    }
+
+    func testWithoutAMessageTableTheTokenCountersStillCount() throws {
+        alter("ALTER TABLE session_message RENAME TO session_message_v3")
+        let result = try OpencodeDatabaseParser().parse(database: url, since: nil)
+        XCTAssertEqual(result.events.map(\.kind), [.tokenUsage])
+    }
+
+    func testWithoutASessionTableTheCallsStillCount() throws {
+        alter("ALTER TABLE session_v2 RENAME TO session_v3")
+        let result = try OpencodeDatabaseParser().parse(database: url, since: nil)
+        XCTAssertEqual(result.events.filter { $0.kind == .toolCall }.count, 4)
+        XCTAssertTrue(result.events.allSatisfy { $0.cwd == nil })
+    }
+
+    func testAnUnknownLayoutIsReported() {
+        alter(
+            "ALTER TABLE session_v2 RENAME TO session_v3; ALTER TABLE session_message RENAME COLUMN data TO body")
+        XCTAssertThrowsError(try OpencodeDatabaseParser().parse(database: url, since: nil)) { error in
+            XCTAssertTrue("\(error)".contains("unknown table layout"), "\(error)")
+        }
+    }
+
+    func testADatabaseWithoutTheTablesYetIsEmpty() throws {
+        alter("DROP TABLE session_v2; DROP TABLE session_message")
+        XCTAssertTrue(try OpencodeDatabaseParser().parse(database: url, since: nil).events.isEmpty)
+    }
 }
