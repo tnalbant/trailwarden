@@ -201,7 +201,7 @@ struct UsageView: View {
             if model.costEstimate.unpricedTokens > 0 {
                 Text(Lf(.unpricedNote, [
                     Self.tokens(model.costEstimate.unpricedTokens),
-                    model.costEstimate.unpricedModels.count
+                    Lf(.fromModels, [model.costEstimate.unpricedModels.count])
                 ]))
                 .font(Tokens.Typography.font(.caption))
                 .foregroundStyle(Tokens.Palette.secondary)

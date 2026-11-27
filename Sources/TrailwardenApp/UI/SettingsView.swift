@@ -87,7 +87,11 @@ struct SettingsView: View {
                 .font(Tokens.Typography.font(.title, weight: .semibold))
             Text(Lf(
                 .settingsVersion,
-                [TrailwardenVersion.current, model.snapshot.totalEvents, model.snapshot.sessions.count]))
+                [
+                    TrailwardenVersion.current,
+                    Lf(.eventCount, [model.snapshot.totalEvents]),
+                    Lf(.countSessions, [model.snapshot.sessions.count])
+                ]))
                 .font(Tokens.Typography.font(.codeSmall))
                 .foregroundStyle(Tokens.Palette.secondary)
         }

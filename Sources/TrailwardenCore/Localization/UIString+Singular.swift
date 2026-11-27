@@ -33,6 +33,13 @@ public extension UIString {
         case .denySuggestFrom: .denySuggestFromOne
         case .sessionCritical: .sessionCriticalOne
         case .quotaHitsWeek: .quotaHitOnceWeek
+        case .countSessions: .countSessionsOne
+        case .countProjects: .countProjectsOne
+        case .countToolCalls: .countToolCallsOne
+        case .countModels: .countModelsOne
+        case .countOwnPrices: .countOwnPricesOne
+        case .countRecords: .countRecordsOne
+        case .fromModels: .fromModelsOne
         default: nil
         }
     }

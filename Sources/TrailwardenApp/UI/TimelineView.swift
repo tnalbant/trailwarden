@@ -142,7 +142,9 @@ struct TimelineView: View {
                 Text(ProjectName.short(project.cwd))
                     .font(Tokens.Typography.font(.body, weight: .medium))
                     .lineLimit(1)
-                Text(Lf(.projectMeta, [project.sessionCount, project.eventCount]))
+                Text(Lf(
+                    .projectMeta,
+                    [Lf(.countSessions, [project.sessionCount]), Lf(.eventCount, [project.eventCount])]))
                     .font(Tokens.Typography.font(.caption))
                     .foregroundStyle(Tokens.Palette.secondary)
             }
@@ -502,7 +504,7 @@ struct TimelineView: View {
             } else {
                 Text(model.events.isEmpty
                     ? L(.eventsNone)
-                    : Lf(.eventsRatio, [model.events.count, model.total]))
+                    : Lf(.eventsRatio, [model.events.count, Lf(.eventCount, [model.total])]))
                     .font(Tokens.Typography.font(.codeSmall))
                     .foregroundStyle(Tokens.Palette.secondary)
             }

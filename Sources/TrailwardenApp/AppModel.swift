@@ -521,7 +521,9 @@ final class AppModel: ObservableObject {
                 let store = try EventStore(url: url)
                 let report = try store.prune(eventsOlderThanDays: retentionDays)
                 return LocalizationStore.current.format(
-                    .statusPrune, report.removedEvents, report.removedSessions)
+                    .statusPrune,
+                    LocalizationStore.current.format(.eventCount, report.removedEvents),
+                    LocalizationStore.current.format(.countSessions, report.removedSessions))
             } catch {
                 return LocalizationStore.current.format(.statusPruneFailed, "\(error)")
             }
@@ -554,7 +556,10 @@ final class AppModel: ObservableObject {
                     to: url)
                 return LocalizationStore.current.format(
                     .statusExport,
-                    url.lastPathComponent, outcome.events, outcome.findings, outcome.duration)
+                    url.lastPathComponent,
+                    LocalizationStore.current.format(.eventCount, outcome.events),
+                    LocalizationStore.current.format(.turnFindings, outcome.findings),
+                    outcome.duration)
             } catch {
                 return LocalizationStore.current.format(.statusExportFailed, "\(error)")
             }

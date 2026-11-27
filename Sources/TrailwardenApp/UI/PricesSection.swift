@@ -21,7 +21,7 @@ struct PricesSection: View {
                     openWindow(id: PricesWindow.id)
                     NSApp.activate(ignoringOtherApps: true)
                 }
-                Text(Lf(.pricesSummary, [book.rows.count, book.unpricedCount, book.userCount]))
+                Text(book.summaryLine)
                     .font(Tokens.Typography.font(.codeSmall))
                     .foregroundStyle(book.unpricedCount > 0 ? Tokens.Palette.accentText : Tokens.Palette
                         .secondary)
@@ -70,7 +70,7 @@ struct PricesWindow: View {
                     Toggle(L(.onlyUnpriced), isOn: $onlyUnpriced)
                         .toggleStyle(.checkbox)
                     Spacer()
-                    Text(Lf(.pricesSummary, [book.rows.count, book.unpricedCount, book.userCount]))
+                    Text(book.summaryLine)
                         .font(Tokens.Typography.font(.codeSmall))
                         .foregroundStyle(Tokens.Palette.secondary)
                 }
@@ -303,5 +303,13 @@ private struct PriceRowEditor: View {
         output = shown?.output
         cacheRead = shown?.cacheRead
         cacheWrite = shown?.cacheWrite
+    }
+}
+
+extension PriceBook {
+    /// "12 models · 3 without a price · 1 of your own", each count with its own
+    /// singular.
+    var summaryLine: String {
+        Lf(.pricesSummary, [Lf(.countModels, [rows.count]), unpricedCount, Lf(.countOwnPrices, [userCount])])
     }
 }

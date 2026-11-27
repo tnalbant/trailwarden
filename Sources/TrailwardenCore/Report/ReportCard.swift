@@ -307,6 +307,16 @@ public struct ReportCard: Sendable, Equatable {
         return (cwd as NSString).appendingPathComponent(path)
     }
 
+    /// "12 tool calls in 3 sessions across 1 project": each count picks its own
+    /// singular, so one session reads as one.
+    public func workSummary(localizer: Localizer) -> String {
+        localizer.format(
+            .reportWork,
+            localizer.format(.countToolCalls, toolCalls),
+            localizer.format(.countSessions, sessions),
+            localizer.format(.countProjects, projects))
+    }
+
     /// A summary safe to paste anywhere: counts, agent names and rule titles —
     /// no command, no path, no project name.
     public func shareableSummary(localizer: Localizer) -> String {
@@ -314,7 +324,7 @@ public struct ReportCard: Sendable, Equatable {
         lines.append(isAllTime
             ? localizer.text(.reportShareTitleAll)
             : localizer.format(.reportShareTitle, Int(until.timeIntervalSince(since) / 86400 + 0.5)))
-        lines.append("- " + localizer.format(.reportWork, toolCalls, sessions, projects))
+        lines.append("- " + workSummary(localizer: localizer))
         if !agents.isEmpty {
             lines
                 .append("- " + agents.map { "\($0.agent.displayName) \($0.toolCalls)" }
@@ -329,7 +339,11 @@ public struct ReportCard: Sendable, Equatable {
                     ?? count.ruleId
                 return "\(title) ×\(count.count)"
             }
-            lines.append("- " + localizer.format(.reportShareFindings, critical, warnings) + ": "
+            let counts = localizer.format(
+                .reportShareFindings,
+                localizer.format(.sessionCritical, critical),
+                localizer.format(.sessionEndedWarnings, warnings))
+            lines.append("- " + counts + ": "
                 + named.joined(separator: ", "))
         }
         lines.append("")

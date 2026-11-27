@@ -27,7 +27,7 @@ public enum UIString: String, CaseIterable, Sendable {
     /// other filters and a search field.
     case rangeDay, rangeWeek, rangeMonth, rangeAll
     // Counts
-    case events, event, findings, sessions, eventCount, sessionMeta, sessionCritical
+    case events, event, findings, sessions, eventCount, sessionCritical
     case projectMeta, liveCount, liveTooltip, eventsRatio
     /// Session sidebar: the fallback title and the day groups
     /// A transcript the agent deleted: the sidebar badge and the reason resume is off
@@ -89,7 +89,7 @@ public enum UIString: String, CaseIterable, Sendable {
     case addModel, addModelPlaceholder, noPriceModels, priceSaveFailed
     case pricesWindow, editPrices, pricesSummary, searchModels, onlyUnpriced, noPriceMatches
     // Status line
-    case statusScan, statusError, statusPrune, statusPruneFailed
+    case statusError, statusPrune, statusPruneFailed
     case statusExport, statusExportFailed
     // Onboarding
     case onboardingTitle, onboardingPrivacy, onboardingNotifications
@@ -157,11 +157,15 @@ public enum UIString: String, CaseIterable, Sendable {
     case sideEffectsHint, sideEffectLaunchItemWhy, sideEffectCronWhy, sideEffectShellStartupWhy
     case sideEffectSecretsFolderWhy, sideEffectAgentSettingsWhy, sideEffectGlobalInstallWhy
     case denySuggestBroad, outsideFirstLook, outsideExpanded, outsideCollapsed, outsideToggleHint
-    case ruleLastCheckedOne, denySuggestFromOne, sessionCriticalOne
+    case denySuggestFromOne, sessionCriticalOne
     case sideEffectDeleteOutsideWhy, denySuggestWhy, denySuggestFrom, denySuggestHowTitle, denySuggestHowSteps
     // A count of one (see `UIString.singular`)
     case inboxWaitingOne, messagesTodayOne, eventCountOne, ruleHitsOne, filesCountOne
     case daysLeftOne, activeDaysOne, liveMoreFindingsOne, counterCountOne, reportShareFilesOne
+    // Counted phrases for strings with more than one count
+    case countSessions, countSessionsOne, countProjects, countProjectsOne, countToolCalls, countToolCallsOne
+    case countModels, countModelsOne, countOwnPrices, countOwnPricesOne, countRecords, countRecordsOne
+    case fromModels, fromModelsOne
 }
 
 public enum UITranslations {}

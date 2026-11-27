@@ -103,7 +103,7 @@ struct InsightsView: View {
                 Text(shown == .all ? L(.reportTitleAll) : Lf(.reportTitle, [shown.rawValue]))
                     .font(Tokens.Typography.font(.display, weight: .semibold))
                 if let card, !card.isEmpty {
-                    Text(Lf(.reportWork, [card.toolCalls, card.sessions, card.projects]))
+                    Text(card.workSummary(localizer: LocalizationStore.current))
                         .font(Tokens.Typography.font(.body))
                         .foregroundStyle(Tokens.Palette.secondary)
                     if let percent = card.unattendedPercent {

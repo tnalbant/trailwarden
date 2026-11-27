@@ -381,11 +381,7 @@ struct RulesView: View {
 
     private func lastCheckedText(_ check: RuleCheckStamp) -> String {
         let when = check.date.formatted(date: .abbreviated, time: .shortened)
-        let localizer = LocalizationStore.current
-        let one = check.records == 1 || (check.records == 0 && localizer.language == .french)
-        return one
-            ? Lf(.ruleLastCheckedOne, [when])
-            : Lf(.ruleLastChecked, [when, check.records])
+        return Lf(.ruleLastChecked, [when, Lf(.countRecords, [check.records])])
     }
 
     @ViewBuilder
