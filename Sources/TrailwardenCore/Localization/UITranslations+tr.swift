@@ -35,7 +35,7 @@ extension UITranslations {
         .inboxWaiting: "%d kritik bulgu incelenmeyi bekliyor →",
         .inboxBacklogTitle: "Trailwarden güncellemeden önceki %d bulgu buldu.",
         .inboxBacklogTitleOne: "Trailwarden güncellemeden önceki 1 bulgu buldu.",
-        .inboxMarkAllReviewed: "Hepsini incelendi say",
+        .inboxMarkAllReviewed: "Hepsini incelendi olarak işaretle",
         .inboxShowThem: "Gelen kutusunda göster",
         .inboxReviewed: "İncelendi",
         .inboxExpectedHere: "Bu projede beklenen",
