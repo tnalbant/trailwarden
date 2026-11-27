@@ -458,6 +458,17 @@ public extension UITranslations {
         .outsideToggleHint: "Shows or hides the commands behind this",
         .ruleLastCheckedOne: "Last checked: %@ · 1 record",
         .denySuggestFromOne: "from 1 finding",
-        .sessionCriticalOne: "1 critical"
+        .sessionCriticalOne: "1 critical",
+        // A count of one; `UIString.singular` picks it.
+        .inboxWaitingOne: "1 critical finding waiting for review →",
+        .messagesTodayOne: "1 message",
+        .eventCountOne: "1 event",
+        .ruleHitsOne: "1 event",
+        .filesCountOne: "1 file",
+        .daysLeftOne: "1 day",
+        .activeDaysOne: "1 active day",
+        .liveMoreFindingsOne: "1 more finding — open Trailwarden to see it",
+        .counterCountOne: "1 counter",
+        .reportShareFilesOne: "1 file changed"
     ]
 }

@@ -14,5 +14,5 @@ func L(_ key: UIString) -> String {
 /// A formatted interface string, e.g. `Lf(.eventCount, [12])`.
 @inline(__always)
 func Lf(_ key: UIString, _ arguments: [CVarArg]) -> String {
-    String(format: LocalizationStore.current.text(key), arguments: arguments)
+    LocalizationStore.current.format(key, arguments: arguments)
 }

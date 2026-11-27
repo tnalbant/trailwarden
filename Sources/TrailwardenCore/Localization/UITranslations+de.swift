@@ -461,6 +461,17 @@ extension UITranslations {
         .outsideToggleHint: "Zeigt oder verbirgt die Befehle dahinter",
         .ruleLastCheckedOne: "Zuletzt geprüft: %@ · 1 Eintrag",
         .denySuggestFromOne: "aus 1 Fund",
-        .sessionCriticalOne: "1 kritisch"
+        .sessionCriticalOne: "1 kritisch",
+        // A count of one; `UIString.singular` picks it.
+        .inboxWaitingOne: "1 kritischer Fund wartet auf Prüfung →",
+        .messagesTodayOne: "1 Nachricht",
+        .eventCountOne: "1 Ereignis",
+        .ruleHitsOne: "1 Ereignis",
+        .filesCountOne: "1 Datei",
+        .daysLeftOne: "1 Tag",
+        .activeDaysOne: "1 aktiver Tag",
+        .liveMoreFindingsOne: "1 weiterer Fund – öffne Trailwarden, um ihn zu sehen",
+        .counterCountOne: "1 Zähler",
+        .reportShareFilesOne: "1 Datei geändert"
     ]
 }

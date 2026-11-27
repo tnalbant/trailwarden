@@ -159,6 +159,9 @@ public enum UIString: String, CaseIterable, Sendable {
     case denySuggestBroad, outsideFirstLook, outsideExpanded, outsideCollapsed, outsideToggleHint
     case ruleLastCheckedOne, denySuggestFromOne, sessionCriticalOne
     case sideEffectDeleteOutsideWhy, denySuggestWhy, denySuggestFrom, denySuggestHowTitle, denySuggestHowSteps
+    // A count of one (see `UIString.singular`)
+    case inboxWaitingOne, messagesTodayOne, eventCountOne, ruleHitsOne, filesCountOne
+    case daysLeftOne, activeDaysOne, liveMoreFindingsOne, counterCountOne, reportShareFilesOne
 }
 
 public enum UITranslations {}

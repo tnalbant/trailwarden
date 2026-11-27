@@ -30,7 +30,7 @@ public struct Localizer: Sendable {
 
     /// A format string with arguments, e.g. `format(.eventCount, 12)`.
     public func format(_ key: UIString, _ arguments: CVarArg...) -> String {
-        String(format: text(key), arguments: arguments)
+        format(key, arguments: arguments)
     }
 
     /// Severity words are lower-case inside a sentence and capitalised as a
