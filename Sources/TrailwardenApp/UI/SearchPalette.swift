@@ -33,8 +33,9 @@ struct SearchPalette: View {
                 Hairline()
                 results
             }
+            // No outer height cap: a flexible frame grows to the cap and centres
+            // the field in empty space. Only the result list is capped.
             .frame(width: 620)
-            .frame(maxHeight: 460)
             .background(Tokens.Palette.paper)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay {
@@ -128,6 +129,7 @@ struct SearchPalette: View {
                     }
                 }
             }
+            .frame(maxHeight: 400)
         }
     }
 

@@ -390,9 +390,9 @@ struct MenuBarView: View {
 
     // MARK: - Search
 
-    /// ⌘K made visible: a field-shaped row that opens the search palette in the
-    /// main window. The panel is too narrow to show results itself, and a
-    /// shortcut nobody can see is one nobody finds.
+    /// ⌘K made visible. It opens the search palette in the main window (the
+    /// panel is too narrow to show results), so it reads as a command with "…",
+    /// like a menu item, not as a field one could type into.
     private var searchRow: some View {
         Button {
             router.showPalette()
@@ -401,28 +401,23 @@ struct MenuBarView: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 11))
-                    .foregroundStyle(Tokens.Palette.tertiary)
-                Text(L(.palettePlaceholder))
-                    .font(Tokens.Typography.font(.body))
                     .foregroundStyle(Tokens.Palette.secondary)
+                Text(L(.paletteMenuItem))
+                    .font(Tokens.Typography.font(.body))
+                    .foregroundStyle(Tokens.Palette.ink)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Text("⌘K")
                     .font(Tokens.Typography.font(.codeSmall))
                     .foregroundStyle(Tokens.Palette.tertiary)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background {
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(Tokens.Palette.hairline)
-            }
+            .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L(.paletteMenuItem))
         .padding(.horizontal, Tokens.Metrics.gutter)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
     }
 
     // MARK: - Footer
