@@ -6,6 +6,12 @@ import TrailwardenCore
 
 /// Onboarding: what the app will read.
 extension AppModel {
+    func finishOnboarding() {
+        UserDefaults.standard.set(true, forKey: Self.onboardingKey)
+        onboardingDone = true
+        live.sync()
+    }
+
     /// What the app will read, with a live count per transcript root. Agents
     /// that keep one history database count as one file.
     static func transcriptRoots() -> [TranscriptRoot] {
@@ -41,4 +47,14 @@ extension AppModel {
         }
         return count
     }
+}
+
+extension Notification.Name {
+    /// Posted by the notification delegate with `session` and `event` in userInfo.
+    static let trailwardenOpenEvent = Notification.Name("app.trailwarden.openEvent")
+    static let trailwardenOpenInbox = Notification.Name("app.trailwarden.openInbox")
+    static let trailwardenFindingAnswered = Notification.Name("app.trailwarden.findingAnswered")
+    /// Posted when the Dock tile or ⌘-Tab asks for the window: the app is open,
+    /// but nothing of it is on screen.
+    static let trailwardenShowDashboard = Notification.Name("app.trailwarden.showDashboard")
 }

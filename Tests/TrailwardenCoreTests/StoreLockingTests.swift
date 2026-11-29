@@ -77,6 +77,25 @@ final class StoreLockingTests: XCTestCase {
         wait(for: [released], timeout: held + 5)
     }
 
+    /// The app decides from this whether to open the index off the main thread:
+    /// a missing or older index needs an upgrade, a current one does not, and
+    /// asking creates no file.
+    func testNeedsUpgradeTellsAnOldIndexFromACurrentOne() throws {
+        let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
+        XCTAssertTrue(EventStore.needsUpgrade(at: url))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "asking must not create the index")
+
+        let store = try EventStore(url: url)
+        XCTAssertFalse(EventStore.needsUpgrade(at: url))
+
+        _ = try store.prepareRowStatement("PRAGMA user_version = 9").step()
+        XCTAssertTrue(EventStore.needsUpgrade(at: url))
+
+        _ = try EventStore(url: url)
+        _ = try store.prepareRowStatement("DELETE FROM meta WHERE key = 'reread.claude-shapes-0.5'").step()
+        XCTAssertTrue(EventStore.needsUpgrade(at: url), "a pending one-off reread is an upgrade too")
+    }
+
     /// A second migration pass on an index that is already current changes
     /// nothing: no reread is requested, the search index is not rebuilt.
     func testMigratingACurrentIndexAgainIsANoOp() throws {

@@ -244,6 +244,8 @@ extension UITranslations {
         .addModelPlaceholder: "Başka bir model kimliği, örn. gpt-6-sol",
         .noPriceModels: "Henüz model yok. Bir ajan token bildirdiğinde burada görünür.",
         .priceSaveFailed: "Fiyat kaydedilemedi.",
+        .preparingIndex: "İndeks güncelleniyor…",
+        .preparingIndexDetail: "Trailwarden indeksini bu sürüme uyarlıyor. Bu bir kez olur ve birkaç saniye sürebilir.",
         .pricesWindow: "Fiyatlar",
         .editPrices: "Fiyatları düzenle…",
         .pricesSummary: "%@ · %d tanesinin fiyatı yok · %@",

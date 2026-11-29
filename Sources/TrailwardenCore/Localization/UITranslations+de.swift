@@ -244,6 +244,8 @@ extension UITranslations {
         .addModelPlaceholder: "Weitere Modell-ID, z. B. gpt-6-sol",
         .noPriceModels: "Noch keine Modelle. Sie erscheinen, sobald ein Agent Token meldet.",
         .priceSaveFailed: "Der Preis konnte nicht gespeichert werden.",
+        .preparingIndex: "Index wird aktualisiert…",
+        .preparingIndexDetail: "Trailwarden bringt deinen Index auf den Stand dieser Version. Das passiert einmal und kann ein paar Sekunden dauern.",
         .pricesWindow: "Preise",
         .editPrices: "Preise bearbeiten…",
         .pricesSummary: "%@ · %d ohne Preis · %@",

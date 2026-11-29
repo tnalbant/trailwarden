@@ -87,6 +87,7 @@ public enum UIString: String, CaseIterable, Sendable {
     case priceModel, priceInput, priceOutput, priceCacheRead, priceCacheWrite, priceFreeToggle
     case priceSave, priceReset, priceSourceBuiltIn, priceSourcePublished, priceSourceUser
     case addModel, addModelPlaceholder, noPriceModels, priceSaveFailed
+    case preparingIndex, preparingIndexDetail
     case pricesWindow, editPrices, pricesSummary, searchModels, onlyUnpriced, noPriceMatches
     // Status line
     case statusError, statusPrune, statusPruneFailed

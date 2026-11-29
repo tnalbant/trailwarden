@@ -62,6 +62,9 @@ final class AppModel: ObservableObject {
     /// Bumped whenever the index changed under the views: a new snapshot, a
     /// live pass, an answered notification. The open inbox reloads on it.
     @Published private(set) var indexVersion = 0
+    /// False while an older index is upgraded off the main thread (seconds on a
+    /// large one); the window and the panel wait for it instead of freezing.
+    @Published private(set) var indexReady: Bool
     private var isRefreshing = false
     private var refreshPending = false
 
@@ -91,8 +94,7 @@ final class AppModel: ObservableObject {
             ?? (try? EventStore.defaultURL())
             ?? URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("trailwarden.sqlite")
         onboardingDone = UserDefaults.standard.bool(forKey: Self.onboardingKey)
-        loadRules()
-        refresh()
+        indexReady = !EventStore.needsUpgrade(at: self.databaseURL)
         NotificationCenter.default.addObserver(
             forName: .trailwardenOpenEvent,
             object: nil,
@@ -137,6 +139,34 @@ final class AppModel: ObservableObject {
                 self?.windowRequested += 1
             }
         }
+        if indexReady {
+            indexDidBecomeReady()
+        } else {
+            Task { await prepareIndex() }
+        }
+    }
+
+    /// Opens (so upgrades) the index off the main thread, then starts the rest.
+    private func prepareIndex() async {
+        let url = databaseURL
+        let failure = await Task.detached(priority: .userInitiated) { () -> String? in
+            do {
+                _ = try EventStore(url: url)
+                return nil
+            } catch {
+                return TechnicalDetails.errorText(error)
+            }
+        }.value
+        if let failure {
+            errorMessage = failure
+        }
+        indexReady = true
+        indexDidBecomeReady()
+    }
+
+    private func indexDidBecomeReady() {
+        loadRules()
+        refresh()
         // `LiveMonitor.start` keeps live transcripts out of a TRAILWARDEN_DB index.
         if onboardingDone {
             live.sync()
@@ -566,22 +596,4 @@ final class AppModel: ObservableObject {
         }.value
         maintenanceStatus = message
     }
-
-    // MARK: - Onboarding
-
-    func finishOnboarding() {
-        UserDefaults.standard.set(true, forKey: Self.onboardingKey)
-        onboardingDone = true
-        live.sync()
-    }
-}
-
-extension Notification.Name {
-    /// Posted by the notification delegate with `session` and `event` in userInfo.
-    static let trailwardenOpenEvent = Notification.Name("app.trailwarden.openEvent")
-    static let trailwardenOpenInbox = Notification.Name("app.trailwarden.openInbox")
-    static let trailwardenFindingAnswered = Notification.Name("app.trailwarden.findingAnswered")
-    /// Posted when the Dock tile or ⌘-Tab asks for the window: the app is open,
-    /// but nothing of it is on screen.
-    static let trailwardenShowDashboard = Notification.Name("app.trailwarden.showDashboard")
 }

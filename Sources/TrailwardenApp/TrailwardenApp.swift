@@ -23,8 +23,10 @@ struct TrailwardenApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarView(model: model, updates: updates, router: router, loginItem: loginItem)
-                .environmentObject(router)
+            IndexGate(model: model) {
+                MenuBarView(model: model, updates: updates, router: router, loginItem: loginItem)
+            }
+            .environmentObject(router)
         } label: {
             MenuBarLabel(model: model, updates: updates, loginItem: loginItem)
                 .environmentObject(router)
@@ -40,8 +42,10 @@ struct TrailwardenApp: App {
         .windowResizability(.contentMinSize)
 
         Window("Trailwarden", id: "main") {
-            MainWindowView(model: model, updates: updates, router: router, loginItem: loginItem)
-                .environmentObject(router)
+            IndexGate(model: model) {
+                MainWindowView(model: model, updates: updates, router: router, loginItem: loginItem)
+            }
+            .environmentObject(router)
         }
         .defaultSize(width: 1180, height: 720)
         .windowResizability(.contentMinSize)

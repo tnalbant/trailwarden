@@ -25,6 +25,25 @@ extension EventStore {
         }
     }
 
+    /// Whether opening the index at `url` would upgrade it first, and so may
+    /// wait up to `migrationLockWaitMilliseconds` for another process doing the
+    /// same. Reads only; takes no lock, creates nothing. The app opens such an
+    /// index off the main thread so the window does not freeze while it waits.
+    public static func needsUpgrade(at url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path),
+              let database = try? SQLiteDatabase(path: url.path)
+        else { return true }
+        do {
+            let version = try database.prepare("PRAGMA user_version")
+            guard try version.step(), (version.int(0) ?? 0) >= schemaVersion else { return true }
+            let reread = try database.prepare("SELECT value FROM meta WHERE key = ?")
+            try reread.bind([.text(claudeShapesRereadKey)])
+            return try !reread.step()
+        } catch {
+            return true
+        }
+    }
+
     /// Two minutes: room for an index several times the size measured above on
     /// a slower Mac, and still an answer rather than a hang if a writer is stuck.
     static let migrationLockWaitMilliseconds: Int32 = 120_000
