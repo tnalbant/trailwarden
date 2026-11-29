@@ -367,7 +367,7 @@ public extension UITranslations {
         .paletteHintSince: "For time: since:7d = last 7 days · since:12h = last 12 hours · since:yesterday · since:2026-11-20 = from that day on",
         .paletteFilterKeys: "agent: project: rule: since:",
         .paletteNoResults: "No session matches",
-        .paletteResume: "Resume",
+        .paletteResume: "Copy command",
         .paletteOpen: "Open",
         .agentsSection: "For your agents",
         .agentsHint: "Let an agent search your past sessions through Trailwarden. Copy the line for your agent and add it yourself: Trailwarden never edits these files. Once connected, the agent can search past sessions and summarise one.",

@@ -190,7 +190,7 @@ struct SearchPalette: View {
                     Button(copiedID == hit.id ? L(.copied) : L(.paletteResume)) {
                         copy(command, for: hit)
                     }
-                    .help(L(.resumeSession))
+                    .help(command)
                 }
                 Button(L(.paletteOpen)) { onOpen(hit) }
             }

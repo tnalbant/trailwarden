@@ -370,7 +370,7 @@ extension UITranslations {
         .paletteHintSince: "Durée : depuis:7j = 7 derniers jours · depuis:12h = 12 dernières heures · depuis:hier · depuis:2026-11-20 = à partir de ce jour",
         .paletteFilterKeys: "agent: projet: règle: depuis:",
         .paletteNoResults: "Aucune session ne correspond",
-        .paletteResume: "Reprendre",
+        .paletteResume: "Copier la commande",
         .paletteOpen: "Ouvrir",
         .agentsSection: "Pour vos agents",
         .agentsHint: "Laissez un agent chercher dans vos sessions passées via Trailwarden. Copiez la ligne de votre agent et ajoutez-la vous-même : Trailwarden ne modifie jamais ces fichiers. Une fois connecté, l'agent peut chercher dans les sessions passées et en résumer une.",

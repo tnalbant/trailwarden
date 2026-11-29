@@ -61,7 +61,7 @@ so no real project appears in them.
 - **Titles** — sessions are named by what they were about, and the sidebar groups them Today, Yesterday, This week, Older. A session whose source file is gone stays, marked "Source deleted — kept in Trailwarden".
 - **Archive (off by default)** — a compressed copy of Claude Code, Codex, Gemini CLI and Copilot transcripts, so cleanup by the agent does not erase them. Private (0600/0700), append-only, under `~/Library/Application Support/Trailwarden/Archive/`.
 - **Retention** — the record is kept forever by default; choose 1 year or 90 days in Settings.
-- **Search** — ⌘K on any tab finds a message in every session and shows the passage with your words highlighted. Filters: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) and "quoted phrases". Resume copies the command; Open jumps to the session.
+- **Search** — ⌘K on any tab finds a message in every session and shows the passage with your words highlighted. Filters: `agent:` `project:` `rule:` `since:` (`7d`, `2w`, `today`, `yesterday`, `2026-11-20`) and "quoted phrases". Copy command copies the command that picks the session up again; Open jumps to the session.
 - **Turns** — a session reads as "You: …", the actions that followed (edits, commands, warnings), and "Agent: …". Expand a turn for its actions; the raw stream is one chip away.
 - **Changes** — each edit is kept as a redacted diff (at most 16 KB), with the request that led to it, and a session lists the files it changed.
 - **Done outside the project** — LaunchAgents, crontab, shell startup files, `~/.ssh`, `~/.aws`, agent settings, global installs and deletes beyond the project, in the session and in Insights. Never a notification.

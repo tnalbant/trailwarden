@@ -370,7 +370,7 @@ extension UITranslations {
         .paletteHintSince: "Zaman için: son:7g = son 7 gün · son:12sa = son 12 saat · son:dün · son:2026-11-20 = o günden beri",
         .paletteFilterKeys: "ajan: proje: kural: son:",
         .paletteNoResults: "Eşleşen oturum yok",
-        .paletteResume: "Devam et",
+        .paletteResume: "Komutu kopyala",
         .paletteOpen: "Aç",
         .agentsSection: "Ajanların için",
         .agentsHint: "Bir ajanın geçmiş oturumlarında Trailwarden üzerinden arama yapabilmesini sağla. Ajanın için satırı kopyala ve kendin ekle: Trailwarden bu dosyaları asla düzenlemez. Bağlandıktan sonra ajan geçmiş oturumlarda arama yapabilir ve birini özetleyebilir.",
