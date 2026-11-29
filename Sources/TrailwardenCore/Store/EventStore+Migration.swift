@@ -14,7 +14,9 @@ extension EventStore {
         // file already in WAL mode.
         try database.execute("PRAGMA journal_mode = WAL")
         try database.execute("PRAGMA synchronous = NORMAL")
-        guard try userVersion() < Self.schemaVersion || needsClaudeShapesReread() else { return }
+        guard try userVersion() < Self
+            .schemaVersion || needsClaudeShapesReread() || needsHarnessTitlesRepair()
+        else { return }
         // Another process may be running this same migration, and on a large
         // index it holds the lock far longer than a scan: schema 9 → 11 took
         // 9 s for 256 000 events on an M1, where the usual 5 s wait ended in
@@ -36,9 +38,9 @@ extension EventStore {
         do {
             let version = try database.prepare("PRAGMA user_version")
             guard try version.step(), (version.int(0) ?? 0) >= schemaVersion else { return true }
-            let reread = try database.prepare("SELECT value FROM meta WHERE key = ?")
-            try reread.bind([.text(claudeShapesRereadKey)])
-            return try !reread.step()
+            let marks = try database.prepare("SELECT COUNT(*) FROM meta WHERE key IN (?, ?)")
+            try marks.bind([.text(claudeShapesRereadKey), .text(harnessTitlesRepairKey)])
+            return try !marks.step() || marks.int(0) != 2
         } catch {
             return true
         }
@@ -58,6 +60,9 @@ extension EventStore {
             } else if try needsClaudeShapesReread() {
                 try requestFullReread()
                 try setMetaValue("1", for: Self.claudeShapesRereadKey)
+            }
+            if try needsHarnessTitlesRepair() {
+                try repairHarnessTitles()
             }
         }
     }

@@ -252,6 +252,39 @@ final class SessionTitleTests: XCTestCase {
         XCTAssertEqual(try upgraded.sessions().count, 1)
     }
 
+    /// The Codex app sends page context as an `<external_…>` user message. It
+    /// is neither a title nor a prompt, and an index read before this was known
+    /// is repaired once: the stale title is replaced by the real first prompt.
+    func testCodexExternalContextIsRepairedOutOfTitlesAndPrompts() throws {
+        XCTAssertNil(SessionTitle.fromFirstMessage("<external_codex_apps_open_page>{\"page_id\":null}</external>"))
+        XCTAssertTrue(SessionTitle.isHarnessText("<external_codex_apps_open_page>{}"))
+
+        let url = temporaryDirectory.appendingPathComponent("codex.sqlite")
+        let store = try EventStore(url: url)
+        let start = Date(timeIntervalSince1970: 1_795_000_000)
+        try store.insert(events: [
+            Event(
+                id: "c1", ts: start, agent: .codex, sessionId: "s1", kind: .message,
+                preview: "<external_codex_apps_open_page>{\"page_id\":null}</external_codex_apps_open_page>",
+                role: .user),
+            Event(
+                id: "c2", ts: start.addingTimeInterval(1), agent: .codex, sessionId: "s1", kind: .message,
+                preview: "Fix the flaky settle test", role: .user)
+        ])
+        _ = try store.prepareRowStatement("""
+        UPDATE sessions SET title = '<external_codex_apps_open_page>{"page_id":null}', title_source = 'firstMessage'
+        """).step()
+        _ = try store.prepareRowStatement("DELETE FROM meta WHERE key = 'repair.harness-titles-0.9'").step()
+        XCTAssertTrue(EventStore.needsUpgrade(at: url))
+
+        let repaired = try EventStore(url: url)
+        XCTAssertEqual(try repaired.sessions().first?.title, "Fix the flaky settle test")
+        let roles = try repaired.prepareRowStatement("SELECT COUNT(*) FROM events WHERE role = 'user'")
+        XCTAssertTrue(try roles.step())
+        XCTAssertEqual(roles.int(0), 1, "the context message is no longer a prompt")
+        XCTAssertFalse(EventStore.needsUpgrade(at: url))
+    }
+
     func testReviewAndAllowanceSurviveRescanAndMigration() throws {
         let directory = temporaryDirectory.appendingPathComponent("risky", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

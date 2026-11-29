@@ -23,10 +23,11 @@ public struct SessionTitle: Sendable, Equatable {
 
     public static let limit = 60
 
-    /// Wrapper text the agents put in front of the real prompt.
-    private static let boilerplatePrefixes = [
+    /// Wrapper text the agents put in front of the real prompt. The Codex app
+    /// sends page and tool context as `<external_…>` user messages.
+    static let boilerplatePrefixes = [
         "<command-", "<local-command", "<system-reminder", "<environment_context", "<user_instructions",
-        "<ide_", "<user-prompt-submit-hook", "caveat:", "# agents.md", "[request interrupted"
+        "<ide_", "<user-prompt-submit-hook", "<external_", "caveat:", "# agents.md", "[request interrupted"
     ]
 
     /// A user line the harness wrote (an interruption marker, local command

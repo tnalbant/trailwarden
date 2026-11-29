@@ -58,6 +58,8 @@ Find what your agents did, check that your protections held, and see it at a gla
 - **Accent colours read as text.** In the macOS theme a system accent used for text, symbols or a control tint keeps its hue and moves just far enough to read at 4.5:1; yellow, orange and green were the worst.
 - **Larger text sizes fit.** The Sessions columns and the window's minimum grow with the text size, and an open window widens to it at once.
 - **Counts, dates and percentages read right in every language.** "1 session · 12 events", one finding in the singular, German "du" throughout, and dates and percentages on charts, quota lines and rules in the app's language rather than the Mac's.
+- **Codex app context is not a title.** The page and tool context the Codex app sends as `<external_…>` text no longer names a session or counts as your prompt; sessions already named that way are renamed after your first real prompt, once, without a reread.
+- **The search palette's copy button says what it does.** "Copy command" copies the command that resumes the session; the button's tooltip shows it.
 - **Search filters in the app's language.** `ajan:` `proje:` `kural:` `son:` in Turkish and the like; the English names always work.
 
 ## Before publishing, check on a Mac
@@ -71,7 +73,7 @@ Release checklist. None of this can run in CI; go through it once on a real Mac 
 - **Real protections are read correctly.** A real Claude Code `permissions.deny` and a Codex `config.toml` show up as expected.
 - **R30 on a synthetic session.** Add `Bash(rm -rf:*)` to a test project's deny list and let Trailwarden see it. Run a matching command in a session that bypasses permissions: one notification titled with R30. A refused call: none.
 - **A session whose transcript is gone.** Open a session whose transcript was deleted before the upgrade: it shows the flat stream, not one empty turn.
-- **⌘K and MCP.** From every tab and from the menu bar panel; Resume copies the command, Open opens the session. Add the MCP server with the Settings line, then run `search_sessions` from Claude Code and read what comes back.
+- **⌘K and MCP.** From every tab and from the menu bar panel; Copy command copies the resume command, Open opens the session. Add the MCP server with the Settings line, then run `search_sessions` from Claude Code and read what comes back.
 - **Insights.** The All period stays responsive on a large index. The charts react to hover and show the right unit; the tiles open the filtered Inbox; "Show all" opens and folds; a "Done outside the project" row opens its commands; the deny suggestions copy only ticked rows.
 - **Layout.** The turns view and Insights at 960 pt wide and Text size = Larger; the tab bar stays on one line in German and Spanish too.
 - **Large diffs.** An edit with a diff near 16 KB scrolls smoothly, and selecting a Bash event after it shows no stale diff.
