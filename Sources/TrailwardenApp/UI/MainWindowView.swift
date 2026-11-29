@@ -72,6 +72,9 @@ struct MainWindowView: View {
                 if environment["TRAILWARDEN_OPEN_MODE"] == "prices" {
                     router.tab = .settings
                 }
+                if let mode = environment["TRAILWARDEN_OPEN_MODE"], let tab = DashboardTab(rawValue: mode) {
+                    router.tab = tab
+                }
                 if let term = environment["TRAILWARDEN_SEARCH"], !term.isEmpty {
                     try? await Task.sleep(for: .seconds(1))
                     timeline.search = term

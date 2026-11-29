@@ -341,7 +341,9 @@ struct RulesView: View {
                         Text(L(.reapplying))
                             .font(Tokens.Typography.font(.callout))
                         if let fraction = model.reapplyFraction {
-                            Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+                            Text(fraction
+                                .formatted(.percent.precision(.fractionLength(0))
+                                    .locale(LocalizationStore.current.locale)))
                                 .font(Tokens.Typography.font(.codeSmall))
                                 .foregroundStyle(Tokens.Palette.secondary)
                         }

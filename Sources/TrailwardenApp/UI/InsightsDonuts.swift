@@ -297,7 +297,8 @@ private struct DonutCard: View {
         if amount / sum < 0.005 {
             return "<1%"
         }
-        return (amount / sum).formatted(.percent.precision(.fractionLength(0)))
+        return (amount / sum)
+            .formatted(.percent.precision(.fractionLength(0)).locale(LocalizationStore.current.locale))
     }
 
     private var spoken: String {

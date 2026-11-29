@@ -97,8 +97,10 @@ struct QuotaCard: View {
 }
 
 enum QuotaFormat {
+    /// "45%", "%45" in Turkish: the sign goes where the interface language puts it.
     static func percent(_ value: Double) -> String {
-        String(format: "%.0f%%", value)
+        (value / 100)
+            .formatted(.percent.precision(.fractionLength(0)).locale(LocalizationStore.current.locale))
     }
 
     static func windowLabel(_ sample: QuotaSample) -> String {
