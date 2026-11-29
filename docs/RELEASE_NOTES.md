@@ -48,9 +48,23 @@ Find what your agents did, check that your protections held, and see it at a gla
 - **Quota rows follow retention.** They are pruned with the events they came from.
 - **The rule list stays at 28.** R29 to R33 are extra checks outside that catalogue.
 
+## Fixed
+
+- **The first start after the update does not freeze.** A large index is upgraded in the background while the window and the panel say "Updating the index…". A second process opening the same index meanwhile (the CLI, the MCP server) waits for the upgrade instead of failing with "database is locked".
+- **Stopping the live guard while it starts no longer crashes the app.**
+- **Agent databases that change shape keep being read.** A Hermes or opencode release that renames or drops a column no longer drops that agent from the scan; only a layout Trailwarden recognises nothing in is reported.
+- **A huge transcript line is skipped, not loaded.** A line over 32 MB is dropped as it streams instead of growing memory to the size of the file.
+- **The demo index stays a demo.** No scan, Rescan, live guard or `trailwarden watch` reads real transcripts into it, and live scans stay out of any index opened with `TRAILWARDEN_DB`.
+- **Accent colours read as text.** In the macOS theme a system accent used for text, symbols or a control tint keeps its hue and moves just far enough to read at 4.5:1; yellow, orange and green were the worst.
+- **Larger text sizes fit.** The Sessions columns and the window's minimum grow with the text size, and an open window widens to it at once.
+- **Counts, dates and percentages read right in every language.** "1 session · 12 events", one finding in the singular, German "du" throughout, and dates and percentages on charts, quota lines and rules in the app's language rather than the Mac's.
+- **Search filters in the app's language.** `ajan:` `proje:` `kural:` `son:` in Turkish and the like; the English names always work.
+
 ## Before publishing, check on a Mac
 
 Release checklist. None of this can run in CI; go through it once on a real Mac before the release is published.
+
+- **Updating the index.** Open a 0.3 database with 0.9.0 (a copy, with `TRAILWARDEN_DB`): the window says "Updating the index…" and then opens on its own.
 
 - **Upgrade from 0.3.** Open a 0.3 database with 0.9.0. Review states and allowances are kept, search finds old messages, a second launch does not re-read, and the first launch on a large index does not hit "database is locked" when a second window or the CLI is open.
 - **`trailwarden doctor --formats` on real data.** A Codex `token_count` record carries `rate_limits` keys; the Codex `turn_context` `approval_policy` and sandbox fields; the Claude Code limit message and permission-mode record shapes, including newer modes such as "auto"; the Gemini CLI approval-mode key (the Gemini mode badge stays off until this is confirmed) and `toolCalls` `status` values; Cursor and opencode edit tool argument names (written from documentation, not from a real transcript); Claude Code `<command-name>` lines show as your prompt and `<local-command-stdout>` lines do not.
