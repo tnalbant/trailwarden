@@ -48,6 +48,9 @@ struct MainWindowView: View {
         // clipped their own content — the sidebar cut on the left, timestamps
         // losing their first digit, German words broken in the middle.
         .frame(minWidth: Tokens.Metrics.windowMinWidth, minHeight: 520)
+        // The minimum above holds only from the next resize; an open window
+        // is widened to it when the text size grows.
+        .background(WindowMinimumGrower(minWidth: Tokens.Metrics.windowMinWidth))
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
         .overlay {
