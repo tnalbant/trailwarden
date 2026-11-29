@@ -8,6 +8,8 @@
 
 **Your agents delete their history. Trailwarden keeps it.**
 
+https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
+
 **The audit trail for your coding agents.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot and Hermes Agent already write down everything they do on your Mac. Trailwarden reads
 those transcripts, tells you the moment an agent runs something risky, shows which

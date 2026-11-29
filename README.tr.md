@@ -8,6 +8,8 @@
 
 **Ajanların geçmişini siler. Trailwarden saklar.**
 
+https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
+
 **Kodlama ajanların için denetim kaydı.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot ve Hermes Agent yaptıkları her şeyi zaten Mac'inde
 bir yere yazıyor. Trailwarden bu transkriptleri okur, bir ajan riskli bir şey

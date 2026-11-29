@@ -8,6 +8,8 @@
 
 **Deine Agenten löschen ihren Verlauf. Trailwarden bewahrt ihn auf.**
 
+https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
+
 **Das Prüfprotokoll für deine Coding-Agenten.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot und Hermes Agent schreiben schon jetzt alles mit, was sie auf deinem Mac tun. Trailwarden liest
 diese Transkripte, sagt dir in dem Moment Bescheid, in dem ein Agent etwas Riskantes ausführt, zeigt, welcher
