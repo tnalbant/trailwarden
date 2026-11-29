@@ -57,10 +57,16 @@ struct DailyTokensChart: View {
             domain: agentsPresent.map(EventFormatting.agentLabel),
             range: agentsPresent.map(Tokens.Palette.agent))
         .chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: max(2, dayCount / 4))) { _ in
+            AxisMarks(values: .stride(by: .day, count: max(2, dayCount / 4))) { value in
                 AxisGridLine().foregroundStyle(Tokens.Palette.hairline)
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
-                    .font(Tokens.Typography.font(.caption))
+                // Written here in the interface language: Charts' own date
+                // labels follow the Mac's language ("22 Eki" in English).
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(DateText.axisDay(date, locale: LocalizationStore.current.locale))
+                            .font(Tokens.Typography.font(.caption))
+                    }
+                }
             }
         }
         .chartYAxis {

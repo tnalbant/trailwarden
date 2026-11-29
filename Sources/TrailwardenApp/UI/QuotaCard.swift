@@ -120,9 +120,9 @@ enum QuotaFormat {
     /// because a window that already reset says nothing about now.
     static func timing(_ sample: QuotaSample, now: Date = Date()) -> String {
         if let resets = sample.resetsAt, resets > now {
-            return Lf(.quotaResets, [resets.formatted(date: .abbreviated, time: .shortened)])
+            return Lf(.quotaResets, [DateText.dateTime(resets, locale: LocalizationStore.current.locale)])
         }
-        return Lf(.quotaAsOf, [sample.ts.formatted(date: .abbreviated, time: .shortened)])
+        return Lf(.quotaAsOf, [DateText.dateTime(sample.ts, locale: LocalizationStore.current.locale)])
     }
 }
 

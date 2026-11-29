@@ -212,7 +212,9 @@ struct RulesView: View {
                 .font(Tokens.Typography.font(.codeSmall))
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Text(Lf(.mutedSince, [allowance.created.formatted(date: .abbreviated, time: .omitted)]))
+            Text(Lf(
+                .mutedSince,
+                [DateText.date(allowance.created, locale: LocalizationStore.current.locale)]))
                 .font(Tokens.Typography.font(.caption))
                 .foregroundStyle(Tokens.Palette.secondary)
                 .fixedSize()
@@ -380,7 +382,7 @@ struct RulesView: View {
     }
 
     private func lastCheckedText(_ check: RuleCheckStamp) -> String {
-        let when = check.date.formatted(date: .abbreviated, time: .shortened)
+        let when = DateText.dateTime(check.date, locale: LocalizationStore.current.locale)
         return Lf(.ruleLastChecked, [when, Lf(.countRecords, [check.records])])
     }
 
