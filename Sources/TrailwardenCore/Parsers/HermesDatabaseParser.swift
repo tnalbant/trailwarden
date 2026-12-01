@@ -56,16 +56,8 @@ public struct HermesDatabaseParser: DatabaseAgentParser {
             return ParseResult(events: [], skippedLines: 0)
         }
 
-        var handle: OpaquePointer?
-        // Read-only, but not `immutable=1`: Hermes writes to this database while
-        // it runs (WAL), and immutable tells SQLite to ignore the WAL and every
-        // lock. `mode=ro` reads a consistent snapshot instead.
-        let uri = "file:\(url.path)?mode=ro"
-        guard sqlite3_open_v2(uri, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK,
-              let handle
-        else {
-            throw TranscriptError.unreadable(url.lastPathComponent)
-        }
+        // Read-only snapshot; Hermes keeps writing (WAL) while it runs.
+        let handle = try SQLiteSnapshot.open(url)
         defer { sqlite3_close(handle) }
 
         var sessions: [String: (cwd: String?, started: Date)] = [:]

@@ -38,16 +38,7 @@ public struct CursorDatabaseParser: DatabaseAgentParser {
         guard FileManager.default.fileExists(atPath: url.path) else {
             return ParseResult(events: [], skippedLines: 0)
         }
-        var handle: OpaquePointer?
-        guard sqlite3_open_v2(
-            "file:\(url.path)?mode=ro",
-            &handle,
-            SQLITE_OPEN_READONLY | SQLITE_OPEN_URI,
-            nil)
-            == SQLITE_OK, let handle
-        else {
-            throw TranscriptError.unreadable(url.lastPathComponent)
-        }
+        let handle = try SQLiteSnapshot.open(url)
         defer { sqlite3_close(handle) }
         guard try Self.hasTable(handle) else { return ParseResult(events: [], skippedLines: 0) }
 
