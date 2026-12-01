@@ -89,7 +89,7 @@ final class LocalizationTests: XCTestCase {
 
     func testEveryRuleHasAConsequenceInEveryLanguage() throws {
         let rules = try RuleCatalog.builtIn()
-        XCTAssertEqual(rules.count, 28)
+        XCTAssertEqual(rules.count, 29)
         for rule in rules {
             XCTAssertFalse((rule.consequence ?? "").isEmpty, "\(rule.id) fallback")
         }

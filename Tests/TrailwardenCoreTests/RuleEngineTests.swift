@@ -308,20 +308,21 @@ final class RuleEngineTests: XCTestCase {
 
     // MARK: - Catalogue
 
-    func testCatalogueShipsTwentyEightRules() throws {
+    func testCatalogueShipsTwentyNineRules() throws {
         let rules = try RuleCatalog.builtIn()
 
         // R28 (0.2.5) holds the database and deploy commands moved down from
-        // R24/R25 to warn, so every id keeps one severity.
-        XCTAssertEqual(rules.count, 28)
-        XCTAssertEqual(rules.map(\.id), (1 ... 28).map { "R\($0)" })
+        // R24/R25 to warn, so every id keeps one severity. R29 to R33 live
+        // outside the catalogue; R34 (machine-wide installs) is the next one in it.
+        XCTAssertEqual(rules.count, 29)
+        XCTAssertEqual(rules.map(\.id), (1 ... 28).map { "R\($0)" } + ["R34"])
         XCTAssertEqual(rules.map(\.severity), [
             .critical, .critical, .warn, .critical, .warn,
             .warn, .critical, .warn, .warn, .warn,
             .warn, .critical, .warn, .warn, .warn,
             .critical, .warn, .critical, .warn, .warn,
             .critical, .critical, .critical, .critical, .critical,
-            .critical, .critical, .warn
+            .critical, .critical, .warn, .warn
         ])
         XCTAssertTrue(rules.allSatisfy { !$0.title.isEmpty && !$0.message.isEmpty })
     }

@@ -176,12 +176,18 @@ final class RuleCorpusTests: XCTestCase {
     // name is R4), 2026-11-24: 4 risky rows added, all caught; 3 benign rows added
     // (`cd ~/.ssh && ls`, `cd ~/.ssh; pwd`, `cd ~/projects/app && cat README.md`), quiet:
     //   RULE-CORPUS benignBash=52/430 benignBashCritical=15 benignFiles=25/66 risky=198/241
+    // Re-frozen after R34 (software installed for the whole machine), 2026-12-01:
+    // `brew install jq` and `brew install --cask visual-studio-code` were benign
+    // rows and are now an `install` row each (installs are worth a warning since
+    // an agent installed and opened an emulator unasked); 2 more install rows, all caught:
+    // and a benign commit message that names `brew install` in backticks, quiet:
+    //   RULE-CORPUS benignBash=52/429 benignBashCritical=15 benignFiles=25/66 risky=202/245
     // Lower a ceiling or raise the floor when a rule change improves the score;
     // never loosen them to make a change pass.
     private let maxBenignBashHits = 52
     private let maxBenignBashCritical = 15
     private let maxBenignFileHits = 25
-    private let minRiskyCaught = 198
+    private let minRiskyCaught = 202
 
     func testCorpusDoesNotRegress() throws {
         let score = try measure()

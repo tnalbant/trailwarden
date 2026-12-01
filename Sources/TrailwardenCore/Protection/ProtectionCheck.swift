@@ -54,11 +54,12 @@ public enum ProtectionCheck {
         return word[..<equals].allSatisfy { $0 == "_" || $0.isLetter || $0.isNumber }
     }
 
-    /// A finding of the command rules (R1 to R28), not R29 or R30.
+    /// A finding of the command rules (`rules.json`: R1 to R28 and R34), not
+    /// the settings and protection checks (R29, R30) or a sequence rule.
     static func isCatalogueCritical(_ hit: RiskHit) -> Bool {
         guard hit.severity == .critical, hit.ruleId.hasPrefix("R"),
-              let number = Int(hit.ruleId.dropFirst()) else { return false }
-        return (1 ... 28).contains(number)
+              Int(hit.ruleId.dropFirst()) != nil else { return false }
+        return !["R29", "R30"].contains(hit.ruleId) && !SequenceRules.ids.contains(hit.ruleId)
     }
 
     static func isCandidate(_ event: Event) -> Bool {

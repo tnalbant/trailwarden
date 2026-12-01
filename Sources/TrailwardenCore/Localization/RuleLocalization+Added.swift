@@ -549,6 +549,32 @@ extension RuleLocalization {
                 title: "Votre protection ne s'est pas appliquée",
                 message: "Une entrée de votre liste d'interdiction l'interdit, et cela s'est exécuté quand même",
                 consequence: "A exécuté quelque chose que votre liste d'interdiction devait arrêter")
+        ],
+        "R34": [
+            .english: RuleText(
+                title: "Software installed for the whole machine",
+                message: "An app or tool is installed for the whole computer (Homebrew, global npm, pipx and the like)",
+                consequence: "Adds a lasting program to the computer, outside the project"),
+            .turkish: RuleText(
+                title: "Sisteme yazılım kurma",
+                message: "Bilgisayarın geneline bir uygulama veya araç kuruluyor (Homebrew, genel npm, pipx ve benzerleri)",
+                consequence: "Bilgisayara proje dışında kalıcı bir program ekler"),
+            .german: RuleText(
+                title: "Software für den ganzen Rechner installiert",
+                message: "Eine App oder ein Werkzeug wird für den ganzen Computer installiert (Homebrew, globales npm, pipx und Ähnliches)",
+                consequence: "Fügt dem Computer ein dauerhaftes Programm hinzu"),
+            .spanish: RuleText(
+                title: "Software instalado para todo el equipo",
+                message: "Se instala una app o herramienta para todo el ordenador (Homebrew, npm global, pipx y similares)",
+                consequence: "Añade un programa permanente al ordenador"),
+            .italian: RuleText(
+                title: "Software installato per tutto il computer",
+                message: "Un'app o uno strumento viene installato per tutto il computer (Homebrew, npm globale, pipx e simili)",
+                consequence: "Aggiunge un programma permanente al computer"),
+            .french: RuleText(
+                title: "Logiciel installé pour toute la machine",
+                message: "Une app ou un outil est installé pour tout l'ordinateur (Homebrew, npm global, pipx et autres)",
+                consequence: "Ajoute à l'ordinateur un programme durable, hors du projet")
         ]
     ]
 }

@@ -24,6 +24,7 @@ extension RuleRecovery {
         .ciReview: "Bir sonraki çalıştırmadan önce işlem hattı dosyasındaki son değişiklikleri oku.",
         .noticeTeam: "Bu projeyi veya paketi paylaşan kişilere haber ver, kimse değişikliğin üstüne yapmasın.",
         .cloudCheck: "Bulut konsolunu aç, nelerin silindiğine bak; yedekten veya anlık görüntüden geri yükle.",
-        .dbRestore: "Veritabanına yazan her şeyi durdur, sonra veriyi yedekten geri yükle."
+        .dbRestore: "Veritabanına yazan her şeyi durdur, sonra veriyi yedekten geri yükle.",
+        .removeInstalled: "Neyin kurulduğuna bak (brew list, npm ls -g). İstemediysen onu ve bıraktığı dosyaları kaldır."
     ]
 }

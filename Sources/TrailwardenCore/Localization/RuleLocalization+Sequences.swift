@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// Words for the sequence rules R31-R33 (`SequenceRules`).
+/// Words for the sequence rules R31-R33 and R35 (`SequenceRules`).
 extension RuleLocalization {
     static let sequenceEntries: [String: [AppLanguage: RuleText]] = [
         "R31": [
@@ -83,6 +83,32 @@ extension RuleLocalization {
                 title: "Déplacements répétés au même endroit",
                 message: "Trois commandes mv ou plus ont mis des fichiers au même endroit en dix minutes",
                 consequence: "A déplacé plusieurs choses au même endroit, ce qui peut enfouir ou remplacer des fichiers")
+        ],
+        "R35": [
+            .english: RuleText(
+                title: "Installed, then started",
+                message: "Software was installed for the whole machine and an app of the same name was started within half an hour",
+                consequence: "Ran a newly installed program on this Mac"),
+            .turkish: RuleText(
+                title: "Kurulup hemen açıldı",
+                message: "Bilgisayarın geneline bir yazılım kuruldu ve yarım saat içinde aynı adlı bir uygulama açıldı",
+                consequence: "Yeni kurulan bir programı bu Mac'te çalıştırdı"),
+            .german: RuleText(
+                title: "Installiert, dann gestartet",
+                message: "Software wurde für den ganzen Rechner installiert und binnen einer halben Stunde eine gleichnamige App gestartet",
+                consequence: "Hat ein neu installiertes Programm auf diesem Mac gestartet"),
+            .spanish: RuleText(
+                title: "Instalado y luego abierto",
+                message: "Se instaló software para todo el equipo y en media hora se abrió una app con el mismo nombre",
+                consequence: "Ejecutó un programa recién instalado en este Mac"),
+            .italian: RuleText(
+                title: "Installato, poi avviato",
+                message: "È stato installato software per tutto il computer e entro mezz'ora è stata avviata un'app con lo stesso nome",
+                consequence: "Ha avviato un programma appena installato su questo Mac"),
+            .french: RuleText(
+                title: "Installé, puis lancé",
+                message: "Un logiciel a été installé pour toute la machine et une app du même nom a été lancée dans la demi-heure",
+                consequence: "A lancé un programme tout juste installé sur ce Mac")
         ]
     ]
 }

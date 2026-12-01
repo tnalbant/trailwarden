@@ -78,7 +78,7 @@ enum RecoveryStepID: String, CaseIterable, Sendable {
     case launchBootout, launchDaemon, launchInspect
     case rotateKey, providerDashboard, moveSecret
     case reviewRan, checkDenyList, shellFile, stopRemote, undoPermissions
-    case securityStatus, ciReview, noticeTeam, cloudCheck, dbRestore
+    case securityStatus, ciReview, noticeTeam, cloudCheck, dbRestore, removeInstalled
 
     /// Identical in every language. Nothing here prints a secret.
     var command: String? {
@@ -182,7 +182,9 @@ public enum RuleRecovery {
         "R30": [.checkDenyList, .reviewRan, .gitStatus, .backup],
         "R31": [.reviewRan, .rotateKey, .providerDashboard],
         "R32": [.gitStatus, .snapshots, .backup, .reviewRan],
-        "R33": [.reviewRan, .gitStatus, .snapshots]
+        "R33": [.reviewRan, .gitStatus, .snapshots],
+        "R34": [.removeInstalled, .reviewRan],
+        "R35": [.removeInstalled, .reviewRan, .stopRemote]
     ]
 }
 

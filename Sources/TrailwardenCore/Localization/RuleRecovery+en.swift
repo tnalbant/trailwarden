@@ -24,6 +24,7 @@ extension RuleRecovery {
         .ciReview: "Read the recent changes to the pipeline file before the next run.",
         .noticeTeam: "Tell the people who share this project or package, so nobody builds on the change.",
         .cloudCheck: "Open the cloud console and check what was removed; restore it from a backup or snapshot.",
-        .dbRestore: "Stop anything writing to the database, then restore the data from a backup."
+        .dbRestore: "Stop anything writing to the database, then restore the data from a backup.",
+        .removeInstalled: "Check what was installed (brew list, npm ls -g). If you did not want it, remove it and the files it left behind."
     ]
 }

@@ -795,6 +795,31 @@ enum BuiltInRules {
         "helm upgrade --install app ./chart"
       ]
     }
+  },
+  {
+    "id": "R34",
+    "title": "Sisteme yazılım kurma",
+    "severity": "warn",
+    "match": {
+      "tool": "Bash",
+      "commandRegex": "(?:^|[;&|(]\\s*|\\bsudo\\s+(?:-[a-zA-Z]+\\s+)*|\\bxargs\\s+(?:-\\S+\\s+)*|\\b(?:ba|z|da)?sh\\s+-[a-zA-Z]*c\\s+[\\\"']?|(?<![\\w.$-])(?:env|nohup|time|exec|command)\\s+(?:\\w+=\\S*\\s+)*|^\\s*(?:\\w+=\\S*\\s+)+)\\s*(?:\\S*/)?(?:brew\\s+(?:install|reinstall)\\b|(?:npm|pnpm|bun)\\s+(?:i|install|add)\\b[^;&|\\n]*\\s(?:-g|--global)\\b|yarn\\s+global\\s+add\\b|pipx\\s+install\\b|(?:python3?\\s+-m\\s+)?pip3?\\s+install\\b[^;&|\\n]*\\s--user\\b|uv\\s+tool\\s+install\\b|(?:gem|cargo|go|mas|port)\\s+install\\b|installer\\s+[^;&|\\n]*-pkg\\b|softwareupdate\\s+[^;&|\\n]*(?:-i|--install)\\b)"
+    },
+    "message": "Bilgisayarın geneline bir uygulama veya araç kuruluyor (Homebrew, genel npm, pipx ve benzerleri)",
+    "consequence": "Bilgisayara proje dışında kalıcı bir program ekler",
+    "examples": {
+      "matches": [
+        "brew install --cask example-app",
+        "npm install -g example-cli",
+        "pipx install example-tool"
+      ],
+      "ignores": [
+        "brew info --cask example-app",
+        "npm install",
+        "pip install -r requirements.txt",
+        "echo 'brew install jq'",
+        "git commit -m \"Install with `brew install --cask example-app`\""
+      ]
+    }
   }
 ]
 

@@ -22,8 +22,14 @@ import Foundation
 ///   reaches 20; the count then starts over.
 /// - R33: 3 or more `mv` commands with the same destination within 10 minutes.
 ///   The hit goes on the third; that destination then starts over.
+/// - R35: something installed for the whole machine (an R34 hit), then within
+///   30 minutes an app of the same name started: `open -a`, or a path into its
+///   `.app`. Names match when, letters and digits only, one holds the other
+///   (`google-chrome` and "Google Chrome"). Opening another app after an
+///   install is everyday work and is not a hit. The hit goes on the launch,
+///   once per install.
 public enum SequenceRules {
-    public static let ids = ["R31", "R32", "R33"]
+    public static let ids = ["R31", "R32", "R33", "R35"]
 
     static let secretReadingRules: Set<String> = ["R4", "R11", "R12"]
     static let secretWindow: TimeInterval = 600
@@ -31,8 +37,10 @@ public enum SequenceRules {
     static let deleteThreshold = 20
     static let moveWindow: TimeInterval = 600
     static let moveThreshold = 3
+    /// A cask can take minutes to download before its app is first opened.
+    static let installWindow: TimeInterval = 1800
     /// The longest window: how far back a pass has to look for earlier events.
-    static let lookBack: TimeInterval = 600
+    static let lookBack: TimeInterval = installWindow
 
     /// The hits of every session in `sessionEvents`, each on the event that
     /// completes its sequence, oldest first. Sessions never mix.
@@ -59,6 +67,7 @@ public enum SequenceRules {
         var firstLive = 0
         var moves: [String: [Date]] = [:]
         var seenPaths = Set<String>()
+        var installs: [(name: String, ts: Date)] = []
 
         for event in ordered {
             let facts = SequenceFacts(event, seen: &seenPaths, context: context)
@@ -104,10 +113,32 @@ public enum SequenceRules {
                 }
                 moves[destination] = times
             }
+
+            // Installed and started in one command is a hit too: add first.
+            installs.removeAll { ts.timeIntervalSince($0.ts) > installWindow }
+            installs += facts.installedNames.map { ($0, ts) }
+            if let index = installs.firstIndex(where: { installed in
+                facts.launchedApps.contains { sameSoftware(installed.name, $0) }
+            }) {
+                found.append((event, hit("R35", "Something was installed and then started")))
+                installs.remove(at: index)
+            }
         }
         // One hit per rule per event.
         var seen = Set<String>()
         return found.filter { seen.insert($0.0.id + $0.1.ruleId).inserted }
+    }
+
+    /// Letters and digits only, one holds the other; four letters at least, so
+    /// `go` or `jq` never stand for an app.
+    static func sameSoftware(_ package: String, _ app: String) -> Bool {
+        func key(_ text: String) -> String {
+            String(text.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }
+                .map(Character.init))
+        }
+        let package = key(package), app = key(app)
+        guard package.count >= 4, app.count >= 4 else { return !package.isEmpty && package == app }
+        return package.contains(app) || app.contains(package)
     }
 
     private static func hit(_ id: String, _ message: String) -> RiskHit {

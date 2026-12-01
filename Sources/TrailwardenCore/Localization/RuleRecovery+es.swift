@@ -24,6 +24,7 @@ extension RuleRecovery {
         .ciReview: "Lee los cambios recientes del archivo de la canalización antes de la próxima ejecución.",
         .noticeTeam: "Avisa a quienes comparten este proyecto o paquete para que nadie construya sobre el cambio.",
         .cloudCheck: "Abre la consola de la nube, mira qué se eliminó y restáuralo desde una copia o instantánea.",
-        .dbRestore: "Detén todo lo que escriba en la base de datos y restaura los datos desde una copia de seguridad."
+        .dbRestore: "Detén todo lo que escriba en la base de datos y restaura los datos desde una copia de seguridad.",
+        .removeInstalled: "Revisa qué se instaló (brew list, npm ls -g). Si no lo querías, quítalo junto con los archivos que dejó."
     ]
 }

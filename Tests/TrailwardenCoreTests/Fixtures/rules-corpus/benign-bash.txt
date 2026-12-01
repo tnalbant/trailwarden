@@ -164,9 +164,7 @@ tar -xzf release.tar.gz
 unzip archive.zip -d out
 open http://localhost:3000
 code .
-brew install jq
 brew update
-brew install --cask visual-studio-code
 brew list
 brew upgrade node
 brew services start postgresql@16
@@ -428,3 +426,4 @@ rm -rf *.o
 cd ~/.ssh && ls
 cd ~/.ssh; pwd
 cd ~/projects/app && cat README.md
+git commit -m "Install with `brew install --cask example-app`"

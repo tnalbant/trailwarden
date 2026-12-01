@@ -11,6 +11,10 @@ struct SequenceFacts {
     var deletes = 0
     /// Where each `mv` of the event puts its files.
     var moveDestinations: [String] = []
+    /// What an R34 command installed, by package name (R35).
+    var installedNames: [String] = []
+    /// Apps the event starts: `open -a Name`, or a path into `Name.app` (R35).
+    var launchedApps: [String] = []
 
     /// `seen` holds the paths the session has touched so far; this event adds its own.
     init(_ event: Event, seen: inout Set<String>, context: SideEffects.Context) {
@@ -36,8 +40,13 @@ struct SequenceFacts {
         }
 
         guard tool == "Bash", let command = event.command, !command.isEmpty else { return }
+        let installs = event.risk.contains { $0.ruleId == "R34" }
         for part in RuleEngine.splitCommandParts(RuleEngine.withoutHeredocBodies(command)) {
             let words = Self.words(of: part.body)
+            if installs {
+                installedNames += Self.installedNames(words)
+            }
+            launchedApps += Self.launchedApps(part.body)
             guard let name = words.first.map({ ($0 as NSString).lastPathComponent.lowercased() })
             else { continue }
             let arguments = Array(words.dropFirst())
@@ -83,6 +92,51 @@ struct SequenceFacts {
         }
         return words
     }
+
+    /// The packages after an install verb, without flags, versions or scopes:
+    /// `brew install --cask raycast lulu` gives raycast and lulu,
+    /// `npm i -g @scope/tool@2` gives tool.
+    static func installedNames(_ words: [String]) -> [String] {
+        guard let verb = words.firstIndex(where: { installVerbs.contains($0) }) else { return [] }
+        return words[(verb + 1)...].compactMap { word in
+            guard !word.hasPrefix("-"), !word.contains(">"), !word.hasPrefix("$") else { return nil }
+            var name = (word as NSString).lastPathComponent
+            for separator in ["==", ">=", "@"] {
+                if let range = name.range(of: separator), range.lowerBound != name.startIndex {
+                    name = String(name[..<range.lowerBound])
+                }
+            }
+            return name.hasSuffix(".pkg") ? String(name.dropLast(4)) : name
+        }
+    }
+
+    private static let installVerbs: Set<String> = ["install", "reinstall", "add", "i"]
+
+    /// `open -a "Some App"`, `open "/Applications/Some App.app"`, or a program
+    /// inside `Some App.app/Contents/MacOS/` run as the command. A command that
+    /// only names the app (`codesign`, `spctl`, `ls`) does not start it.
+    static func launchedApps(_ body: String) -> [String] {
+        let range = NSRange(body.startIndex..., in: body)
+        return [openApp, openBundle, appBinary].compactMap(\.self).flatMap { pattern in
+            pattern.matches(in: body, range: range).compactMap { match in
+                (1 ..< match.numberOfRanges).lazy
+                    .compactMap { Range(match.range(at: $0), in: body).map { String(body[$0]) } }
+                    .first
+            }
+        }
+    }
+
+    /// The start of a command line, past the wrappers that only run what follows.
+    private static let lead = #"^\s*(?:(?:sudo|env|nohup|command|exec)\s+)*"#
+    private static let openApp = try? NSRegularExpression(
+        pattern: lead + #"open\s+(?:-[a-zA-Z]+\s+)*-a\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))"#,
+        options: .anchorsMatchLines)
+    private static let openBundle = try? NSRegularExpression(
+        pattern: lead + #"open\s+(?:-[a-zA-Z]+\s+)*["']?[^"'\n]*?([^/"'\n]+)\.app/?["']?(?=\s|$)"#,
+        options: .anchorsMatchLines)
+    private static let appBinary = try? NSRegularExpression(
+        pattern: lead + #"["']?[^"'\s]*?([^/"'\n]+)\.app/Contents/MacOS/"#,
+        options: .anchorsMatchLines)
 
     /// The folder or file `mv` moves into: `-t dir`, else the last argument. Relative
     /// destinations are made absolute with the event's folder so `out/` in two
