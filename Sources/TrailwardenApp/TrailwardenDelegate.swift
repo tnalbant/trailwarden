@@ -114,6 +114,14 @@ final class TrailwardenDelegate: NSObject, NSApplicationDelegate, UNUserNotifica
         let cwd = info["cwd"] as? String
         let isInbox = info["inbox"] as? Bool ?? false
         let action = response.actionIdentifier
+        if action == LiveMonitor.copyAction {
+            let text = info["explain"] as? String
+            DispatchQueue.main.async {
+                text.map(Clipboard.copy)
+            }
+            completionHandler()
+            return
+        }
         DispatchQueue.main.async {
             let center = NotificationCenter.default
             if isInbox {

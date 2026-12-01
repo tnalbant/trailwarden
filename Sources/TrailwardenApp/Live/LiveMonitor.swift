@@ -27,6 +27,9 @@ final class LiveMonitor: ObservableObject {
     nonisolated static let reviewedAction = "reviewed"
     nonisolated static let expectedAction = "expected"
     nonisolated static let openAction = "open"
+    /// Copies the finding in plain words, for asking an AI assistant; the app
+    /// stays in the background.
+    nonisolated static let copyAction = "copy"
 
     /// Registers the categories in the language current at launch.
     static func registerCategories() {
@@ -36,12 +39,13 @@ final class LiveMonitor: ObservableObject {
             identifier: expectedAction, title: localizer.text(.inboxExpectedHere))
         let open = UNNotificationAction(
             identifier: openAction, title: localizer.text(.inboxOpen), options: [.foreground])
+        let copy = UNNotificationAction(identifier: copyAction, title: localizer.text(.copyExplanation))
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(
-                identifier: findingCategory, actions: [reviewed, expected, open],
+                identifier: findingCategory, actions: [reviewed, expected, open, copy],
                 intentIdentifiers: [], options: []),
             UNNotificationCategory(
-                identifier: findingNoProjectCategory, actions: [reviewed, open],
+                identifier: findingNoProjectCategory, actions: [reviewed, open, copy],
                 intentIdentifiers: [], options: [])
         ])
     }
@@ -355,6 +359,7 @@ private final class LiveWorker: @unchecked Sendable {
         if let cwd = event.cwd, !cwd.isEmpty {
             info["cwd"] = cwd
         }
+        info["explain"] = FindingExplanation.text(event: event, localizer: LocalizationStore.current)
         content.userInfo = info
         content.categoryIdentifier = info["cwd"] == nil
             ? LiveMonitor.findingNoProjectCategory : LiveMonitor.findingCategory

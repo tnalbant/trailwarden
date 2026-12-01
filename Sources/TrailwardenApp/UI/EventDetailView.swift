@@ -220,7 +220,17 @@ struct EventDetailView: View {
 
     private var riskSection: some View {
         VStack(alignment: .leading, spacing: 5) {
-            SectionLabel(text: L(.whyFlagged))
+            HStack {
+                SectionLabel(text: L(.whyFlagged))
+                Spacer()
+                if !event.activeRisk.isEmpty {
+                    copyButton(
+                        "explanation",
+                        FindingExplanation.text(event: event, localizer: LocalizationStore.current),
+                        label: L(.copyExplanation))
+                        .help(L(.copyExplanationHint))
+                }
+            }
             ForEach(event.risk, id: \.ruleId) { hit in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(TechnicalDetails.badge(
@@ -316,10 +326,9 @@ struct EventDetailView: View {
         }
     }
 
-    private func copyButton(_ field: String, _ text: String) -> some View {
+    private func copyButton(_ field: String, _ text: String, label: String = L(.copy)) -> some View {
         Button {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            Clipboard.copy(text)
             copiedField = field
             Task {
                 try? await Task.sleep(for: .seconds(1.2))
@@ -328,7 +337,7 @@ struct EventDetailView: View {
                 }
             }
         } label: {
-            Text(copiedField == field ? L(.copied) : L(.copy))
+            Text(copiedField == field ? L(.copied) : label)
                 .font(Tokens.Typography.font(.caption, weight: .medium))
                 .foregroundStyle(Tokens.Palette.accentText)
         }

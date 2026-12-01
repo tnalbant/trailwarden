@@ -15,6 +15,9 @@ struct InboxView: View {
     @ObservedObject var model: InboxModel
     @ObservedObject var feed: FeedModel
     @ObservedObject var app: AppModel
+    /// The finding (or `allKey`) whose text was just copied, for a moment.
+    @State private var copied: String?
+    private static let allKey = "all"
     var onOpenSession: (String, String?) -> Void
     var onOpenActivity: (ActivityItem) -> Void
 
@@ -45,6 +48,10 @@ struct InboxView: View {
                         .foregroundStyle(Tokens.Palette.secondary)
                         .padding(.horizontal, Tokens.Metrics.gutter)
                         .padding(.vertical, 16)
+                }
+                if shownFindings.count > 1 {
+                    copyAllBar
+                    Hairline()
                 }
                 ForEach(shownFindings) { finding in
                     row(finding)
@@ -87,6 +94,36 @@ struct InboxView: View {
         .padding(Tokens.Metrics.gutter)
         .background(Tokens.Palette.surface)
         .accessibilityElement(children: .contain)
+    }
+
+    // MARK: - Copying
+
+    /// Every finding shown, numbered, as text to paste into an AI assistant.
+    private var copyAllBar: some View {
+        HStack {
+            Spacer(minLength: 0)
+            Button(copied == Self.allKey ? L(.copied) : L(.copyAllExplanations)) {
+                copy(
+                    FindingExplanation.text(findings: shownFindings, localizer: LocalizationStore.current),
+                    as: Self.allKey)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help(L(.copyExplanationHint))
+        }
+        .padding(.horizontal, Tokens.Metrics.gutter)
+        .padding(.vertical, 6)
+    }
+
+    private func copy(_ text: String, as key: String) {
+        Clipboard.copy(text)
+        copied = key
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            if copied == key {
+                copied = nil
+            }
+        }
     }
 
     // MARK: - Backlog banner
@@ -195,6 +232,12 @@ struct InboxView: View {
                     onOpenSession(event.sessionId, event.id)
                 }
             }
+            Button(copied == finding.id ? L(.copied) : L(.copyExplanation)) {
+                copy(
+                    FindingExplanation.text(finding: finding, localizer: LocalizationStore.current),
+                    as: finding.id)
+            }
+            .help(L(.copyExplanationHint))
         }
         .buttonStyle(.bordered)
         .controlSize(.small)

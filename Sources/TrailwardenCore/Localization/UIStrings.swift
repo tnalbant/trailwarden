@@ -67,6 +67,11 @@ public enum UIString: String, CaseIterable, Sendable {
     case themeSection, themePaper, themeMacOS
     case technicalDetailsToggle, technicalDetailsHint, ruleExamplesMatch, ruleExamplesIgnore
     case outsideProject, genericError, coverageGap, toolCallStall
+    /// "Copy with explanation": a warning as text for an AI assistant
+    case explainTitleOne, explainTitleMany, explainWhat, explainWhy, explainResult, explainAgent
+    case explainFolder, explainFile, explainFound, explainSteps, explainQuestionLabel
+    case explainQuestionOne, explainQuestionMany, explainLeftOut
+    case copyExplanation, copyAllExplanations, copyExplanationHint
     /// Spoken names for controls that show no visible label
     case rangePickerLabel, agentPickerLabel, severityPickerLabel, languagePickerLabel
     case exportFormatLabel, updateSchedulePickerLabel, liveThresholdLabel, selected
