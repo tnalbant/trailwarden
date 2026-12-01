@@ -155,6 +155,72 @@ final class OpencodeDatabaseParserTests: XCTestCase {
         }
     }
 
+    // MARK: - Parts in their own table (newer opencode)
+
+    /// Newer opencode leaves an assistant message's `content` empty and writes each
+    /// part as a row of `session_part`, with the same JSON a `content` entry had.
+    private func addPartTable(message: String = "msg_5", messageTime: Int = 1_800_000_005_000) {
+        alter("""
+        CREATE TABLE session_part (message_id TEXT NOT NULL, session_id TEXT NOT NULL, ordinal INTEGER NOT NULL,
+            type TEXT NOT NULL, call_id TEXT, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL,
+            data TEXT NOT NULL, PRIMARY KEY (message_id, ordinal));
+        INSERT INTO session_message VALUES ('\(message)', 'ses_1', 'assistant', 9, \(messageTime), \(messageTime),
+            '{"content":[],"finish":"tool-calls"}');
+        INSERT INTO session_part VALUES
+          ('\(message)', 'ses_1', 0, 'reasoning', NULL, 1800000005100, 1800000005100,
+           '{"type":"reasoning","text":"thinking"}'),
+          ('\(message)', 'ses_1', 1, 'text', NULL, 1800000005200, 1800000005200,
+           '{"type":"text","text":"Installing it."}'),
+          ('\(message)', 'ses_1', 2, 'tool', 'c1', 1800000005300, 1800000009000,
+           '{"type":"tool","id":"c1","name":"shell","state":{"status":"completed",
+             "input":{"command":"brew install --cask example-app"}},"time":{"created":1800000005300}}'),
+          ('\(message)', 'ses_1', 3, 'tool', 'c2', 1800000005400, 1800000005400,
+           '{"type":"tool","id":"c2","name":"read","state":{"status":"completed",
+             "input":{"path":"/Users/demo/dev/aurora/README.md"}}}'),
+          ('\(message)', 'ses_1', 4, 'tool', 'c3', 1800000005500, 1800000005500, 'not json');
+        """)
+    }
+
+    func testPartsInTheirOwnTableAreRead() throws {
+        addPartTable()
+        let result = try OpencodeDatabaseParser().parse(database: url, since: nil)
+
+        XCTAssertEqual(result.skippedLines, 2, "the broken message and the broken part are counted")
+        let fromParts = result.events.filter { $0.id.hasPrefix("opencode:msg_5:") }
+        XCTAssertEqual(fromParts.map(\.id), ["opencode:msg_5:1", "opencode:msg_5:2", "opencode:msg_5:3"])
+        guard fromParts.count == 3 else { return }
+        XCTAssertEqual(fromParts[0].kind, .message)
+        XCTAssertEqual(fromParts[0].role, .assistant)
+        XCTAssertEqual(fromParts[0].preview, "Installing it.")
+        XCTAssertEqual(fromParts[1].command, "brew install --cask example-app")
+        XCTAssertEqual(fromParts[1].ts, Date(timeIntervalSince1970: 1_800_000_005.3))
+        XCTAssertEqual(fromParts[2].paths, ["/Users/demo/dev/aurora/README.md"])
+        XCTAssertTrue(fromParts.allSatisfy { $0.cwd == "/Users/demo/dev/aurora" && $0.sessionId == "ses_1" })
+
+        let tools = result.events.filter { $0.kind == .toolCall }.map(\.tool)
+        XCTAssertEqual(
+            tools,
+            ["shell", "edit", "grep", "read", "shell", "read"],
+            "inline parts are still read")
+    }
+
+    /// A turn that resumes long after its message was written adds parts with
+    /// new times; the watermark follows the part, not the message.
+    func testALatePartOfAnOldMessageIsRead() throws {
+        addPartTable(message: "msg_old", messageTime: 1_700_000_000_000)
+        let since = Date(timeIntervalSince1970: 1_800_000_008)
+        let events = try OpencodeDatabaseParser().parse(database: url, since: since).events
+        XCTAssertTrue(events.contains { $0.command == "brew install --cask example-app" })
+    }
+
+    func testWithOnlyThePartTableTheCallsStillCount() throws {
+        addPartTable()
+        alter("ALTER TABLE session_message RENAME TO session_message_v3")
+        let tools = try OpencodeDatabaseParser().parse(database: url, since: nil).events
+            .filter { $0.kind == .toolCall }
+        XCTAssertEqual(tools.map(\.tool), ["shell", "read"])
+    }
+
     func testADatabaseWithoutTheTablesYetIsEmpty() throws {
         alter("DROP TABLE session_v2; DROP TABLE session_message")
         XCTAssertTrue(try OpencodeDatabaseParser().parse(database: url, since: nil).events.isEmpty)

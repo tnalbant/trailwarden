@@ -8,11 +8,15 @@ import SQLite3
 ///
 /// - `session_v2(id, directory, title, time_created, tokens_input, tokens_output, …)`
 /// - `session_message(id, session_id, type, seq, time_created, time_updated, data)`
+/// - `session_part(message_id, session_id, ordinal, type, time_created, time_updated, data)`
 ///
-/// `data` is JSON. A `user` message carries `text`; an `assistant` message
-/// carries `content`, a list of parts — `text`, `reasoning`, and `tool` parts
-/// with `name` and `state.input` (`command`/`workdir` for the shell, `path` or
-/// `file_path` for reads and edits). Times are milliseconds since 1970.
+/// `data` is JSON. A `user` message carries `text`. In older releases an
+/// `assistant` message carried `content`, a list of parts — `text`,
+/// `reasoning`, and `tool` parts with `name` and `state.input`
+/// (`command`/`workdir` for the shell, `path` or `file_path` for reads and
+/// edits). In newer ones `content` is empty and each part is a `session_part` row
+/// whose `data` is the same JSON; both are read, so history from before and
+/// after the change is kept. Times are milliseconds since 1970.
 ///
 /// Only the tables needed for the audit trail are read; `credential`, `account`
 /// and the rest are never touched.
@@ -71,7 +75,16 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         let messageTable = try SQLiteTableShape(handle, table: "session_message")
         let readsSessions = sessionTable.has(["id"])
         let readsMessages = messageTable.has(["id", "session_id", "type", "time_created", "data"])
-        let tables = [(sessionTable, readsSessions), (messageTable, readsMessages)]
+        let partTable = try SQLiteTableShape(handle, table: "session_part")
+        let readsParts = partTable.has([
+            "message_id",
+            "session_id",
+            "ordinal",
+            "type",
+            "time_created",
+            "data"
+        ])
+        let tables = [(sessionTable, readsSessions), (messageTable, readsMessages), (partTable, readsParts)]
         guard try SQLiteTableShape.anythingToRead(tables, in: url) else {
             return ParseResult(events: [], skippedLines: 0)
         }
@@ -150,6 +163,42 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                     data: object))
             }
         }
+
+        // A part is updated while its tool runs, and a turn resumed long after
+        // its message was written adds parts with new times: the window follows
+        // the part's own update time, never its message's.
+        if readsParts {
+            let partUpdated = partTable.column("time_updated", or: "time_created")
+            try Self.query(
+                handle,
+                """
+                SELECT message_id, session_id, ordinal, time_created, data FROM session_part
+                WHERE \(partUpdated) >= ? AND type IN ('text', 'tool')
+                ORDER BY time_created, message_id, ordinal
+                """,
+                bind: cutoffMillis)
+            { row in
+                guard let messageID = row.text(0), let sessionID = row.text(1), let json = row.text(4)
+                else { return }
+                guard let data = json.data(using: .utf8),
+                      let part = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                else {
+                    skipped += 1
+                    return
+                }
+                let created = Date(timeIntervalSince1970: row.double(3) / 1000)
+                if let event = Self.event(
+                    part: part,
+                    index: Int(row.double(2)),
+                    messageID: messageID,
+                    sessionID: sessionID,
+                    at: created,
+                    cwd: sessions[sessionID])
+                {
+                    events.append(event)
+                }
+            }
+        }
         return ParseResult(events: events, skippedLines: skipped, titles: collector.titles)
     }
 
@@ -163,14 +212,50 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         cwd: String?,
         data: [String: Any]) -> [Event]
     {
+        if type == "user" {
+            guard let text = data["text"] as? String, !text.isEmpty else { return [] }
+            return [Event(
+                id: "opencode:\(messageID):0",
+                ts: ts,
+                agent: .opencode,
+                sessionId: sessionID,
+                kind: .message,
+                cwd: cwd,
+                preview: String(text.prefix(previewLimit)),
+                role: .user)]
+        }
+
+        // Newer opencode leaves this empty and keeps the parts in `session_part`.
+        let parts = data["content"] as? [[String: Any]] ?? []
+        return parts.enumerated().compactMap { index, part in
+            let partTime = (part["time"] as? [String: Any])?["start"] as? Double
+            return event(
+                part: part,
+                index: index,
+                messageID: messageID,
+                sessionID: sessionID,
+                at: partTime.map { Date(timeIntervalSince1970: $0 / 1000) } ?? ts,
+                cwd: cwd)
+        }
+    }
+
+    /// One part of an assistant turn, inline in `content` or a `session_part`
+    /// row. The id is the part's place in its message, so the same part read
+    /// either way is the same event.
+    static func event(
+        part: [String: Any],
+        index: Int,
+        messageID: String,
+        sessionID: String,
+        at time: Date,
+        cwd: String?) -> Event?
+    {
         func make(
-            _ index: Int,
             _ kind: EventKind,
             tool: String? = nil,
             command: String? = nil,
             paths: [String] = [],
             preview: String?,
-            at time: Date = ts,
             role: MessageRole? = nil,
             diff: String? = nil) -> Event
         {
@@ -189,35 +274,22 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                 diff: diff)
         }
 
-        if type == "user" {
-            guard let text = data["text"] as? String, !text.isEmpty else { return [] }
-            return [make(0, .message, preview: text, role: .user)]
+        switch part["type"] as? String {
+        case "text":
+            guard let text = part["text"] as? String, !text.isEmpty else { return nil }
+            return make(.message, preview: text, role: .assistant)
+        case "tool":
+            guard let name = part["name"] as? String else { return nil }
+            let input = (part["state"] as? [String: Any])?["input"] as? [String: Any] ?? [:]
+            let call = toolCall(name: name, input: input)
+            return make(
+                .toolCall, tool: name, command: call.command, paths: call.paths,
+                preview: call.preview,
+                diff: ["edit", "write"].contains(name)
+                    ? EditDiff.fromToolInput(input, path: call.paths.first) : nil)
+        default:
+            return nil
         }
-
-        var result: [Event] = []
-        let parts = data["content"] as? [[String: Any]] ?? []
-        for (index, part) in parts.enumerated() {
-            let partTime = (part["time"] as? [String: Any])?["start"] as? Double
-            let time = partTime.map { Date(timeIntervalSince1970: $0 / 1000) } ?? ts
-            switch part["type"] as? String {
-            case "text":
-                if let text = part["text"] as? String, !text.isEmpty {
-                    result.append(make(index, .message, preview: text, at: time, role: .assistant))
-                }
-            case "tool":
-                guard let name = part["name"] as? String else { continue }
-                let input = (part["state"] as? [String: Any])?["input"] as? [String: Any] ?? [:]
-                let call = toolCall(name: name, input: input)
-                result.append(make(
-                    index, .toolCall, tool: name, command: call.command, paths: call.paths,
-                    preview: call.preview, at: time,
-                    diff: ["edit", "write"].contains(name)
-                        ? EditDiff.fromToolInput(input, path: call.paths.first) : nil))
-            default:
-                continue
-            }
-        }
-        return result
     }
 
     /// What a tool call did, in the event's terms. Only the shell gets a
