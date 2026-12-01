@@ -106,6 +106,8 @@ public enum FindingExplanation {
             ["\(localizer.text(.explainWhat)): \(EventPresentation.ruleTitle(hit, localizer: localizer))"]
         // The rule's own name helps an assistant that knows the term.
         let rule = EventPresentation.technicalTitle(ruleId: hit.ruleId, localizer: localizer)
+        lines
+            .append("\(localizer.text(.explainFamily)): \(RuleFamily.of(ruleId: hit.ruleId).name(localizer))")
         lines.append("\(localizer.text(.explainRule)): \(rule) (\(hit.ruleId))")
         let message = hit.localizedMessage(localizer)
         if !message.isEmpty {

@@ -27,6 +27,7 @@ final class FindingExplanationTests: XCTestCase {
         XCTAssertTrue(lines[0].hasPrefix("Trailwarden warning · "), lines[0])
         XCTAssertTrue(lines[0].hasSuffix(" · Critical"), lines[0])
         XCTAssertTrue(lines.contains("What happened: A program was installed and opened"))
+        XCTAssertTrue(lines.contains("Kind: Installing and running programs"))
         XCTAssertTrue(lines.contains("Rule: Installed, then started (R35)"))
         XCTAssertTrue(lines
             .contains { $0.hasPrefix("Explanation: Software was installed for the whole machine") })

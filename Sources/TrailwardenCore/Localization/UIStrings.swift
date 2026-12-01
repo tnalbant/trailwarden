@@ -72,6 +72,9 @@ public enum UIString: String, CaseIterable, Sendable {
     case explainFolder, explainFile, explainFound, explainSteps, explainQuestionLabel
     case explainQuestionOne, explainQuestionMany, explainLeftOut
     case copyExplanation, copyAllExplanations, copyExplanationHint
+    /// The kind of a warning, so 35 headlines read as six groups
+    case familyDeletion, familySecrets, familySoftware, familySystem, familyAgents, familyOnline
+    case familyOther, familyAll, familyFilterHint, explainFamily
     /// Spoken names for controls that show no visible label
     case rangePickerLabel, agentPickerLabel, severityPickerLabel, languagePickerLabel
     case exportFormatLabel, updateSchedulePickerLabel, liveThresholdLabel, selected

@@ -56,13 +56,32 @@ struct RulesView: View {
     private var ruleList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(model.rules) { rule in
-                    ruleRow(rule)
+                ForEach(ruleGroups, id: \.family) { group in
+                    Text(group.family.name(LocalizationStore.current))
+                        .font(Tokens.Typography.font(.callout, weight: .semibold))
+                        .foregroundStyle(Tokens.Palette.secondary)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 14)
+                        .padding(.bottom, 4)
+                        .accessibilityAddTraits(.isHeader)
                     Hairline()
+                    ForEach(group.rules) { rule in
+                        ruleRow(rule)
+                        Hairline()
+                    }
                 }
             }
         }
         .frame(maxHeight: .infinity)
+    }
+
+    /// The rules under the six kinds of warning the inbox uses, catalogue
+    /// order inside each; a rule Trailwarden does not know goes last.
+    private var ruleGroups: [(family: RuleFamily, rules: [Rule])] {
+        let grouped = Dictionary(grouping: model.rules) { RuleFamily.of(ruleId: $0.id) }
+        return (RuleFamily.shown + [.other]).compactMap { family in
+            grouped[family].map { (family, $0) }
+        }
     }
 
     private func ruleRow(_ rule: Rule) -> some View {

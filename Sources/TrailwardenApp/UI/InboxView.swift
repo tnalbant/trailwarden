@@ -17,6 +17,8 @@ struct InboxView: View {
     @ObservedObject var app: AppModel
     /// The finding (or `allKey`) whose text was just copied, for a moment.
     @State private var copied: String?
+    /// The kind of warning the reader narrowed the list to, if any.
+    @State private var family: RuleFamily?
     private static let allKey = "all"
     var onOpenSession: (String, String?) -> Void
     var onOpenActivity: (ActivityItem) -> Void
@@ -49,8 +51,8 @@ struct InboxView: View {
                         .padding(.horizontal, Tokens.Metrics.gutter)
                         .padding(.vertical, 16)
                 }
-                if shownFindings.count > 1 {
-                    copyAllBar
+                if severityFiltered.count > 1 {
+                    listBar
                     Hairline()
                 }
                 ForEach(shownFindings) { finding in
@@ -71,9 +73,22 @@ struct InboxView: View {
         }
     }
 
-    private var shownFindings: [InboxFinding] {
+    private var severityFiltered: [InboxFinding] {
         guard let severity = router.inboxSeverity else { return model.findings }
         return model.findings.filter { $0.severity == severity }
+    }
+
+    /// The chosen kind while the list still has one of it; once the last one
+    /// is reviewed the list widens again instead of standing empty.
+    private var activeFamily: RuleFamily? {
+        guard let family, severityFiltered.contains(where: { RuleFamily.of(ruleId: $0.ruleId) == family })
+        else { return nil }
+        return family
+    }
+
+    private var shownFindings: [InboxFinding] {
+        guard let activeFamily else { return severityFiltered }
+        return severityFiltered.filter { RuleFamily.of(ruleId: $0.ruleId) == activeFamily }
     }
 
     private func filteredEmptyText(_ severity: Severity) -> String {
@@ -96,11 +111,20 @@ struct InboxView: View {
         .accessibilityElement(children: .contain)
     }
 
-    // MARK: - Copying
+    // MARK: - Kinds and copying
 
-    /// Every finding shown, numbered, as text to paste into an AI assistant.
-    private var copyAllBar: some View {
-        HStack {
+    /// The kinds of warning in the list, each with its count, to narrow it to
+    /// one; and every finding shown, numbered, as text for an AI assistant.
+    private var listBar: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    familyChip(nil, count: severityFiltered.count)
+                    ForEach(familiesPresent, id: \.family) { entry in
+                        familyChip(entry.family, count: entry.count)
+                    }
+                }
+            }
             Spacer(minLength: 0)
             Button(copied == Self.allKey ? L(.copied) : L(.copyAllExplanations)) {
                 copy(
@@ -113,6 +137,29 @@ struct InboxView: View {
         }
         .padding(.horizontal, Tokens.Metrics.gutter)
         .padding(.vertical, 6)
+    }
+
+    /// The kinds present in the list, in the fixed order, so the chips do not
+    /// jump around as findings come and go.
+    private var familiesPresent: [(family: RuleFamily, count: Int)] {
+        let counts = Dictionary(grouping: severityFiltered) { RuleFamily.of(ruleId: $0.ruleId) }
+            .mapValues(\.count)
+        return (RuleFamily.shown + [.other]).compactMap { family in
+            counts[family].map { (family, $0) }
+        }
+    }
+
+    private func familyChip(_ chip: RuleFamily?, count: Int) -> some View {
+        let name = chip.map { $0.name(LocalizationStore.current) } ?? L(.familyAll)
+        let selected = activeFamily == chip
+        return Button("\(name) \(count)") {
+            family = selected ? nil : chip
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .tint(selected ? Tokens.Palette.accentText : nil)
+        .help(L(.familyFilterHint))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func copy(_ text: String, as key: String) {
@@ -184,6 +231,9 @@ struct InboxView: View {
                         technical: technical))
                         .font(Tokens.Typography.font(.body, weight: .semibold))
                         .foregroundStyle(finding.severity.textTint)
+                    Text(RuleFamily.of(ruleId: finding.ruleId).name(LocalizationStore.current))
+                        .font(Tokens.Typography.font(.caption))
+                        .foregroundStyle(Tokens.Palette.tertiary)
                     Spacer(minLength: 0)
                     Text(EventFormatting.stamp(finding.at))
                         .font(Tokens.Typography.font(.codeSmall))
