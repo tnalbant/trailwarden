@@ -108,7 +108,8 @@ final class StoreLockingTests: XCTestCase {
             Event(id: "o1", ts: ts, agent: .opencode, sessionId: "s1", kind: .message, preview: "hi"),
             Event(id: "c1", ts: ts, agent: .claudeCode, sessionId: "s2", kind: .message, preview: "hi")
         ])
-        _ = try store.prepareRowStatement("DELETE FROM meta WHERE key = 'reread.opencode-parts-0.9'").step()
+        _ = try store
+            .prepareRowStatement("DELETE FROM meta WHERE key = '\(EventStore.opencodePartsRereadKey)'").step()
         XCTAssertTrue(EventStore.needsUpgrade(at: url))
 
         let reopened = try EventStore(url: url)

@@ -32,7 +32,7 @@ public enum RuleFamily: String, CaseIterable, Sendable {
         // Administrator rights, permissions, system folders, Mac protections.
         .system: ["R3", "R6", "R8", "R9", "R14", "R21", "R22"],
         // An agent loosening its own leash, or hiding what it did.
-        .agents: ["R15", "R16", "R17", "R26", "R30"],
+        .agents: ["R15", "R16", "R17", "R26", "R30", "R36"],
         // Changes other people see: GitHub, packages, pipelines, cloud.
         .online: ["R5", "R18", "R19", "R20", "R25"]
     ]

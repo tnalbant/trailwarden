@@ -87,7 +87,8 @@ extension EventStore {
     /// indexes read before the parser knew that table hold only the prompts
     /// since the change. The opencode database is read in full once, past its
     /// watermark; ids are stable, so rows already stored are replaced, not doubled.
-    static let opencodePartsRereadKey = "reread.opencode-parts-0.9"
+    /// Renamed once: the second read also picks up the app's "continue" notes (R36).
+    static let opencodePartsRereadKey = "reread.opencode-continue-0.9"
 
     func needsOpencodePartsReread() throws -> Bool {
         try metaValue(Self.opencodePartsRereadKey) == nil

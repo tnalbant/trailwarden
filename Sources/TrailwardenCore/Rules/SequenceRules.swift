@@ -31,8 +31,12 @@ import Foundation
 ///   (`google-chrome` and "Google Chrome"). Opening another app after an
 ///   install is everyday work and is not a hit. The hit goes on the launch,
 ///   once per install.
+/// - R36: the agent's app told it to continue hours after the reader last
+///   wrote, or after the reader dismissed its question (`AutoContinue`), and it
+///   ran something. The hit goes on the first tool call after that continue,
+///   once; a message from the reader in between ends it.
 public enum SequenceRules {
-    public static let ids = ["R31", "R32", "R33", "R35"]
+    public static let ids = ["R31", "R32", "R33", "R35", AutoContinue.ruleID]
     /// The sequence rules that never notify live.
     public static let quietIDs: Set<String> = ["R31", "R32", "R33"]
 
@@ -73,10 +77,22 @@ public enum SequenceRules {
         var moves: [String: [Date]] = [:]
         var seenPaths = Set<String>()
         var installs: [(name: String, ts: Date)] = []
+        var unwatched: AutoContinue.Mark?
 
         for event in ordered {
             let facts = SequenceFacts(event, seen: &seenPaths, context: context)
             let ts = event.ts
+
+            if event.kind == .message, event.role == .user {
+                unwatched = nil
+            } else if let mark = AutoContinue.mark(of: event) {
+                unwatched = mark.startsUnwatchedWork ? mark : nil
+            } else if event.kind == .toolCall, let mark = unwatched {
+                let message = mark == .afterDismissal
+                    ? AutoContinue.afterDismissalMessage : AutoContinue.unattendedMessage
+                found.append((event, hit(AutoContinue.ruleID, message)))
+                unwatched = nil
+            }
 
             if facts.talksToRemoteHost {
                 secretReads.removeAll { ts.timeIntervalSince($0) > secretWindow }

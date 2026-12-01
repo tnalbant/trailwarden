@@ -19,7 +19,7 @@ final class RuleHeadlineTests: XCTestCase {
 
     func testEveryRuleHasAHeadlineInEveryLanguage() throws {
         let ids = try everyRuleID()
-        XCTAssertEqual(Set(ids).count, 35)
+        XCTAssertEqual(Set(ids).count, 36)
         for id in ids {
             for language in languages {
                 let headline = RuleHeadline.text(forRule: id, language: language) ?? ""

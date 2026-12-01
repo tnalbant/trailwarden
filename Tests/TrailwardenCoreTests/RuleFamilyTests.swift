@@ -14,7 +14,7 @@ final class RuleFamilyTests: XCTestCase {
 
     func testEveryRuleBelongsToExactlyOneShownFamily() throws {
         let ids = try everyRuleID()
-        XCTAssertEqual(Set(ids).count, 35)
+        XCTAssertEqual(Set(ids).count, 36)
         for id in ids {
             XCTAssertNotEqual(RuleFamily.of(ruleId: id), .other, "\(id) has no family")
         }

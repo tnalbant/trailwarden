@@ -30,6 +30,9 @@ public enum EventKind: String, Codable, Sendable, CaseIterable {
 public enum MessageRole: String, Codable, Sendable {
     case user
     case assistant
+    /// Written into the conversation by the agent's own app, not by the reader
+    /// or the model: OpenCode's "the server restarted, continue" (`AutoContinue`).
+    case harness
 }
 
 /// How much attention a rule hit deserves.

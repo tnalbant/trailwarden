@@ -206,6 +206,7 @@ extension UITranslations {
         .familyAll: "Alle",
         .familyFilterHint: "Nur Warnungen dieser Art zeigen",
         .explainFamily: "Art",
+        .continuedAfterDismissal: "Der Agent hat dir eine Frage gestellt und du hast sie geschlossen; später hat seine App ihn trotzdem weitermachen lassen, und er hat unbeobachtet Befehle ausgeführt",
         .languageSection: "Sprache",
         .languageSystem: "System",
         .languageHint: "Sprache der Oberfläche. Änderungen gelten sofort.",

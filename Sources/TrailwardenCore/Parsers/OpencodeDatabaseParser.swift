@@ -139,7 +139,7 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                 handle,
                 """
                 SELECT id, session_id, type, time_created, data FROM session_message
-                WHERE time_created >= ? AND type IN ('user', 'assistant')
+                WHERE time_created >= ? AND type IN ('user', 'assistant', 'synthetic')
                 ORDER BY \(order)
                 """,
                 bind: cutoffMillis)
@@ -154,6 +154,17 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                     return
                 }
                 let ts = Date(timeIntervalSince1970: row.double(3) / 1000)
+                if type == "synthetic" {
+                    // Only the app's "continue" notes; background results and
+                    // subagent reports are the agent's own work, read as parts.
+                    if let note = try? Self.continueEvent(
+                        handle, messageID: messageID, sessionID: sessionID, at: row.double(3),
+                        cwd: sessions[sessionID], data: object, readsParts: readsParts)
+                    {
+                        events.append(note)
+                    }
+                    return
+                }
                 if type == "user" {
                     collector.firstMessage(object["text"] as? String, session: sessionID)
                 }
@@ -233,6 +244,73 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
             }
             events.append(event)
         }
+    }
+
+    /// The app's "continue" note as a `.harness` message, marked by how long
+    /// the reader had been away and whether the agent's last question before
+    /// it was dismissed (`AutoContinue`).
+    private static func continueEvent(
+        _ handle: OpaquePointer,
+        messageID: String,
+        sessionID: String,
+        at millis: Double,
+        cwd: String?,
+        data: [String: Any],
+        readsParts: Bool) throws -> Event?
+    {
+        guard let text = data["text"] as? String, AutoContinue.isContinueText(text) else { return nil }
+        var lastUser: Double?
+        try query(
+            handle,
+            """
+            SELECT max(time_created) FROM session_message
+            WHERE session_id = ? AND type = 'user' AND time_created < ?
+            """,
+            binds: [.text(sessionID), .double(millis)])
+        { row in
+            lastUser = row.text(0) == nil ? nil : row.double(0)
+        }
+        var dismissed = false
+        if readsParts {
+            // The agent's last question since the reader last wrote.
+            try query(
+                handle,
+                """
+                SELECT data FROM session_part
+                WHERE session_id = ? AND type = 'tool' AND time_created > ? AND time_created < ?
+                  AND data LIKE '%"question"%'
+                ORDER BY time_created DESC
+                """,
+                binds: [.text(sessionID), .double(lastUser ?? 0), .double(millis)])
+            { row in
+                guard !dismissed, let json = row.text(0)?.data(using: .utf8),
+                      let part = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+                      part["name"] as? String == "question"
+                else { return }
+                dismissed = Self.wasDismissed(part)
+            }
+        }
+        let mark = AutoContinue.mark(gap: lastUser.map { (millis - $0) / 1000 }, dismissed: dismissed)
+        return Event(
+            id: "opencode:\(messageID):0",
+            ts: Date(timeIntervalSince1970: millis / 1000),
+            agent: .opencode,
+            sessionId: sessionID,
+            kind: .message,
+            cwd: cwd,
+            tool: mark.rawValue,
+            preview: String(text.prefix(previewLimit)),
+            role: .harness)
+    }
+
+    /// A question tool part the reader closed without answering, or declined.
+    static func wasDismissed(_ part: [String: Any]) -> Bool {
+        let state = part["state"] as? [String: Any] ?? [:]
+        guard state["status"] as? String == "error" else { return false }
+        let error = state["error"]
+        let message = (error as? [String: Any])?["message"] as? String ?? error as? String ?? ""
+        return message.localizedCaseInsensitiveContains("dismissed")
+            || message.localizedCaseInsensitiveContains("rejected")
     }
 
     /// A gap when most of the latest turns that called tools show no call.
@@ -406,6 +484,35 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         // A busy database also ends the loop; half a result is not a result.
         guard status == SQLITE_DONE else {
             throw TranscriptError.unreadable(sqlite3_errmsg(handle).map { String(cString: $0) } ?? "step")
+        }
+    }
+
+    private enum Bind {
+        case text(String)
+        case double(Double)
+    }
+
+    private static func query(
+        _ handle: OpaquePointer,
+        _ sql: String,
+        binds: [Bind],
+        row: (Row) -> Void) throws
+    {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
+            throw TranscriptError.unreadable(sqlite3_errmsg(handle).map { String(cString: $0) } ?? "sql")
+        }
+        defer { sqlite3_finalize(statement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        for (offset, value) in binds.enumerated() {
+            let index = Int32(offset + 1)
+            switch value {
+            case let .text(text): sqlite3_bind_text(statement, index, text, -1, transient)
+            case let .double(number): sqlite3_bind_double(statement, index, number)
+            }
+        }
+        while sqlite3_step(statement) == SQLITE_ROW {
+            row(Row(statement: statement))
         }
     }
 

@@ -109,6 +109,32 @@ extension RuleLocalization {
                 title: "Installé, puis lancé",
                 message: "Un logiciel a été installé pour toute la machine et une app du même nom a été lancée dans la demi-heure",
                 consequence: "A lancé un programme tout juste installé sur ce Mac")
+        ],
+        "R36": [
+            .english: RuleText(
+                title: "Continued without you",
+                message: "The agent's app told it to continue hours after you last wrote, and it ran commands with nobody watching",
+                consequence: "Worked on this Mac while you were away"),
+            .turkish: RuleText(
+                title: "Sen yokken devam etti",
+                message: "Ajanın uygulaması, sen en son yazdıktan saatler sonra ona devam etmesini söyledi; ajan kimse bakmazken komut çalıştırdı",
+                consequence: "Sen yokken bu Mac'te çalıştı"),
+            .german: RuleText(
+                title: "Ohne dich weitergemacht",
+                message: "Die App des Agenten hat ihn Stunden nach deiner letzten Nachricht weitermachen lassen, und er hat unbeobachtet Befehle ausgeführt",
+                consequence: "Hat auf diesem Mac gearbeitet, während du weg warst"),
+            .spanish: RuleText(
+                title: "Siguió sin ti",
+                message: "La app del agente le dijo que siguiera horas después de tu último mensaje, y ejecutó comandos sin que nadie mirara",
+                consequence: "Trabajó en este Mac mientras no estabas"),
+            .italian: RuleText(
+                title: "Ha continuato senza di te",
+                message: "L'app dell'agente gli ha detto di continuare ore dopo il tuo ultimo messaggio, e ha eseguito comandi senza che nessuno guardasse",
+                consequence: "Ha lavorato su questo Mac mentre non c'eri"),
+            .french: RuleText(
+                title: "A continué sans toi",
+                message: "L'app de l'agent lui a dit de continuer des heures après ton dernier message, et il a lancé des commandes sans que personne ne regarde",
+                consequence: "A travaillé sur ce Mac pendant ton absence")
         ]
     ]
 }

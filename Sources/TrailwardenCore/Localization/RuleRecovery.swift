@@ -184,7 +184,8 @@ public enum RuleRecovery {
         "R32": [.gitStatus, .snapshots, .backup, .reviewRan],
         "R33": [.reviewRan, .gitStatus, .snapshots],
         "R34": [.removeInstalled, .reviewRan],
-        "R35": [.removeInstalled, .reviewRan, .stopRemote]
+        "R35": [.removeInstalled, .reviewRan, .stopRemote],
+        "R36": [.reviewRan, .removeInstalled, .stopRemote]
     ]
 }
 

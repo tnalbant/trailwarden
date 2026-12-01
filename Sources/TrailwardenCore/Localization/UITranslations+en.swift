@@ -205,6 +205,7 @@ public extension UITranslations {
         .familyAll: "All",
         .familyFilterHint: "Show only this kind of warning",
         .explainFamily: "Kind",
+        .continuedAfterDismissal: "The agent asked you a question and you dismissed it; later its app told it to continue anyway, and it ran commands with nobody watching",
         .languageSection: "Language",
         .languageSystem: "System",
         .languageHint: "Interface language. A change applies immediately.",

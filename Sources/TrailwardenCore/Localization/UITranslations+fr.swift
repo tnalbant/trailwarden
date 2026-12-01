@@ -206,6 +206,7 @@ extension UITranslations {
         .familyAll: "Tous",
         .familyFilterHint: "N'afficher que ce type d'alerte",
         .explainFamily: "Type",
+        .continuedAfterDismissal: "L'agent t'a posé une question et tu l'as fermée ; ensuite son app lui a dit de continuer quand même, et il a lancé des commandes sans que personne ne regarde",
         .languageSection: "Langue",
         .languageSystem: "Système",
         .languageHint: "Langue de l'interface. Le changement s'applique aussitôt.",

@@ -299,6 +299,14 @@ public enum RuleHeadline {
             .spanish: "Se instaló un programa y se abrió",
             .italian: "Programma installato e subito aperto",
             .french: "Programme installé puis ouvert"
+        ],
+        "R36": [
+            .english: "The agent carried on without you",
+            .turkish: "Ajan sen yazmadan işe devam etti",
+            .german: "Der Agent hat ohne dich weitergemacht",
+            .spanish: "El agente siguió trabajando sin ti",
+            .italian: "L'agente ha continuato senza di te",
+            .french: "L'agent a continué sans toi"
         ]
     ]
 }

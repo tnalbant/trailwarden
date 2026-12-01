@@ -321,7 +321,11 @@ public extension RiskHit {
     /// A stored hit keeps the message it was annotated with (the rules file's
     /// own text); what a reader sees follows the interface language.
     func localizedMessage(_ localizer: Localizer) -> String {
-        RuleLocalization.text(forRule: ruleId, language: localizer.language)?.message ?? message
+        // R36 says which kind of continue it followed; the rest have one message.
+        if ruleId == AutoContinue.ruleID, message == AutoContinue.afterDismissalMessage {
+            return localizer.text(.continuedAfterDismissal)
+        }
+        return RuleLocalization.text(forRule: ruleId, language: localizer.language)?.message ?? message
     }
 
     /// The plain "what happens" sentence; falls back to the rule's title.
@@ -332,6 +336,6 @@ public extension RiskHit {
 
     /// The command line, the MCP server and exports speak English.
     var englishMessage: String {
-        RuleLocalization.text(forRule: ruleId, language: .english)?.message ?? message
+        localizedMessage(Localizer(language: .english))
     }
 }

@@ -30,7 +30,7 @@ public extension RuleEngine {
     }
 
     /// The sequence pass of a scan: `events` (one scan's batch) judged together with
-    /// the same sessions' stored events of the last ten minutes before them, so a
+    /// the same sessions' stored events of the last half hour before them, so a
     /// sequence a new event completes is found even when the pass only sees the new
     /// tail of a session. Only the batch comes back; the stored events are context.
     /// The hit sits on the completing event and ids are stable, so a rescan of the
@@ -50,7 +50,9 @@ public extension RuleEngine {
                 until: first,
                 sessionIDs: [session],
                 includeRawJSON: false)
-            query.excludedKinds = Set(EventKind.allCases).subtracting([.toolCall, .fileChange])
+            // Messages too: a continue from the agent's app (R36) and the reader's
+            // own message that ends it.
+            query.excludedKinds = Set(EventKind.allCases).subtracting([.toolCall, .fileChange, .message])
             earlier += try store.events(matching: query).filter { !batchIDs.contains($0.id) }
         }
         let judged = applySequences(to: earlier + events, context: context)

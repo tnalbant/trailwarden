@@ -75,6 +75,9 @@ public enum UIString: String, CaseIterable, Sendable {
     /// The kind of a warning, so 35 headlines read as six groups
     case familyDeletion, familySecrets, familySoftware, familySystem, familyAgents, familyOnline
     case familyOther, familyAll, familyFilterHint, explainFamily
+    /// R36's message when the agent was told to continue after the reader
+    /// dismissed its question
+    case continuedAfterDismissal
     /// Spoken names for controls that show no visible label
     case rangePickerLabel, agentPickerLabel, severityPickerLabel, languagePickerLabel
     case exportFormatLabel, updateSchedulePickerLabel, liveThresholdLabel, selected

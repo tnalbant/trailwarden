@@ -292,4 +292,70 @@ final class OpencodeDatabaseParserTests: XCTestCase {
         let gaps = try OpencodeDatabaseParser().parse(database: url, since: nil).gaps
         XCTAssertEqual(gaps.first?.unread, OpencodeDatabaseParser.recentTurns)
     }
+
+    // MARK: - The app's "continue" notes (R36)
+
+    /// The reader's message is at 1_800_000_001_000 (msg_1).
+    private func addContinue(
+        at millis: Int,
+        text: String = "The server restarted while you were working. "
+            + "Continue from where you left off without repeating completed work.")
+    {
+        let data = #"{"metadata":{"notice":"restart"},"text":"\#(text)"}"#
+        alter(
+            "INSERT INTO session_message VALUES ('msg_c', 'ses_1', 'synthetic', 50, \(millis), \(millis), '\(data)')")
+    }
+
+    private func continueEvent() throws -> Event? {
+        try OpencodeDatabaseParser().parse(database: url, since: nil).events.first { $0.role == .harness }
+    }
+
+    func testAContinueHoursAfterTheReaderIsUnattended() throws {
+        addContinue(at: 1_800_000_001_000 + 3 * 3_600_000)
+        let note = try XCTUnwrap(continueEvent())
+        XCTAssertEqual(note.id, "opencode:msg_c:0")
+        XCTAssertEqual(note.kind, .message)
+        XCTAssertEqual(note.tool, AutoContinue.Mark.unattended.rawValue)
+        XCTAssertTrue(note.preview?.hasPrefix("The server restarted") ?? false)
+    }
+
+    func testAContinueMinutesAfterTheReaderIsAttended() throws {
+        addContinue(
+            at: 1_800_000_001_000 + 5 * 60000,
+            text: "The previous response was interrupted. Continue from where you left off.")
+        XCTAssertEqual(try continueEvent()?.tool, AutoContinue.Mark.attended.rawValue)
+    }
+
+    /// The incident: the agent asked whether to install, the reader closed the
+    /// question, and a day later the app said "continue".
+    func testAContinueAfterADismissedQuestionSaysSo() throws {
+        addPartTable()
+        alter("""
+        INSERT INTO session_part VALUES ('msg_5', 'ses_1', 5, 'tool', 'q1', 1800000006000, 1800000006000,
+          '{"type":"tool","id":"q1","name":"question","state":{"status":"error",
+            "input":{"questions":[{"question":"Shall I install it?"}]},
+            "error":{"type":"aborted","message":"The user dismissed this question"}}}');
+        """)
+        addContinue(at: 1_800_000_001_000 + 25 * 3_600_000)
+        XCTAssertEqual(try continueEvent()?.tool, AutoContinue.Mark.afterDismissal.rawValue)
+    }
+
+    func testAnAnsweredQuestionIsNoDismissal() {
+        let answered: [String: Any] = ["name": "question", "state": ["status": "completed"]]
+        let declined: [String: Any] = [
+            "name": "question",
+            "state": ["status": "error", "error": "Rejected by user"]
+        ]
+        XCTAssertFalse(OpencodeDatabaseParser.wasDismissed(answered))
+        XCTAssertTrue(OpencodeDatabaseParser.wasDismissed(declined))
+    }
+
+    /// Background results and subagent reports are the agent's own work.
+    func testOtherSyntheticMessagesAreNotRead() throws {
+        alter("""
+        INSERT INTO session_message VALUES ('msg_b', 'ses_1', 'synthetic', 51, 1800090000000, 1800090000000,
+          '{"metadata":{"source":"shell"},"text":"<background-result kind=\\"shell\\">done</background-result>"}')
+        """)
+        XCTAssertNil(try continueEvent())
+    }
 }

@@ -206,6 +206,7 @@ extension UITranslations {
         .familyAll: "Tümü",
         .familyFilterHint: "Yalnız bu türdeki uyarıları göster",
         .explainFamily: "Tür",
+        .continuedAfterDismissal: "Ajan sana bir soru sordu ve sen soruyu kapattın; sonra uygulaması ona yine de devam etmesini söyledi ve ajan kimse bakmazken komut çalıştırdı",
         .languageSection: "Dil",
         .languageSystem: "Sistem",
         .languageHint: "Arayüz dili. Değişiklik hemen uygulanır.",
