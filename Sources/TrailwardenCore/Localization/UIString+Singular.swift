@@ -40,6 +40,7 @@ public extension UIString {
         case .countOwnPrices: .countOwnPricesOne
         case .countRecords: .countRecordsOne
         case .fromModels: .fromModelsOne
+        case .liveCount: .liveCountOne
         default: nil
         }
     }

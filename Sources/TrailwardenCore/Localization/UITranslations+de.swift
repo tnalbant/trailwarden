@@ -74,7 +74,7 @@ extension UITranslations {
         .groupYesterday: "Gestern",
         .groupThisWeek: "Diese Woche",
         .groupOlder: "Älter",
-        .liveCount: "%d aktiv",
+        .liveCount: "%d Sitzungen laufen",
         .liveTooltip: "Diese Sitzung hat in den letzten zwei Minuten geschrieben – der Agent läuft womöglich noch",
         .eventsRatio: "%d / %@",
 
@@ -517,6 +517,11 @@ extension UITranslations {
         .countRecords: "%d Einträge",
         .countRecordsOne: "1 Eintrag",
         .fromModels: "aus %d Modellen",
-        .fromModelsOne: "aus 1 Modell"
+        .fromModelsOne: "aus 1 Modell",
+        .liveCountOne: "1 Sitzung läuft",
+        .liveCountHint: "Agent-Sitzungen, die in den letzten zwei Minuten geschrieben haben. Klicken, um sie zu sehen.",
+        .updateInlineUpToDate: "Aktuell",
+        .updateInlineAvailable: "%@ ist da",
+        .updateInlineFailed: "Prüfung fehlgeschlagen"
     ]
 }

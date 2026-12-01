@@ -178,6 +178,8 @@ public enum UIString: String, CaseIterable, Sendable {
     case countSessions, countSessionsOne, countProjects, countProjectsOne, countToolCalls, countToolCallsOne
     case countModels, countModelsOne, countOwnPrices, countOwnPricesOne, countRecords, countRecordsOne
     case fromModels, fromModelsOne
+    // Menu bar panel: running sessions and the update check's inline result
+    case liveCountOne, liveCountHint, updateInlineUpToDate, updateInlineAvailable, updateInlineFailed
 }
 
 public enum UITranslations {}

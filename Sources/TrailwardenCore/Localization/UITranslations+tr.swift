@@ -74,7 +74,7 @@ extension UITranslations {
         .groupYesterday: "Dün",
         .groupThisWeek: "Bu hafta",
         .groupOlder: "Daha eski",
-        .liveCount: "%d canlı",
+        .liveCount: "%d oturum çalışıyor",
         .liveTooltip: "Bu oturum son 2 dakikada yazdı — ajan hâlâ çalışıyor olabilir",
         .eventsRatio: "%d / %@",
 
@@ -517,6 +517,11 @@ extension UITranslations {
         .countRecords: "%d kayıt",
         .countRecordsOne: "1 kayıt",
         .fromModels: "(%d model)",
-        .fromModelsOne: "(1 model)"
+        .fromModelsOne: "(1 model)",
+        .liveCountOne: "1 oturum çalışıyor",
+        .liveCountHint: "Son 2 dakikada yazan ajan oturumları. Görmek için tıkla.",
+        .updateInlineUpToDate: "Güncelsin",
+        .updateInlineAvailable: "%@ çıktı",
+        .updateInlineFailed: "Denetlenemedi"
     ]
 }

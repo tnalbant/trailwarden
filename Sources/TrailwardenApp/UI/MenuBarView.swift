@@ -26,9 +26,9 @@ struct MenuBarView: View {
     /// The places menu unfolds inside the panel: a `Menu` renders as an
     /// unsupported control inside a menu bar window.
     @State private var showsDestinations = false
-    /// "Up to date" is shown only for a check started in this panel session;
-    /// an old result is not news.
-    @State private var showsUpToDate = false
+    /// "Up to date" and "could not check" are shown only for a check started
+    /// in this panel session; an old result is not news.
+    @State var checkedHere = false
 
     init(model: AppModel, updates: UpdateChecker, router: DashboardRouter, loginItem: LoginItem) {
         self.model = model
@@ -40,6 +40,10 @@ struct MenuBarView: View {
             // Screenshots need the unfolded list without a hand on the mouse.
             if ProcessInfo.processInfo.environment["TRAILWARDEN_PANEL_MORE"] == "1" {
                 _showsDestinations = State(initialValue: true)
+            }
+            // A snapshot after TRAILWARDEN_CHECK_UPDATES shows the row's answer.
+            if ProcessInfo.processInfo.environment["TRAILWARDEN_CHECK_UPDATES"] == "1" {
+                _checkedHere = State(initialValue: true)
             }
         #endif
     }
@@ -155,47 +159,6 @@ struct MenuBarView: View {
         .padding(.bottom, 4)
     }
 
-    /// The bar appears only when there is something to say: an update, a
-    /// failure, a check in progress, or a check the reader just started.
-    private var updateBarVisible: Bool {
-        switch updates.state {
-        case .idle:
-            false
-        case .upToDate:
-            showsUpToDate
-        case .checking, .available, .failed:
-            true
-        }
-    }
-
-    /// The result of the check on the row under the title; the version number
-    /// and the check itself live in the places list.
-    private var updateBar: some View {
-        HStack(spacing: 6) {
-            if let line = updateLine {
-                Image(systemName: line.icon)
-                    .font(.system(size: 9))
-                    .foregroundStyle(line.tint)
-                Text(line.text)
-                    .font(Tokens.Typography.font(.caption, weight: line.weight))
-                    .foregroundStyle(line.tint)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                if let link = line.link {
-                    Button(L(.releaseNotes)) {
-                        NSWorkspace.shared.open(link)
-                    }
-                    .buttonStyle(.plain)
-                    .font(Tokens.Typography.font(.caption, weight: .medium))
-                    .foregroundStyle(Tokens.Palette.accentText)
-                }
-            }
-            Spacer(minLength: 2)
-        }
-        .padding(.horizontal, Tokens.Metrics.gutter)
-        .padding(.bottom, 9)
-    }
-
     // MARK: - Status
 
     /// One sentence about today's risk, not a count without a subject: the
@@ -275,6 +238,9 @@ struct MenuBarView: View {
                     .font(Tokens.Typography.font(.caption))
                     .foregroundStyle(Tokens.Palette.tertiary)
             }
+            if !model.liveSessions.isEmpty {
+                liveSessionsButton
+            }
         }
         .padding(.horizontal, Tokens.Metrics.gutter)
         .padding(.vertical, 11)
@@ -320,6 +286,7 @@ struct MenuBarView: View {
                     Text(item.label)
                         .font(Tokens.Typography.font(.codeSmall, weight: .medium))
                         .foregroundStyle(item.isMessage ? Tokens.Palette.secondary : Tokens.Palette.ink)
+                        .lineLimit(1)
                 }
                 Text(item.summary(LocalizationStore.current))
                     .font(Tokens.Typography.font(.caption))
@@ -350,42 +317,6 @@ struct MenuBarView: View {
         }
         .buttonStyle(.plain)
         .help(item.ruleLine(LocalizationStore.current) ?? item.summary(LocalizationStore.current))
-    }
-
-    // MARK: - Updates
-
-    /// The result of the one network call the reader can start. It lives in the
-    /// panel rather than in a modal: a version number does not deserve an alert.
-    private struct UpdateLine {
-        let icon: String
-        let text: String
-        let tint: Color
-        let weight: Font.Weight
-        let link: URL?
-    }
-
-    private var updateLine: UpdateLine? {
-        switch updates.state {
-        case .idle:
-            return nil
-        case .checking:
-            return UpdateLine(
-                icon: "arrow.triangle.2.circlepath", text: L(.checkingUpdates),
-                tint: Tokens.Palette.secondary, weight: .regular, link: nil)
-        case .upToDate:
-            return UpdateLine(
-                icon: "checkmark.seal", text: L(.upToDate),
-                tint: Tokens.Palette.secondary, weight: .regular, link: nil)
-        case let .available(feed):
-            let text = Lf(.updateAvailable, [feed.version])
-            return UpdateLine(
-                icon: "arrow.down.circle", text: feed.notes.map { "\(text) — \($0)" } ?? text,
-                tint: Tokens.Palette.accentText, weight: .medium, link: feed.url)
-        case .failed:
-            return UpdateLine(
-                icon: "exclamationmark.triangle", text: L(.updateCheckFailed),
-                tint: Tokens.Palette.secondary, weight: .regular, link: nil)
-        }
     }
 
     // MARK: - Search
@@ -445,25 +376,46 @@ struct MenuBarView: View {
 
             Spacer(minLength: 4)
 
-            if !model.liveSessions.isEmpty {
-                Text(Lf(.liveCount, [model.liveSessions.count]))
-                    .font(Tokens.Typography.font(.codeSmall, weight: .medium))
-                    .foregroundStyle(Tokens.Palette.accentText)
-            }
-
             overflowButton
         }
         .padding(.horizontal, Tokens.Metrics.gutter)
         .padding(.vertical, 10)
     }
 
+    /// Sessions that wrote in the last two minutes. "3 live" in the footer did
+    /// not say what was counted, clicking it did nothing, and a full phrase did
+    /// not fit there in French; it is a line of its own now and opens Sessions.
+    private var liveSessionsButton: some View {
+        Button {
+            openMain(.sessions)
+        } label: {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(Tokens.Palette.accent)
+                    .frame(width: 5, height: 5)
+                Text(Lf(.liveCount, [model.liveSessions.count]))
+                    .font(Tokens.Typography.font(.caption))
+                    .foregroundStyle(Tokens.Palette.secondary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(Tokens.Palette.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(L(.liveCountHint))
+    }
+
     /// The places rather than the actions: the panel keeps two buttons and one
     /// toggle, instead of a row of nine controls that each squeezed the next.
+    /// Open, it shows an up arrow: it folds the list away. An "x" read as
+    /// "quit the app".
     private var overflowButton: some View {
         Button {
             showsDestinations.toggle()
         } label: {
-            Image(systemName: showsDestinations ? "xmark" : "ellipsis")
+            Image(systemName: showsDestinations ? "chevron.up" : "ellipsis")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Tokens.Palette.secondary)
                 .frame(width: 22, height: 18)
@@ -486,15 +438,7 @@ struct MenuBarView: View {
             destinationRow(L(.windowSettings), tab: .settings)
             Divider()
                 .padding(.vertical, 4)
-            Button {
-                showsDestinations = false
-                showsUpToDate = true
-                Task { await updates.check() }
-            } label: {
-                destinationLabel(L(.checkUpdates))
-            }
-            .buttonStyle(.plain)
-            .disabled(updates.state == .checking)
+            updateRow
             Text("v\(TrailwardenVersion.installed)")
                 .font(Tokens.Typography.font(.codeSmall))
                 .foregroundStyle(Tokens.Palette.tertiary)
