@@ -316,8 +316,7 @@ struct MainWindowView: View {
             .sheet(item: $allowRequest) { request in
                 AllowSheet(
                     request: request,
-                    ruleTitle: model.rules.first { $0.id == request.hit.ruleId }?
-                        .localizedTitle(LocalizationStore.current) ?? request.hit.ruleId,
+                    ruleTitle: EventPresentation.ruleTitle(request.hit, localizer: LocalizationStore.current),
                     onAllow: { allowance in
                         allowRequest = nil
                         Task {

@@ -68,7 +68,7 @@ public enum UIString: String, CaseIterable, Sendable {
     case technicalDetailsToggle, technicalDetailsHint, ruleExamplesMatch, ruleExamplesIgnore
     case outsideProject, genericError, coverageGap, toolCallStall
     /// "Copy with explanation": a warning as text for an AI assistant
-    case explainTitleOne, explainTitleMany, explainWhat, explainWhy, explainResult, explainAgent
+    case explainTitleOne, explainTitleMany, explainWhat, explainRule, explainWhy, explainResult, explainAgent
     case explainFolder, explainFile, explainFound, explainSteps, explainQuestionLabel
     case explainQuestionOne, explainQuestionMany, explainLeftOut
     case copyExplanation, copyAllExplanations, copyExplanationHint

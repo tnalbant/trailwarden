@@ -100,9 +100,12 @@ public struct LiveAlert: Sendable, Equatable {
             .sorted { $0.severity == $1.severity ? $0.ruleId < $1.ruleId : $0.severity > $1.severity }
             .map { FindingKey.event(event.id, rule: $0.ruleId) }
             .filter { seen.insert($0).inserted }
-        let consequence = worst.map { $0.localizedConsequence(localizer) } ?? ""
-        title = "\(event.agent.displayName) · \(consequence)"
-        subtitle = ActivityDigest.project(from: event.cwd) ?? ""
+        // The title says what happened in plain words; who did it and where
+        // goes under it, the command last.
+        title = worst.map { EventPresentation.ruleTitle($0, localizer: localizer) } ?? event.agent.displayName
+        subtitle = [event.agent.displayName, ActivityDigest.project(from: event.cwd)]
+            .compactMap(\.self)
+            .joined(separator: " · ")
         var what = event.command ?? event.paths.first ?? event.preview ?? ""
         what = what.replacingOccurrences(of: "\n", with: " ⏎ ")
         if what.count > 140 {

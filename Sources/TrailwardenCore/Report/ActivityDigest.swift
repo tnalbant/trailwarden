@@ -42,10 +42,11 @@ public struct ActivityItem: Sendable, Identifiable, Equatable {
         EventPresentation.summary(verb: verb, object: object, localizer: localizer)
     }
 
-    /// The rule's short title in the interface language, or its id when unknown.
+    /// What happened, in plain words and the interface language, or the id when unknown.
     public func ruleTitle(_ localizer: Localizer) -> String? {
         guard let ruleId else { return nil }
-        return RuleLocalization.text(forRule: ruleId, language: localizer.language)?.title ?? ruleId
+        return EventPresentation.ruleTitle(
+            RiskHit(ruleId: ruleId, severity: severity ?? .info, message: ""), localizer: localizer)
     }
 
     /// The rule line in the interface language, falling back to the stored

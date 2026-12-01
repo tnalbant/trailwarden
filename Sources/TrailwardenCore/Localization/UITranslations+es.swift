@@ -181,6 +181,7 @@ extension UITranslations {
         .explainTitleOne: "Aviso de Trailwarden",
         .explainTitleMany: "Avisos de Trailwarden",
         .explainWhat: "Qué pasó",
+        .explainRule: "Regla",
         .explainWhy: "Explicación",
         .explainResult: "Posible resultado",
         .explainAgent: "Agente",

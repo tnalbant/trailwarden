@@ -26,7 +26,8 @@ final class FindingExplanationTests: XCTestCase {
 
         XCTAssertTrue(lines[0].hasPrefix("Trailwarden warning · "), lines[0])
         XCTAssertTrue(lines[0].hasSuffix(" · Critical"), lines[0])
-        XCTAssertTrue(lines.contains("What happened: Installed, then started"))
+        XCTAssertTrue(lines.contains("What happened: A program was installed and opened"))
+        XCTAssertTrue(lines.contains("Rule: Installed, then started (R35)"))
         XCTAssertTrue(lines
             .contains { $0.hasPrefix("Explanation: Software was installed for the whole machine") })
         XCTAssertTrue(lines.contains("Possible result: Ran a newly installed program on this Mac"))
@@ -51,7 +52,7 @@ final class FindingExplanationTests: XCTestCase {
             localizer: Localizer(language: .turkish),
             home: home)
         XCTAssertTrue(text.hasPrefix("Trailwarden uyarısı · "), text)
-        XCTAssertTrue(text.contains("Ne oldu: Kurulup hemen açıldı"), text)
+        XCTAssertTrue(text.contains("Ne oldu: Program kuruldu ve hemen açıldı"), text)
         XCTAssertTrue(text.contains("Komut: open -a MuMuPlayer"), text)
     }
 
@@ -62,9 +63,9 @@ final class FindingExplanationTests: XCTestCase {
             RiskHit(ruleId: "R34", severity: .warn, message: "m", allowed: true)
         ])
         let text = FindingExplanation.text(event: event, localizer: english, home: home)
-        XCTAssertTrue(text.contains("What happened: Installed, then started"))
-        XCTAssertTrue(text.contains("What happened: Privilege escalation"), text)
-        XCTAssertFalse(text.contains("Software installed for the whole machine"), "allowed")
+        XCTAssertTrue(text.contains("What happened: A program was installed and opened"))
+        XCTAssertTrue(text.contains("What happened: Administrator rights were used"), text)
+        XCTAssertFalse(text.contains("A program was installed on the Mac"), "allowed")
     }
 
     func testAMultiLineCommandIsFenced() {
@@ -88,7 +89,7 @@ final class FindingExplanationTests: XCTestCase {
         let finding = InboxFinding(
             id: "k", ruleId: "R3", severity: .warn, at: event.ts, source: .event(event))
         let text = FindingExplanation.text(finding: finding, localizer: english, home: home)
-        XCTAssertFalse(text.contains("Installed, then started"), text)
+        XCTAssertFalse(text.contains("A program was installed and opened"), text)
         XCTAssertTrue(text.components(separatedBy: "\n")[0].hasSuffix(" · Warning"), text)
     }
 

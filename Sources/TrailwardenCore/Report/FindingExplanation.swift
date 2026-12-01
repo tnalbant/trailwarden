@@ -104,6 +104,9 @@ public enum FindingExplanation {
     private static func what(_ hit: RiskHit, localizer: Localizer) -> [String] {
         var lines =
             ["\(localizer.text(.explainWhat)): \(EventPresentation.ruleTitle(hit, localizer: localizer))"]
+        // The rule's own name helps an assistant that knows the term.
+        let rule = EventPresentation.technicalTitle(ruleId: hit.ruleId, localizer: localizer)
+        lines.append("\(localizer.text(.explainRule)): \(rule) (\(hit.ruleId))")
         let message = hit.localizedMessage(localizer)
         if !message.isEmpty {
             lines.append("\(localizer.text(.explainWhy)): \(message)")

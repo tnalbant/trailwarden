@@ -167,6 +167,7 @@ final class SoftwareInstallRulesTests: XCTestCase {
         XCTAssertEqual(try live.newFindings(in: store).map(\.id), ["b"])
         let alert = LiveAlert(event: launch, localizer: Localizer(language: .english))
         XCTAssertEqual(alert.findingKeys.map(FindingKey.ruleID(of:)), ["R35"])
-        XCTAssertEqual(alert.title, "opencode · Ran a newly installed program on this Mac")
+        XCTAssertEqual(alert.title, "A program was installed and opened")
+        XCTAssertEqual(alert.subtitle, "opencode")
     }
 }

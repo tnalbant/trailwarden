@@ -14,7 +14,8 @@ enum ScanNotice {
         }
         if let stall = stalls.first {
             return Lf(.toolCallStall, [
-                EventFormatting.agentLabel(stall.agent), EventFormatting.day(stall.lastToolCall), stall.sessionsSince
+                EventFormatting.agentLabel(stall.agent), EventFormatting.day(stall.lastToolCall),
+                stall.sessionsSince
             ])
         }
         return report.failures.first.map { TechnicalDetails.errorText(raw: $0) }

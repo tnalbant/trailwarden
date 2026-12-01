@@ -162,8 +162,17 @@ public enum EventPresentation {
         return oneLine(object ?? "")
     }
 
+    /// What happened, in plain words ("A program was installed and opened"):
+    /// how a finding is named wherever a reader meets it.
     public static func ruleTitle(_ hit: RiskHit, localizer: Localizer) -> String {
-        RuleLocalization.text(forRule: hit.ruleId, language: localizer.language)?.title ?? hit.ruleId
+        RuleHeadline.text(forRule: hit.ruleId, language: localizer.language)
+            ?? technicalTitle(ruleId: hit.ruleId, localizer: localizer)
+    }
+
+    /// The rule's own name ("Installed, then started"), for the rules list and
+    /// technical details.
+    public static func technicalTitle(ruleId: String, localizer: Localizer) -> String {
+        RuleLocalization.text(forRule: ruleId, language: localizer.language)?.title ?? ruleId
     }
 
     // MARK: - Helpers

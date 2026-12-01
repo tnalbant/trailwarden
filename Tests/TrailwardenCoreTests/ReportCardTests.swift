@@ -226,14 +226,14 @@ final class LiveGuardTests: XCTestCase {
             ])
         let alert = LiveAlert(event: event, localizer: Localizer(language: .english))
 
-        XCTAssertEqual(alert.title, "Claude Code · Deletes your whole home folder or a system folder")
-        XCTAssertEqual(alert.subtitle, "aurora")
+        XCTAssertEqual(alert.title, "A folder was deleted for good")
+        XCTAssertEqual(alert.subtitle, "Claude Code · aurora")
         XCTAssertEqual(alert.body, "rm -rf ~")
         XCTAssertEqual(alert.findingKey, "event:e:R1")
-        XCTAssertEqual(alert.detailLine, "rm -rf ~  ·  aurora")
+        XCTAssertEqual(alert.detailLine, "rm -rf ~  ·  Claude Code · aurora")
     }
 
-    func testLiveAlertLeadsWithTheConsequence() {
+    func testLiveAlertLeadsWithWhatHappenedInPlainWords() {
         let long = String(repeating: "x", count: 400)
         let event = Event(
             id: "e", ts: Date(), agent: .codex, sessionId: "s", kind: .toolCall,
@@ -241,10 +241,8 @@ final class LiveGuardTests: XCTestCase {
             risk: [RiskHit(ruleId: "R1", severity: .critical, message: "m")])
         let localizer = Localizer(language: .turkish)
         let alert = LiveAlert(event: event, localizer: localizer)
-        let consequence = RuleLocalization.text(forRule: "R1", language: .turkish)?.consequence ?? ""
-
-        XCTAssertFalse(consequence.isEmpty)
-        XCTAssertTrue(alert.title.contains(consequence))
+        XCTAssertEqual(alert.title, "Bir klasör geri dönüşsüz silindi")
+        XCTAssertEqual(alert.subtitle, "Codex · aurora")
         XCTAssertFalse(alert.title.contains("R1"))
         XCTAssertFalse(alert.subtitle.contains("R1"))
         XCTAssertLessThanOrEqual(alert.body.count, 140)

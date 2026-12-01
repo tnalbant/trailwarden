@@ -180,6 +180,7 @@ public extension UITranslations {
         .explainTitleOne: "Trailwarden warning",
         .explainTitleMany: "Trailwarden warnings",
         .explainWhat: "What happened",
+        .explainRule: "Rule",
         .explainWhy: "Explanation",
         .explainResult: "Possible result",
         .explainAgent: "Agent",

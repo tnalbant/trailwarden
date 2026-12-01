@@ -2,6 +2,7 @@
 // Copyright (c) 2026 tnalbant
 
 import Foundation
+import TrailwardenCore
 
 /// One setting for everything a reader does not need by default: raw tool names,
 /// rule ids, session ids, raw records and the system's own error text. Views
@@ -29,8 +30,12 @@ enum TechnicalDetails {
         return technical ? "\(plain)\n\(raw)" : plain
     }
 
-    /// The severity badge: the rule's title, with its id after it in technical mode.
+    /// The severity badge: what happened in plain words, or in technical mode
+    /// the rule's own name with its id.
     static func badge(title: String, ruleId: String, technical: Bool) -> String {
-        technical ? "\(title) · \(ruleId)" : title
+        guard technical else { return title }
+        let name = ruleId.isEmpty
+            ? title : EventPresentation.technicalTitle(ruleId: ruleId, localizer: LocalizationStore.current)
+        return ruleId.isEmpty ? name : "\(name) · \(ruleId)"
     }
 }

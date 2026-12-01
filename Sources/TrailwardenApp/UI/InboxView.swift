@@ -246,8 +246,9 @@ struct InboxView: View {
     // MARK: - Text
 
     private func title(_ finding: InboxFinding) -> String {
-        RuleLocalization.text(forRule: finding.ruleId, language: LocalizationStore.current.language)?
-            .title ?? finding.ruleId
+        EventPresentation.ruleTitle(
+            RiskHit(ruleId: finding.ruleId, severity: finding.severity, message: ""),
+            localizer: LocalizationStore.current)
     }
 
     private func summary(_ finding: InboxFinding) -> String {
