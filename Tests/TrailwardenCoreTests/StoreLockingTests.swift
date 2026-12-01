@@ -96,6 +96,30 @@ final class StoreLockingTests: XCTestCase {
         XCTAssertTrue(EventStore.needsUpgrade(at: url), "a pending one-off reread is an upgrade too")
     }
 
+    /// Indexes read before the opencode parser knew `session_part` miss every
+    /// opencode call since that change; opening one rereads opencode alone,
+    /// once, and leaves the other agents' watermarks alone.
+    func testAnIndexFromBeforeOpencodePartsRereadsOpencodeOnce() throws {
+        let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
+        let store = try EventStore(url: url)
+        _ = try store.prepareRowStatement("DELETE FROM rereads").step()
+        let ts = Date(timeIntervalSince1970: 1_700_000_000)
+        try store.insert(events: [
+            Event(id: "o1", ts: ts, agent: .opencode, sessionId: "s1", kind: .message, preview: "hi"),
+            Event(id: "c1", ts: ts, agent: .claudeCode, sessionId: "s2", kind: .message, preview: "hi")
+        ])
+        _ = try store.prepareRowStatement("DELETE FROM meta WHERE key = 'reread.opencode-parts-0.9'").step()
+        XCTAssertTrue(EventStore.needsUpgrade(at: url))
+
+        let reopened = try EventStore(url: url)
+        XCTAssertNil(try reopened.latestTimestamp(agent: .opencode), "opencode is read in full once")
+        XCTAssertEqual(try reopened.latestTimestamp(agent: .claudeCode), ts)
+        XCTAssertFalse(EventStore.needsUpgrade(at: url))
+
+        try reopened.markReread(agent: .opencode)
+        XCTAssertEqual(try EventStore(url: url).latestTimestamp(agent: .opencode), ts, "and only once")
+    }
+
     /// A second migration pass on an index that is already current changes
     /// nothing: no reread is requested, the search index is not rebuilt.
     func testMigratingACurrentIndexAgainIsANoOp() throws {

@@ -14,8 +14,8 @@ extension EventStore {
         // file already in WAL mode.
         try database.execute("PRAGMA journal_mode = WAL")
         try database.execute("PRAGMA synchronous = NORMAL")
-        guard try userVersion() < Self
-            .schemaVersion || needsClaudeShapesReread() || needsHarnessTitlesRepair()
+        guard try userVersion() < Self.schemaVersion || needsClaudeShapesReread()
+            || needsHarnessTitlesRepair() || needsOpencodePartsReread()
         else { return }
         // Another process may be running this same migration, and on a large
         // index it holds the lock far longer than a scan: schema 9 → 11 took
@@ -38,9 +38,10 @@ extension EventStore {
         do {
             let version = try database.prepare("PRAGMA user_version")
             guard try version.step(), (version.int(0) ?? 0) >= schemaVersion else { return true }
-            let marks = try database.prepare("SELECT COUNT(*) FROM meta WHERE key IN (?, ?)")
-            try marks.bind([.text(claudeShapesRereadKey), .text(harnessTitlesRepairKey)])
-            return try !marks.step() || marks.int(0) != 2
+            let keys = [claudeShapesRereadKey, harnessTitlesRepairKey, opencodePartsRereadKey]
+            let marks = try database.prepare("SELECT COUNT(*) FROM meta WHERE key IN (?, ?, ?)")
+            try marks.bind(keys.map { .text($0) })
+            return try !marks.step() || marks.int(0) != keys.count
         } catch {
             return true
         }
@@ -57,9 +58,15 @@ extension EventStore {
                 try database.execute("PRAGMA user_version = \(Self.schemaVersion)")
                 // The schema steps already reread every source.
                 try setMetaValue("1", for: Self.claudeShapesRereadKey)
+                try setMetaValue("1", for: Self.opencodePartsRereadKey)
             } else if try needsClaudeShapesReread() {
                 try requestFullReread()
                 try setMetaValue("1", for: Self.claudeShapesRereadKey)
+                try setMetaValue("1", for: Self.opencodePartsRereadKey)
+            }
+            if try needsOpencodePartsReread() {
+                try requestReread(agent: .opencode)
+                try setMetaValue("1", for: Self.opencodePartsRereadKey)
             }
             if try needsHarnessTitlesRepair() {
                 try repairHarnessTitles()
@@ -74,5 +81,22 @@ extension EventStore {
 
     func needsClaudeShapesReread() throws -> Bool {
         try metaValue(Self.claudeShapesRereadKey) == nil
+    }
+
+    /// Newer opencode keeps a turn's tool calls and replies in `session_part`;
+    /// indexes read before the parser knew that table hold only the prompts
+    /// since the change. The opencode database is read in full once, past its
+    /// watermark; ids are stable, so rows already stored are replaced, not doubled.
+    static let opencodePartsRereadKey = "reread.opencode-parts-0.9"
+
+    func needsOpencodePartsReread() throws -> Bool {
+        try metaValue(Self.opencodePartsRereadKey) == nil
+    }
+
+    /// The next scan reads this agent's database past its watermark, once.
+    func requestReread(agent: Agent) throws {
+        let reread = try database.prepare("INSERT OR IGNORE INTO rereads (agent) VALUES (?)")
+        try reread.bind([.text(agent.rawValue)])
+        try reread.step()
     }
 }
