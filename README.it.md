@@ -8,7 +8,7 @@
 
 **I tuoi agenti cancellano la loro cronologia. Trailwarden la conserva.**
 
-https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
+https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
 **Il registro di controllo per i tuoi agenti di programmazione.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot e Hermes Agent scrivono già tutto quello che fanno sul tuo Mac. Trailwarden legge
@@ -56,6 +56,10 @@ Scuro, in Analisi:
 
 Ogni screenshot è fatto su un database inventato (`scripts/seed-demo.py`),
 quindi non compare nessun progetto reale.
+
+Il primo cortometraggio, 21 secondi, di carta:
+
+https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
 
 ## Cosa fa
 

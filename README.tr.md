@@ -8,7 +8,7 @@
 
 **Ajanların geçmişini siler. Trailwarden saklar.**
 
-https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
+https://github.com/user-attachments/assets/97c78d3a-de5b-4424-b828-09b1351423e5
 
 **Kodlama ajanların için denetim kaydı.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot ve Hermes Agent yaptıkları her şeyi zaten Mac'inde
@@ -57,6 +57,10 @@ Koyu temada İçgörüler:
 
 Bütün ekran görüntüleri uydurma bir veritabanından alındı (`scripts/seed-demo.py`),
 bu yüzden hiçbirinde gerçek bir proje görünmez.
+
+İlk kısa film, 21 saniye, kâğıttan:
+
+https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
 
 ## Ne yapar
 

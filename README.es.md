@@ -8,7 +8,7 @@
 
 **Tus agentes borran su historial. Trailwarden lo conserva.**
 
-https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
+https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
 **El registro de auditoría de tus agentes de programación.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot y Hermes Agent ya anotan en tu Mac todo lo que hacen. Trailwarden lee
@@ -56,6 +56,10 @@ En modo oscuro, en Panorama:
 
 Todas las capturas se hacen sobre una base de datos inventada (`scripts/seed-demo.py`),
 así que no aparece ningún proyecto real.
+
+El primer corto, 21 segundos, de papel:
+
+https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
 
 ## Qué hace
 

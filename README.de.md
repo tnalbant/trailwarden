@@ -8,7 +8,7 @@
 
 **Deine Agenten löschen ihren Verlauf. Trailwarden bewahrt ihn auf.**
 
-https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
+https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
 **Das Prüfprotokoll für deine Coding-Agenten.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot und Hermes Agent schreiben schon jetzt alles mit, was sie auf deinem Mac tun. Trailwarden liest
@@ -56,6 +56,10 @@ Dunkel, in „Einblicke“:
 
 Jeder Screenshot entsteht auf einer erfundenen Datenbank (`scripts/seed-demo.py`),
 sodass darin kein echtes Projekt zu sehen ist.
+
+Der erste Kurzfilm, 21 Sekunden, aus Papier:
+
+https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
 
 ## Was es kann
 

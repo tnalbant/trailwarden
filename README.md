@@ -8,7 +8,7 @@
 
 **Your agents delete their history. Trailwarden keeps it.**
 
-https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
+https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
 **The audit trail for your coding agents.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot and Hermes Agent already write down everything they do on your Mac. Trailwarden reads
@@ -55,6 +55,10 @@ Dark, on Insights:
 
 Every screenshot is taken against an invented database (`scripts/seed-demo.py`),
 so no real project appears in them.
+
+The first short, 21 seconds, in paper:
+
+https://github.com/user-attachments/assets/b8307aa8-886a-447e-a963-74ed10bd1fda
 
 ## What it does
 
