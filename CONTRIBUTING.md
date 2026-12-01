@@ -49,6 +49,13 @@ Rules are the easiest way in. Each one is an entry in
 - Run `python3 scripts/embed-rules.py` afterwards: the rules are compiled into
   the binaries from that file, and a test fails while the two differ.
 - Add the words in all six languages in `RuleLocalization+Added.swift`.
+- Give it a headline: what happened, in plain words and the past tense, in all
+  six languages, in `RuleHeadlines.swift` (at most 45 characters, it is a
+  notification title).
+- Give it a kind in `RuleFamily.swift`, one of the six (deleting, passwords and
+  keys, installing and running programs, Mac settings and security, agent
+  oversight, changes online). `RuleHeadlineTests` and `RuleFamilyTests` fail a
+  rule without either.
 - Add rows to `RuleCatalogExpansionTests`: commands that must match **and**
   near-misses that must not. A rule without a negative case is not reviewable.
 - Try it on your own history before opening the PR:

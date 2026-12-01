@@ -53,6 +53,12 @@ Kurallar işe girmenin en kolay yoludur. Her kural,
 - Ardından `python3 scripts/embed-rules.py` çalıştır: kurallar bu dosyadan
   programın içine derlenir; ikisi farklıyken bir test başarısız olur.
 - Metinleri altı dilde de `RuleLocalization+Added.swift` içine ekle.
+- Bir başlık ver: ne olduğu, sade dille ve geçmiş zamanla, altı dilde,
+  `RuleHeadlines.swift` içinde (en çok 45 karakter, bildirim başlığı olur).
+- `RuleFamily.swift` içinde altı türden birini ver (silme, parola ve
+  anahtarlar, program kurma ve çalıştırma, Mac ayarları ve güvenliği, ajan
+  denetimi, internette değişiklik). Başlığı ya da türü olmayan bir kuralda
+  `RuleHeadlineTests` ve `RuleFamilyTests` başarısız olur.
 - `RuleCatalogExpansionTests` içine satırlar ekle: eşleşmesi gereken komutlar
   **ve** eşleşmemesi gereken yakın örnekler. Olumsuz örneği olmayan bir kural
   gözden geçirilemez.
