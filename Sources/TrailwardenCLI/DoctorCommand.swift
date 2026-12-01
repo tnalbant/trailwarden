@@ -72,9 +72,10 @@ struct DoctorCommand: ParsableCommand {
                 // An agent whose commands stopped while its sessions went on is
                 // read only in part: most likely a format this version does not know.
                 for stall in try database.toolCallStalls() {
-                    Output.write("  \(stall.agent.rawValue.padding(toLength: 12, withPad: " ", startingAt: 0))"
-                        + " STALLED: no commands since \(Output.timestamp(stall.lastToolCall)),"
-                        + " \(stall.sessionsSince) sessions since")
+                    Output.write(
+                        "  \(stall.agent.rawValue.padding(toLength: 12, withPad: " ", startingAt: 0))"
+                            + " STALLED: no commands since \(Output.timestamp(stall.lastToolCall)),"
+                            + " \(stall.sessionsSince) sessions since")
                     healthy = false
                 }
                 if integrity != "ok" || version != EventStore.schemaVersion {

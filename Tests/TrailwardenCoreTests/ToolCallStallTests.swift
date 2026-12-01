@@ -48,7 +48,10 @@ final class ToolCallStallTests: XCTestCase {
     /// A user who opens a session or two only to ask something is no stall.
     func testOneOrTwoChatSessionsAreNoStall() throws {
         let store = try EventStore(inMemory: true)
-        try store.insert(events: calls(.opencode, 25, from: start) + prompts(.opencode, sessions: 2, after: start))
+        try store.insert(events: calls(.opencode, 25, from: start) + prompts(
+            .opencode,
+            sessions: 2,
+            after: start))
         XCTAssertEqual(try store.toolCallStalls(), [])
     }
 

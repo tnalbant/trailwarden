@@ -13,7 +13,8 @@ final class SQLiteSnapshotTests: XCTestCase {
     private var url: URL!
 
     override func setUpWithError() throws {
-        url = FileManager.default.temporaryDirectory.appendingPathComponent("snapshot-\(UUID().uuidString).db")
+        url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("snapshot-\(UUID().uuidString).db")
     }
 
     override func tearDownWithError() throws {
