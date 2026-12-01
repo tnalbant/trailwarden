@@ -64,11 +64,6 @@ enum EventFormatting {
         return formatter.string(from: date)
     }
 
-    /// An agent the scan read only in part, and how much of it is missing.
-    static func coverageGapText(_ gap: CoverageGap) -> String {
-        Lf(.coverageGap, [agentLabel(gap.agent), gap.unread, gap.expected])
-    }
-
     static func agentLabel(_ agent: Agent) -> String {
         switch agent {
         case .claudeCode: "claude"

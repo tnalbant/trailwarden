@@ -177,6 +177,7 @@ extension UITranslations {
         .outsideProject: "fuera del proyecto",
         .genericError: "Algo salió mal. Activa los detalles técnicos para ver el error.",
         .coverageGap: "No se pudieron leer los comandos de %@: faltan %d turnos (de los últimos %d). Puede que Trailwarden necesite una actualización.",
+        .toolCallStall: "Ningún comando de %@ desde el %@, aunque hubo %d sesiones. Puede que Trailwarden necesite una actualización.",
         .languageSection: "Idioma",
         .languageSystem: "Sistema",
         .languageHint: "Idioma de la interfaz. El cambio se aplica al instante.",

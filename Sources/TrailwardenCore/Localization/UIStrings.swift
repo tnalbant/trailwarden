@@ -66,7 +66,7 @@ public enum UIString: String, CaseIterable, Sendable {
     case textSizeSection, textSizeStandard, textSizeLarge, textSizeLarger
     case themeSection, themePaper, themeMacOS
     case technicalDetailsToggle, technicalDetailsHint, ruleExamplesMatch, ruleExamplesIgnore
-    case outsideProject, genericError, coverageGap
+    case outsideProject, genericError, coverageGap, toolCallStall
     /// Spoken names for controls that show no visible label
     case rangePickerLabel, agentPickerLabel, severityPickerLabel, languagePickerLabel
     case exportFormatLabel, updateSchedulePickerLabel, liveThresholdLabel, selected
