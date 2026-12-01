@@ -141,4 +141,32 @@ final class SoftwareInstallRulesTests: XCTestCase {
             call("b", at: 30, "open -a MuMuPlayer", session: "s2")
         ]), [])
     }
+
+    // MARK: - R35 is an alarm
+
+    /// Unlike R31-R33, which are patterns to look at, R35 is precise (twice in a
+    /// real history, both an agent installing an app and opening it) and the app
+    /// may already be reporting the Mac to its maker: critical, and notified live.
+    func testR35IsCritical() {
+        let found = SequenceRules.hits(in: [
+            call("a", at: 0, "brew install --cask mumuplayer"),
+            call("b", at: 111, "open -a MuMuPlayer")
+        ])
+        XCTAssertEqual(found.map(\.hit.severity), [.critical])
+    }
+
+    func testR35NotifiesLiveAndTheQuietSequencesStillDoNot() throws {
+        let store = try EventStore(inMemory: true)
+        let launch = call("b", at: 111, "open -a MuMuPlayer")
+            .withRisk([RiskHit(ruleId: "R35", severity: .critical, message: "m")])
+        let moves = call("c", at: 112, "mv a out/")
+            .withRisk([RiskHit(ruleId: "R33", severity: .critical, message: "m")])
+        try store.insert(events: [launch, moves])
+
+        var live = LiveGuard(threshold: .critical, startedAt: t0)
+        XCTAssertEqual(try live.newFindings(in: store).map(\.id), ["b"])
+        let alert = LiveAlert(event: launch, localizer: Localizer(language: .english))
+        XCTAssertEqual(alert.findingKeys.map(FindingKey.ruleID(of:)), ["R35"])
+        XCTAssertEqual(alert.title, "opencode · Ran a newly installed program on this Mac")
+    }
 }

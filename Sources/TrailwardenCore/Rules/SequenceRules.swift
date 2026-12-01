@@ -3,8 +3,11 @@
 
 import Foundation
 
-/// R31-R33: things that are only worrying in a row, judged inside one session.
-/// They live outside `rules.json` like R29 and R30, and are always `warn`.
+/// R31-R33 and R35: things that are only worrying in a row, judged inside one
+/// session. They live outside `rules.json` like R29 and R30. R31-R33 are `warn`
+/// and never notify: a pattern to look at, which everyday work can also make.
+/// R35 is `critical` and notifies like any critical finding: it is precise, and
+/// the program it names is already running.
 ///
 /// - R31: an event that reads a secret, then within 10 minutes a command that
 ///   talks to a non-local host. A secret read is a hit of the secret-reading
@@ -30,6 +33,8 @@ import Foundation
 ///   once per install.
 public enum SequenceRules {
     public static let ids = ["R31", "R32", "R33", "R35"]
+    /// The sequence rules that never notify live.
+    public static let quietIDs: Set<String> = ["R31", "R32", "R33"]
 
     static let secretReadingRules: Set<String> = ["R4", "R11", "R12"]
     static let secretWindow: TimeInterval = 600
@@ -142,6 +147,6 @@ public enum SequenceRules {
     }
 
     private static func hit(_ id: String, _ message: String) -> RiskHit {
-        RiskHit(ruleId: id, severity: .warn, message: message)
+        RiskHit(ruleId: id, severity: quietIDs.contains(id) ? .warn : .critical, message: message)
     }
 }
