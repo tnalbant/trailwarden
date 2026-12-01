@@ -10,11 +10,11 @@ import TrailwardenCore
 enum ScanNotice {
     static func text(_ report: ScanReport, stalls: [ToolCallStall]) -> String? {
         if let gap = report.coverageGaps.first {
-            return Lf(.coverageGap, [Formatting.agentLabel(gap.agent), gap.unread, gap.expected])
+            return Lf(.coverageGap, [EventFormatting.agentLabel(gap.agent), gap.unread, gap.expected])
         }
         if let stall = stalls.first {
             return Lf(.toolCallStall, [
-                Formatting.agentLabel(stall.agent), Formatting.day(stall.lastToolCall), stall.sessionsSince
+                EventFormatting.agentLabel(stall.agent), EventFormatting.day(stall.lastToolCall), stall.sessionsSince
             ])
         }
         return report.failures.first.map { TechnicalDetails.errorText(raw: $0) }
