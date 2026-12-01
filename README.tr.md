@@ -26,7 +26,7 @@ maliyet tahmini için bu depodaki herkese açık `prices.json` dosyasını çeke
 GET'tir ve yalnızca sen tıkladığında yapılır. `Sources/` altında başka herhangi bir
 yerde ağ API'si görünürse CI başarısız olur.
 
-> Durum: **v0.9.0** — her mesajda arama ve ⌘K, turlar, korumaların denetimi, şimdi ne yapmalı, grafikli İçgörüler, kota ve maliyet, macOS teması, 28 kural.
+> Durum: **v1.0.0** — bir ajanın kendi başına kurup açtığı programı ve kimse bakmazken işe devam ettiğini görür; uyarılar sade dille, altı türde, bir asistana sormak için kopyalanabilir; her mesajda arama ve ⌘K, turlar, korumaların denetimi, grafikli İçgörüler, kota ve maliyet, 36 kural.
 > Arayüz İngilizce (ABD), Türkçe, Almanca, İspanyolca, İtalyanca ve Fransızca.
 
 ![İçgörüler](docs/screenshots/report-light.tr.png)
@@ -71,6 +71,7 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
 - **Proje dışında yapılanlar** — LaunchAgent'lar, crontab, kabuk başlangıç dosyaları, `~/.ssh`, `~/.aws`, ajan ayarları, genel kurulumlar ve proje dışındaki silmeler; oturumda ve İçgörüler'de. Bildirim göndermez.
 - **Korumanız işledi mi?** — Trailwarden koyduğun yasak listelerini okur (Claude Code `permissions.deny`, Gemini CLI araç dışlamaları) ve neyin ne zaman geçerli olduğunun maskelenmiş bir anlık görüntüsünü tutar. Bir ajan kendi yasak listenin durdurması gereken bir şeyi çalıştırdıysa "Korumanız işlemedi" (R30) kritik olur ve varsayılan olarak bildirim gönderir; bir izin bunu susturur, "Claude Code'a engelletebileceklerin" ise kopyalanacak metin olarak sunulur; her girdinin bir onay kutusu vardır ve gündelik komutlar asla önerilmez. Korumalar yalnızca okunur, asla yazılmaz. Codex'in yasak listesi yoktur, bu yüzden R30 de yoktur.
 - **Oturum modları** — bir rozet, oturumun Gözetimsiz, Korumalı alanda ya da Otomatik çalıştığını gösterir (olağan modda rozet yoktur); İçgörüler, modu bilinen oturumların ne kadarının gözetimsiz çalıştığını söyler.
+- **Sade dille uyarılar** — her uyarı ne olduğunu söyler ("Bir program kuruldu ve açıldı") ve altı türden birine girer: silme, parola ve anahtarlar, program kurma ve çalıştırma, Mac ayarları ve güvenliği, ajan denetimi, internette değişiklik. Gelen kutusu tek türe süzülür; Kopyala, uyarıyı açıklamasıyla panoya koyar, bir yapay zekâ asistanına ne anlama geldiğini sormaya hazır.
 - **Şimdi ne yapmalı?** — her bulgunun yanında toparlanmak için sade adımlar vardır, bazılarında kopyalanacak bir komut bulunur. Trailwarden bunları asla çalıştırmaz.
 - **Diziler** — bir sırrın okunup yerel olmayan bir sunucuya gönderilmesi, art arda çok sayıda silme, aynı yere tekrarlanan taşımalar: bir oturum içinde uyarıdır, asla bildirim değildir.
 - **Oturum bitti (varsayılan olarak kapalı)** — Ayarlar › Canlı bekçi › "Uzun bir oturum bitince haber ver": en az 30 dakika ve 50 eylem süren gözetimsiz bir oturum 10 dakika sessiz kalınca komutları, değişen dosyaları, uyarıları ve tahmini maliyetiyle tek bir not.
@@ -80,12 +81,14 @@ bu yüzden hiçbirinde gerçek bir proje görünmez.
   bir bulgu macOS bildirimine dönüşür. Bildirime tıklayınca Oturumlar o
   olayda açılır. Yoklama yok, arka plan servisi yok, hiçbir yere bir şey
   gönderilmez. Aynı akış terminalde de var: `trailwarden watch`.
-- **28 risk kuralı** — yıkıcı silmeler, `curl … | sh`, gizli bilgi ve anahtarlık
+- **36 risk kuralı** — yıkıcı silmeler, `curl … | sh`, gizli bilgi ve anahtarlık
   okumaları, komuta yapıştırılmış API anahtarları, `--dangerously-skip-permissions`,
   `git commit --no-verify`, launchd/cron ile kalıcılık, kabuk başlangıç dosyalarında
   ve ajan ayarlarında yapılan düzenlemeler, CI iş akışı düzenlemeleri, `DROP TABLE`,
   `terraform destroy`, disk silme, ters kabuklar (reverse shell), Gatekeeper/SIP'in
-  kapatılması ve bir ajanın kendi transkriptlerini silmesi. Her kural
+  kapatılması, bir ajanın kendi transkriptlerini silmesi, makinenin
+  tamamına program kurulup açılması ve kimse bakmazken uygulamasının "devam et"
+  demesiyle işe devam eden ajan. Tek komuta bakan her kural
   [`rules.json`](Sources/TrailwardenCore/Resources/rules.json) içinde veri olarak
   durur ve eşleşmesi gereken ve eşleşmemesi gereken komutların bir tablosu vardır.
 - **Ajan izi** — `trailwarden who src/App.swift`, bir dosyayı değiştiren, okuyan

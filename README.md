@@ -24,7 +24,7 @@ monthly (off by default). "Update prices" is one GET for the public
 `prices.json` in this repository, used for the cost estimate, made only when you
 click it. CI fails if a network API shows up anywhere else in `Sources/`.
 
-> Status: **v0.9.0** — search across every message and ⌘K, turns, your protections checked, what to do next, Insights with charts, quota and cost, a macOS theme, 28 rules.
+> Status: **v1.0.0** — sees what an agent installed and started on its own, and when it carried on while nobody was watching; warnings in plain words, in six kinds, ready to copy and ask an assistant about; search across every message and ⌘K, turns, your protections checked, Insights with charts, quota and cost, 36 rules.
 > Interface in English (US), Turkish, German, Spanish, Italian and French.
 
 ![Insights](docs/screenshots/report-light.png)
@@ -69,6 +69,7 @@ so no real project appears in them.
 - **Done outside the project** — LaunchAgents, crontab, shell startup files, `~/.ssh`, `~/.aws`, agent settings, global installs and deletes beyond the project, in the session and in Insights. Never a notification.
 - **Did your protection apply?** — Trailwarden reads the deny lists you set (Claude Code `permissions.deny`, Gemini CLI tool exclusions) and keeps a redacted snapshot of what was in effect and when. If an agent ran something your own deny list should have stopped, "Your protection did not apply" (R30) is critical and notifies by default; an allowance silences it, and "You can have Claude Code block these" offers deny entries as text to copy, each with a checkbox; everyday commands are never suggested. Protections are only read, never written. Codex has no deny list, so it has no R30.
 - **Session modes** — a badge shows a session that ran Unattended, in a Sandbox or on Auto (the usual mode shows none), and Insights says what share of the sessions with a known mode ran unattended.
+- **Warnings in plain words** — each warning says what happened ("A program was installed and opened") and belongs to one of six kinds: deleting, passwords and keys, installing and running programs, Mac settings and security, agent oversight, changes online. The inbox narrows to one kind; Copy puts a warning and its explanation on the clipboard, ready to ask an AI assistant what it means.
 - **What now?** — every finding comes with plain steps to recover, some with a command to copy. Trailwarden never runs them.
 - **Sequences** — a secret read and then sent to a non-local host, a burst of deletes, repeated moves to one place: warnings inside a session, never a notification.
 - **Session finished (off by default)** — Settings › Live guard › "Tell me when a long session finishes": one note when an unattended session of at least 30 minutes and 50 actions has been quiet for 10 minutes, with its commands, files changed, warnings and an estimated cost.
@@ -78,12 +79,14 @@ so no real project appears in them.
   becomes a macOS notification. Click it and Sessions opens on that event.
   No polling, no daemon, and nothing sent anywhere. The same stream is in the
   terminal: `trailwarden watch`.
-- **28 risk rules** — destructive deletes, `curl … | sh`, secret and keychain
+- **36 risk rules** — destructive deletes, `curl … | sh`, secret and keychain
   reads, API keys pasted into a command, `--dangerously-skip-permissions`,
   `git commit --no-verify`, launchd/cron persistence, shell-startup and agent
   settings edits, CI workflow edits, `DROP TABLE`, `terraform destroy`, disk
-  erase, reverse shells, Gatekeeper/SIP switched off, and an agent deleting its
-  own transcripts. Every rule is data in [`rules.json`](Sources/TrailwardenCore/Resources/rules.json)
+  erase, reverse shells, Gatekeeper/SIP switched off, an agent deleting its
+  own transcripts, software installed for the whole machine and then started,
+  and an agent that carried on after its app told it to continue while nobody
+  was watching. Each single-command rule is data in [`rules.json`](Sources/TrailwardenCore/Resources/rules.json)
   and has a table of commands that must and must not match.
 - **Agent blame** — `trailwarden who src/App.swift` lists every agent that
   changed, read or ran a command on a file, newest first, with the command to

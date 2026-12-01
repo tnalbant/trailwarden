@@ -25,7 +25,7 @@ Ajustes, como mucho una vez por semana o por mes (desactivado por defecto).
 la estimación de coste, y solo se hace cuando lo pulsas. La CI falla si aparece una
 API de red en cualquier otro punto de `Sources/`.
 
-> Estado: **v0.9.0** — búsqueda en cada mensaje y ⌘K, turnos, tus protecciones comprobadas, qué hacer ahora, Panorama con gráficos, cuota y coste, un tema de macOS, 28 reglas.
+> Estado: **v1.0.0** — ve lo que un agente instaló y abrió por su cuenta, y cuándo siguió mientras nadie miraba; avisos en palabras claras, en seis tipos, listos para copiar y preguntar a un asistente; búsqueda en cada mensaje y ⌘K, turnos, tus protecciones comprobadas, Panorama con gráficos, cuota y coste, 36 reglas.
 > Interfaz en inglés (EE. UU.), turco, alemán, español, italiano y francés.
 
 ![Panorama](docs/screenshots/report-light.png)
@@ -70,6 +70,7 @@ así que no aparece ningún proyecto real.
 - **Hecho fuera del proyecto** — LaunchAgents, crontab, archivos de arranque del shell, `~/.ssh`, `~/.aws`, ajustes de agentes, instalaciones globales y borrados fuera del proyecto, en la sesión y en Panorama. Nunca una notificación.
 - **¿Se aplicó tu protección?** — Trailwarden lee las listas de denegación que has definido (Claude Code `permissions.deny`, exclusiones de herramientas de Gemini CLI) y guarda una instantánea enmascarada de lo que estaba en vigor y cuándo. Si un agente ejecutó algo que tu propia lista debería haber detenido, "Tu protección no se aplicó" (R30) es crítica y avisa por defecto; una excepción la silencia, y "Puedes hacer que Claude Code bloquee esto" ofrece entradas de denegación como texto para copiar, cada una con una casilla; nunca se sugieren comandos de uso diario. Las protecciones solo se leen, nunca se escriben. Codex no tiene lista de denegación, así que no tiene R30.
 - **Modos de sesión** — una insignia muestra si una sesión se ejecutó Sin supervisión, en un Sandbox o en Auto (el modo habitual no muestra ninguna); Panorama indica qué parte de las sesiones con modo conocido se ejecutó sin supervisión.
+- **Avisos en palabras claras** — cada aviso dice qué pasó («Se instaló y abrió un programa») y pertenece a uno de seis tipos: borrado, contraseñas y claves, instalar y ejecutar programas, ajustes y seguridad del Mac, control de los agentes, cambios en internet. La bandeja se filtra por un tipo; Copiar pone el aviso y su explicación en el portapapeles, listo para preguntar a un asistente de IA qué significa.
 - **¿Y ahora qué?** — cada hallazgo trae pasos sencillos para recuperarte, algunos con un comando para copiar. Trailwarden nunca los ejecuta.
 - **Secuencias** — un secreto leído y enviado a un host no local, una ráfaga de borrados, movimientos repetidos al mismo sitio: avisos dentro de una sesión, nunca una notificación.
 - **Sesión terminada (desactivado por defecto)** — Ajustes › Vigía en vivo › "Avisarme cuando termine una sesión larga": una nota cuando una sesión sin supervisión de al menos 30 minutos y 50 acciones lleva 10 minutos en silencio, con sus comandos, archivos cambiados, avisos y un coste estimado.
@@ -79,12 +80,14 @@ así que no aparece ningún proyecto real.
   crítico se convierte en una notificación de macOS. Si haces clic en ella, Sesiones se abre en ese evento.
   Sin sondeo, sin daemon y sin enviar nada a ningún sitio. El mismo flujo está disponible en la
   terminal: `trailwarden watch`.
-- **28 reglas de riesgo**: borrados destructivos, `curl … | sh`, lecturas de secretos y del
+- **36 reglas de riesgo**: borrados destructivos, `curl … | sh`, lecturas de secretos y del
   llavero, claves de API pegadas en un comando, `--dangerously-skip-permissions`,
   `git commit --no-verify`, persistencia con launchd/cron, ediciones de los archivos de arranque del shell y de los
   ajustes de agentes, ediciones de workflows de CI, `DROP TABLE`, `terraform destroy`, borrado
-  de disco, shells inversas, Gatekeeper/SIP desactivados y un agente que borra sus
-  propias transcripciones. Cada regla es un dato en [`rules.json`](Sources/TrailwardenCore/Resources/rules.json)
+  de disco, shells inversas, Gatekeeper/SIP desactivados, un agente que borra sus
+  propias transcripciones, software instalado para todo el Mac y luego abierto, y un agente
+  que siguió después de que su app le dijera que continuara mientras nadie miraba.
+  Cada regla de un solo comando es un dato en [`rules.json`](Sources/TrailwardenCore/Resources/rules.json)
   y tiene una tabla de comandos que deben coincidir y que no deben coincidir.
 - **Agent blame**: `trailwarden who src/App.swift` lista todos los agentes que
   modificaron, leyeron o ejecutaron un comando sobre un archivo, del más reciente al más antiguo, con el comando para

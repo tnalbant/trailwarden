@@ -25,7 +25,7 @@ auf die öffentliche `prices.json` in diesem Repository, für die Kostenschätzu
 und nur per Klick. Die CI schlägt fehl, sobald irgendwo sonst in `Sources/` eine
 Netzwerk-API auftaucht.
 
-> Status: **v0.9.0** – Suche über jede Nachricht und ⌘K, Gesprächsrunden, Prüfung deiner Schutzmaßnahmen, was jetzt zu tun ist, Einblicke mit Diagrammen, Kontingent und Kosten, ein macOS-Design, 28 Regeln.
+> Status: **v1.0.0** – sieht, was ein Agent von sich aus installiert und gestartet hat und wann er weitermachte, während niemand zusah; Warnungen in klaren Worten, in sechs Arten, zum Kopieren für eine Frage an einen Assistenten; Suche über jede Nachricht und ⌘K, Gesprächsrunden, Prüfung deiner Schutzmaßnahmen, Einblicke mit Diagrammen, Kontingent und Kosten, 36 Regeln.
 > Oberfläche auf Englisch (US), Türkisch, Deutsch, Spanisch, Italienisch und Französisch.
 
 ![Einblicke](docs/screenshots/report-light.png)
@@ -70,6 +70,7 @@ sodass darin kein echtes Projekt zu sehen ist.
 - **Außerhalb des Projekts erledigt** – LaunchAgents, crontab, Shell-Startdateien, `~/.ssh`, `~/.aws`, Agent-Einstellungen, globale Installationen und Löschungen außerhalb des Projekts, in der Sitzung und in den Einblicken. Nie eine Benachrichtigung.
 - **Hat dein Schutz gegriffen?** – Trailwarden liest die Sperrlisten, die du gesetzt hast (Claude Code `permissions.deny`, Werkzeug-Ausschlüsse von Gemini CLI), und hält eine maskierte Momentaufnahme fest, was wann galt. Hat ein Agent etwas ausgeführt, das deine eigene Sperrliste hätte stoppen sollen, ist "Dein Schutz hat nicht gegriffen" (R30) kritisch und meldet sich standardmäßig; eine Ausnahme schaltet es stumm, und „Das kannst du Claude Code sperren lassen“ bietet Sperreinträge als Text zum Kopieren an, jeder mit einem Kontrollkästchen; alltägliche Befehle werden nie vorgeschlagen. Schutzmaßnahmen werden nur gelesen, nie geschrieben. Codex hat keine Sperrliste, also auch kein R30.
 - **Sitzungsmodi** – ein Abzeichen zeigt, ob eine Sitzung Unbeaufsichtigt, in einer Sandbox oder Automatisch lief (der übliche Modus zeigt keines); Einblicke nennt, welcher Anteil der Sitzungen mit bekanntem Modus unbeaufsichtigt lief.
+- **Warnungen in klaren Worten** – jede Warnung sagt, was passiert ist („Ein Programm wurde installiert und geöffnet“), und gehört zu einer von sechs Arten: Löschen, Passwörter und Schlüssel, Programme installieren und starten, Mac-Einstellungen und Sicherheit, Aufsicht über Agenten, Änderungen im Netz. Der Eingang lässt sich auf eine Art eingrenzen; Kopieren legt eine Warnung mit ihrer Erklärung in die Zwischenablage, bereit für die Frage an einen KI-Assistenten, was sie bedeutet.
 - **Und jetzt?** – zu jedem Befund gibt es schlichte Schritte zur Wiederherstellung, manche mit einem Befehl zum Kopieren. Trailwarden führt sie nie aus.
 - **Abfolgen** – ein Geheimnis wird gelesen und an einen nicht lokalen Host geschickt, viele Löschungen in kurzer Zeit, wiederholte Verschiebungen an einen Ort: Warnungen innerhalb einer Sitzung, nie eine Benachrichtigung.
 - **Sitzung beendet (standardmäßig aus)** – Einstellungen › Live-Wächter › "Melden, wenn eine lange Sitzung endet": eine Meldung, wenn eine unbeaufsichtigte Sitzung von mindestens 30 Minuten und 50 Aktionen 10 Minuten lang still ist, mit Befehlen, geänderten Dateien, Warnungen und geschätzten Kosten.
@@ -79,12 +80,14 @@ sodass darin kein echtes Projekt zu sehen ist.
   wird zu einer macOS-Benachrichtigung. Ein Klick darauf öffnet „Sitzungen“ an diesem Ereignis.
   Kein Polling, kein Daemon, und nichts wird irgendwohin gesendet. Derselbe Strom ist im
   Terminal verfügbar: `trailwarden watch`.
-- **28 Risikoregeln** – zerstörerische Löschbefehle, `curl … | sh`, Zugriffe auf Geheimnisse und den Schlüsselbund,
+- **36 Risikoregeln** – zerstörerische Löschbefehle, `curl … | sh`, Zugriffe auf Geheimnisse und den Schlüsselbund,
   in einen Befehl eingefügte API-Schlüssel, `--dangerously-skip-permissions`,
   `git commit --no-verify`, launchd-/cron-Persistenz, Änderungen an Shell-Startdateien und Agent-
   Einstellungen, Änderungen an CI-Workflows, `DROP TABLE`, `terraform destroy`, Datenträger-
-  löschung, Reverse Shells, abgeschaltetes Gatekeeper/SIP und ein Agent, der seine
-  eigenen Transkripte löscht. Jede Regel ist Daten in [`rules.json`](Sources/TrailwardenCore/Resources/rules.json)
+  löschung, Reverse Shells, abgeschaltetes Gatekeeper/SIP, ein Agent, der seine
+  eigenen Transkripte löscht, Software, die für den ganzen Mac installiert und dann gestartet wird,
+  und ein Agent, der weitermacht, nachdem seine App ihm „weiter“ sagte, während niemand zusah.
+  Jede Regel für einzelne Befehle ist Daten in [`rules.json`](Sources/TrailwardenCore/Resources/rules.json)
   und hat eine Tabelle mit Befehlen, die treffen müssen und nicht treffen dürfen.
 - **Agent-Blame** – `trailwarden who src/App.swift` listet jeden Agenten auf, der eine Datei
   geändert, gelesen oder einen Befehl auf ihr ausgeführt hat, neueste zuerst, mit dem Befehl, um

@@ -25,7 +25,7 @@ predefinita). «Aggiorna prezzi» è una GET per il `prices.json` pubblico di qu
 repository, usato per la stima dei costi, fatta solo quando lo premi. La CI fallisce
 se compare un'API di rete in qualsiasi altro punto di `Sources/`.
 
-> Stato: **v0.9.0** — ricerca in ogni messaggio e ⌘K, turni, le tue protezioni verificate, cosa fare ora, Analisi con grafici, quota e costo, un tema macOS, 28 regole.
+> Stato: **v1.0.0** — vede cosa un agente ha installato e avviato da solo, e quando è andato avanti mentre nessuno guardava; avvisi in parole semplici, in sei tipi, da copiare per chiedere a un assistente; ricerca in ogni messaggio e ⌘K, turni, le tue protezioni verificate, Analisi con grafici, quota e costo, 36 regole.
 > Interfaccia in inglese (US), turco, tedesco, spagnolo, italiano e francese.
 
 ![Analisi](docs/screenshots/report-light.png)
@@ -70,6 +70,7 @@ quindi non compare nessun progetto reale.
 - **Fatto fuori dal progetto** — LaunchAgents, crontab, file di avvio della shell, `~/.ssh`, `~/.aws`, impostazioni degli agenti, installazioni globali ed eliminazioni fuori dal progetto, nella sessione e in Analisi. Mai una notifica.
 - **La tua protezione ha funzionato?** — Trailwarden legge le liste di blocco che hai impostato (Claude Code `permissions.deny`, esclusioni di strumenti di Gemini CLI) e tiene un'istantanea mascherata di cosa era in vigore e quando. Se un agente ha eseguito qualcosa che la tua lista avrebbe dovuto fermare, "La tua protezione non ha funzionato" (R30) è critica e notifica di default; un'eccezione la silenzia, e "Puoi far bloccare questi a Claude Code" offre voci di blocco come testo da copiare, ciascuna con una casella; i comandi di uso quotidiano non vengono mai suggeriti. Le protezioni sono solo lette, mai scritte. Codex non ha una lista di blocco, quindi non ha R30.
 - **Modalità di sessione** — un badge mostra se una sessione è stata eseguita Senza supervisione, in una Sandbox o in Auto (la modalità abituale non ne mostra); Analisi indica la quota di sessioni con modalità nota eseguite senza supervisione.
+- **Avvisi in parole semplici** — ogni avviso dice cosa è successo («Un programma è stato installato e aperto») e appartiene a uno di sei tipi: cancellazione, password e chiavi, installare ed eseguire programmi, impostazioni e sicurezza del Mac, controllo degli agenti, modifiche online. La posta in arrivo si filtra per tipo; Copia mette l'avviso e la sua spiegazione negli appunti, pronto per chiedere a un assistente IA cosa significa.
 - **E ora?** — ogni rilevamento ha passi semplici per rimediare, alcuni con un comando da copiare. Trailwarden non li esegue mai.
 - **Sequenze** — un segreto letto e poi inviato a un host non locale, una raffica di eliminazioni, spostamenti ripetuti nello stesso posto: avvisi dentro una sessione, mai una notifica.
 - **Sessione conclusa (disattivato di default)** — Impostazioni › Guardia live › "Avvisami quando finisce una sessione lunga": una nota quando una sessione senza supervisione di almeno 30 minuti e 50 azioni resta ferma per 10 minuti, con comandi, file modificati, avvisi e un costo stimato.
@@ -79,12 +80,14 @@ quindi non compare nessun progetto reale.
   critica diventa una notifica di macOS. Cliccandola, Sessioni si apre su quell'evento.
   Niente polling, niente daemon e niente viene inviato altrove. Lo stesso flusso è disponibile nel
   terminale: `trailwarden watch`.
-- **28 regole di rischio**: eliminazioni distruttive, `curl … | sh`, letture di segreti e del
+- **36 regole di rischio**: eliminazioni distruttive, `curl … | sh`, letture di segreti e del
   portachiavi, chiavi API incollate in un comando, `--dangerously-skip-permissions`,
   `git commit --no-verify`, persistenza tramite launchd/cron, modifiche ai file di avvio della shell e alle
   impostazioni degli agenti, modifiche ai workflow di CI, `DROP TABLE`, `terraform destroy`, cancellazione
-  del disco, reverse shell, Gatekeeper/SIP disattivati e un agente che elimina le proprie
-  trascrizioni. Ogni regola è un dato in [`rules.json`](Sources/TrailwardenCore/Resources/rules.json)
+  del disco, reverse shell, Gatekeeper/SIP disattivati, un agente che elimina le proprie
+  trascrizioni, software installato per tutto il Mac e poi avviato, e un agente che è andato
+  avanti dopo che la sua app gli ha detto di continuare mentre nessuno guardava.
+  Ogni regola su un singolo comando è un dato in [`rules.json`](Sources/TrailwardenCore/Resources/rules.json)
   e ha una tabella di comandi che devono e che non devono corrispondere.
 - **Agent blame**: `trailwarden who src/App.swift` elenca ogni agente che ha
   modificato, letto o eseguito un comando su un file, dal più recente, con il comando per

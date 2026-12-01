@@ -1,4 +1,40 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+# Trailwarden 1.0.0
+
+See what an agent installed and started on its own, and when it carried on while nobody was watching. Warnings now say what happened in plain words, fall into six kinds, and can be copied with their explanation to ask an AI assistant what they mean. opencode commands are read again.
+
+## New
+
+- **Software installed for the whole machine (R34, warning).** Homebrew, global npm, pipx, `pip --user`, `uv tool`, gem, cargo, go, `mas` and `installer -pkg`.
+- **An installed app was started (R35, critical, live notification).** An app of the same name opened within half an hour of its install: it is already running and may be reporting the Mac to its maker.
+- **The agent carried on while nobody was watching (R36, critical, live notification).** opencode's "server restarted, continue" and "response was interrupted, continue" notes are read as messages from the app, not from you. When you had been away for 2 hours or more, or had dismissed the agent's last question, the first command after the note is flagged once; a message from you ends it. Turns you interrupted and continued yourself stay quiet.
+- **Warnings in plain words.** Every warning is named by what happened, in the past tense ("A program was installed and opened"), in all six languages. Notifications lead with it, with the agent and project under it and the command last. The rule's own name and id show with technical details and in the Rules list.
+- **Six kinds.** Deleting, passwords and keys, installing and running programs, Mac settings and security, agent oversight, changes online. Each inbox row shows its kind and the inbox narrows to one kind, with a count per kind; the Rules list is grouped the same way.
+- **Copy a warning to ask about it.** One finding from its inbox row, everything shown with Copy all, an event from its detail and a finding from its notification. The text says what happened, the explanation, the possible result, the agent, the folder (home shortened to `~`), the command and the suggested steps, and ends with the question to ask. It carries no session id and no user name.
+- **A stalled agent is named.** When an agent's commands stop reaching the index while its sessions go on, `trailwarden doctor` marks it stalled and the app says since when.
+- **A partial read says so.** When a scan reads opencode only in part, it reports the gap (the CLI says incomplete; the app names the agent and how many turns) instead of keeping an index that looks complete.
+
+## Changed
+
+- **The menu bar panel answers the update check on the same row.** "Check for updates" keeps the list open and shows Checking…, Up to date, the new version (click it for the release page) or Could not check next to it. A new version also stays under the title.
+- **"3 live" became "3 sessions running".** It moved from the panel footer to a line under Today, opens Sessions, and its tooltip says it counts sessions that wrote in the last two minutes.
+- **The open panel list folds with an up arrow.** The "x" read as "quit".
+- **Rules: 36.** 29 single-command rules in `rules.json` (R34 is new) and 7 checks on sequences, files and sessions (R29 to R33, R35, R36).
+
+## Fixed
+
+- **opencode tool calls and replies are read again.** Newer opencode keeps each part of a turn in `session_part` and leaves the message's content empty, so since that change only prompts reached the index. An index read before then rereads the opencode database once, so the missed calls and replies come back; other agents keep their place.
+- **Databases left in WAL mode are read.** opencode, Hermes and Cursor databases without their `-wal` and `-shm` files are read as they are, never while a writer's WAL exists.
+
+## Before publishing, check on a Mac
+
+Release checklist. None of this can run in CI; go through it once on a real Mac before the release is published.
+
+- **opencode on a real history.** After the upgrade, opencode sessions since late November show their commands; `trailwarden doctor` lists no stalled agent.
+- **Live notifications for R35 and R36.** Each arrives with the plain headline first, the agent and project under it, the command last.
+- **Rules tab and inbox kinds.** The Rules list is grouped by kind; the inbox narrows to one kind and Copy all copies only what is shown.
+- **Menu bar panel.** "Check for updates" answers on its own row in every language; "N sessions running" opens Sessions; the open list shows an up arrow.
+
 # Trailwarden 0.9.0
 
 Find what your agents did, check that your protections held, and see it at a glance: search across every message with ⌘K, sessions read as turns, quota and cost from the transcripts, a warning when an agent ran something your own deny list should have stopped, recovery steps for every rule, and an Insights tab with charts and plain wording.
