@@ -138,6 +138,9 @@ struct ScanCommand: ParsableCommand {
         for failure in report.failures {
             lines.append("  failed: \(failure)")
         }
+        for gap in report.coverageGaps {
+            lines.append("  incomplete: \(gap)")
+        }
         let window = since.map { "since \(Output.timestamp($0))" } ?? "all time"
         let summary = AuditReport.summarize(sessions: [], events: events)
         lines.append(

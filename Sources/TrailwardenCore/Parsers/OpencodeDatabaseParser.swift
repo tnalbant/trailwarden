@@ -43,6 +43,14 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
     static let rereadWindow: TimeInterval = 6 * 3600
     private static let previewLimit = 500
 
+    /// How many of the latest turns that ended by calling tools are checked
+    /// for a call the parser could read, and how many unread ones make a gap.
+    /// An interrupted turn can end on `tool-calls` with nothing recorded (196
+    /// of 12 072 in a real history, 1.6 %); a format the parser does not know
+    /// leaves every turn unread.
+    static let recentTurns = 20
+    private static let unreadForAGap = 3
+
     public func parse(database url: URL, since: Date?) throws -> ParseResult {
         guard FileManager.default.fileExists(atPath: url.path) else {
             return ParseResult(events: [], skippedLines: 0)
@@ -65,6 +73,10 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         var events: [Event] = []
         var skipped = 0
         var collector = TitleCollector()
+        // Assistant turns that say they ended by calling tools, oldest first,
+        // and the turns a call was read for.
+        var toolTurns: [String] = []
+        var turnsWithCalls = Set<String>()
 
         // Opencode's columns came in over several releases and its tables were
         // renamed once already (`session_v2`). A column the parser can do
@@ -154,52 +166,92 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                 if type == "user" {
                     collector.firstMessage(object["text"] as? String, session: sessionID)
                 }
-                events.append(contentsOf: Self.events(
+                if type == "assistant", object["finish"] as? String == "tool-calls" {
+                    toolTurns.append(messageID)
+                }
+                let read = Self.events(
                     messageID: messageID,
                     sessionID: sessionID,
                     type: type,
                     ts: ts,
                     cwd: sessions[sessionID],
-                    data: object))
+                    data: object)
+                if read.contains(where: { $0.kind == .toolCall }) {
+                    turnsWithCalls.insert(messageID)
+                }
+                events.append(contentsOf: read)
             }
         }
 
-        // A part is updated while its tool runs, and a turn resumed long after
-        // its message was written adds parts with new times: the window follows
-        // the part's own update time, never its message's.
         if readsParts {
-            let partUpdated = partTable.column("time_updated", or: "time_created")
-            try Self.query(
+            try Self.readParts(
                 handle,
-                """
-                SELECT message_id, session_id, ordinal, time_created, data FROM session_part
-                WHERE \(partUpdated) >= ? AND type IN ('text', 'tool')
-                ORDER BY time_created, message_id, ordinal
-                """,
-                bind: cutoffMillis)
-            { row in
-                guard let messageID = row.text(0), let sessionID = row.text(1), let json = row.text(4)
-                else { return }
-                guard let data = json.data(using: .utf8),
-                      let part = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-                else {
-                    skipped += 1
-                    return
-                }
-                let created = Date(timeIntervalSince1970: row.double(3) / 1000)
-                if let event = Self.event(
-                    part: part,
-                    index: Int(row.double(2)),
-                    messageID: messageID,
-                    sessionID: sessionID,
-                    at: created,
-                    cwd: sessions[sessionID])
-                {
-                    events.append(event)
-                }
-            }
+                updated: partTable.column("time_updated", or: "time_created"),
+                since: cutoffMillis,
+                cwds: sessions,
+                into: &events,
+                skipped: &skipped,
+                turnsWithCalls: &turnsWithCalls)
         }
-        return ParseResult(events: events, skippedLines: skipped, titles: collector.titles)
+        return ParseResult(
+            events: events,
+            skippedLines: skipped,
+            titles: collector.titles,
+            gaps: Self.coverageGap(turns: toolTurns, withCalls: turnsWithCalls).map { [$0] } ?? [])
+    }
+
+    /// A part is updated while its tool runs, and a turn resumed long after its
+    /// message was written adds parts with new times: the window follows the
+    /// part's own update time, never its message's.
+    private static func readParts(
+        _ handle: OpaquePointer,
+        updated: String,
+        since cutoffMillis: Double,
+        cwds: [String: String],
+        into events: inout [Event],
+        skipped: inout Int,
+        turnsWithCalls: inout Set<String>) throws
+    {
+        try query(
+            handle,
+            """
+            SELECT message_id, session_id, ordinal, time_created, data FROM session_part
+            WHERE \(updated) >= ? AND type IN ('text', 'tool')
+            ORDER BY time_created, message_id, ordinal
+            """,
+            bind: cutoffMillis)
+        { row in
+            guard let messageID = row.text(0), let sessionID = row.text(1), let json = row.text(4)
+            else { return }
+            guard let data = json.data(using: .utf8),
+                  let part = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            else {
+                skipped += 1
+                return
+            }
+            guard let event = event(
+                part: part,
+                index: Int(row.double(2)),
+                messageID: messageID,
+                sessionID: sessionID,
+                at: Date(timeIntervalSince1970: row.double(3) / 1000),
+                cwd: cwds[sessionID])
+            else { return }
+            if event.kind == .toolCall {
+                turnsWithCalls.insert(messageID)
+            }
+            events.append(event)
+        }
+    }
+
+    /// A gap when most of the latest turns that called tools show no call.
+    /// Only the latest count: a long readable history must not hide that the
+    /// newest turns are unreadable.
+    static func coverageGap(turns: [String], withCalls: Set<String>) -> CoverageGap? {
+        let recent = turns.suffix(recentTurns)
+        let unread = recent.filter { !withCalls.contains($0) }.count
+        guard unread >= unreadForAGap, unread * 2 > recent.count else { return nil }
+        return CoverageGap(agent: .opencode, unread: unread, expected: recent.count)
     }
 
     // MARK: - Mapping

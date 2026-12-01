@@ -176,6 +176,7 @@ extension UITranslations {
         .ruleExamplesIgnore: "Dokunmaz",
         .outsideProject: "proje dışında",
         .genericError: "Bir şeyler ters gitti. Hatayı görmek için teknik ayrıntıları aç.",
+        .coverageGap: "%@ komutları okunamıyor: %d tur eksik (son %d turdan). Trailwarden'ın güncellenmesi gerekebilir.",
         .languageSection: "Dil",
         .languageSystem: "Sistem",
         .languageHint: "Arayüz dili. Değişiklik hemen uygulanır.",

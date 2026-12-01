@@ -176,6 +176,7 @@ extension UITranslations {
         .ruleExamplesIgnore: "Lässt in Ruhe",
         .outsideProject: "außerhalb des Projekts",
         .genericError: "Etwas ist schiefgelaufen. Schalte technische Details ein, um den Fehler zu sehen.",
+        .coverageGap: "%@-Befehle konnten nicht gelesen werden: %d Durchgänge fehlen (von den letzten %d). Trailwarden braucht vielleicht ein Update.",
         .languageSection: "Sprache",
         .languageSystem: "System",
         .languageHint: "Sprache der Oberfläche. Änderungen gelten sofort.",

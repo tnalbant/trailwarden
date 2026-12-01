@@ -62,6 +62,9 @@ public struct ScanReport: Sendable, Equatable {
     public var skippedLines = 0
     /// Files that could not be parsed at all; a broken file never aborts the scan.
     public var failures: [String] = []
+    /// Sources that were read, but whose own record says it holds tool calls
+    /// the parser could not read: the index is incomplete for that agent.
+    public var coverageGaps: [CoverageGap] = []
 
     public init() {}
 }
@@ -180,6 +183,7 @@ public struct TranscriptScanner {
         do {
             let since = try store.latestTimestamp(agent: source.agent)
             let result = try source.parser.parse(database: source.database, since: since)
+            report.coverageGaps.append(contentsOf: result.gaps)
             guard !result.events.isEmpty else {
                 try store.markReread(agent: source.agent)
                 report.filesParsed += 1

@@ -175,6 +175,7 @@ public extension UITranslations {
         .ruleExamplesIgnore: "Leaves alone",
         .outsideProject: "outside the project",
         .genericError: "Something went wrong. Turn on technical details to see the error.",
+        .coverageGap: "%@ commands could not be read: %d turns missing (of the latest %d). Trailwarden may need an update.",
         .languageSection: "Language",
         .languageSystem: "System",
         .languageHint: "Interface language. A change applies immediately.",

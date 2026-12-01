@@ -312,7 +312,8 @@ final class AppModel: ObservableObject {
                 } catch {
                     settingsFailure = TechnicalDetails.errorText(error)
                 }
-                let failure = report.failures.first.map { TechnicalDetails.errorText(raw: $0) }
+                let failure = report.coverageGaps.first.map(Formatting.coverageGapText)
+                    ?? report.failures.first.map { TechnicalDetails.errorText(raw: $0) }
                     ?? settingsFailure
                 return (report.eventsStored, failure)
             } catch {

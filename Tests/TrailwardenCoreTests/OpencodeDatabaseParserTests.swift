@@ -225,4 +225,71 @@ final class OpencodeDatabaseParserTests: XCTestCase {
         alter("DROP TABLE session_v2; DROP TABLE session_message")
         XCTAssertTrue(try OpencodeDatabaseParser().parse(database: url, since: nil).events.isEmpty)
     }
+
+    // MARK: - Coverage
+
+    /// Assistant turns that say they ended by calling tools, with nothing in
+    /// `content` and no part rows: what the index looks like when opencode
+    /// moves its parts somewhere the parser does not read.
+    private func addTurnsThatCalledTools(_ count: Int, from start: Int = 1_800_000_100_000) {
+        let rows = (0 ..< count).map { index in
+            "('turn_\(index)', 'ses_1', 'assistant', \(100 + index), \(start + index * 1000), "
+                + "\(start + index * 1000), '{\"content\":[],\"finish\":\"tool-calls\"}')"
+        }
+        alter("INSERT INTO session_message VALUES " + rows.joined(separator: ", "))
+    }
+
+    func testTurnsThatCalledToolsButShowNoneAreReported() throws {
+        addTurnsThatCalledTools(4)
+        let result = try OpencodeDatabaseParser().parse(database: url, since: nil)
+        XCTAssertEqual(result.gaps, [CoverageGap(agent: .opencode, unread: 4, expected: 4)])
+        XCTAssertFalse(result.events.isEmpty, "what can be read is still kept")
+    }
+
+    func testAMovedPartTableIsReported() throws {
+        addPartTable()
+        addTurnsThatCalledTools(3)
+        alter("ALTER TABLE session_part RENAME TO session_part_v3")
+        let gaps = try OpencodeDatabaseParser().parse(database: url, since: nil).gaps
+        XCTAssertEqual(gaps, [CoverageGap(agent: .opencode, unread: 4, expected: 4)])
+    }
+
+    /// The scan keeps what it could read and says what it could not, instead of
+    /// a silent partial index.
+    func testTheScanReportsTheGapAndKeepsTheRest() throws {
+        addTurnsThatCalledTools(4)
+        let store = try EventStore(inMemory: true)
+        let source = DatabaseSource(database: url, parser: OpencodeDatabaseParser())
+        let report = try TranscriptScanner(store: store).scan(roots: [], databases: [source])
+        XCTAssertEqual(report.coverageGaps, [CoverageGap(agent: .opencode, unread: 4, expected: 4)])
+        XCTAssertTrue(report.failures.isEmpty)
+        XCTAssertGreaterThan(report.eventsStored, 0)
+    }
+
+    func testReadablePartsAreNoGap() throws {
+        addPartTable()
+        XCTAssertEqual(try OpencodeDatabaseParser().parse(database: url, since: nil).gaps, [])
+    }
+
+    /// An interrupted turn can end on `tool-calls` with no call recorded
+    /// (about 1.6 % of the turns in a real history): a few are not a gap.
+    func testAFewTurnsWithoutCallsAreNoGap() throws {
+        addPartTable()
+        addTurnsThatCalledTools(2)
+        XCTAssertEqual(try OpencodeDatabaseParser().parse(database: url, since: nil).gaps, [])
+    }
+
+    /// Only the latest turns count: years of readable history must not hide
+    /// that the newest ones are unreadable.
+    func testOldReadableHistoryDoesNotHideANewGap() throws {
+        let readable = (0 ..< 40).map { index in
+            "('old_\(index)', 'ses_1', 'assistant', \(200 + index), \(1_700_000_000_000 + index), "
+                + "\(1_700_000_000_000 + index), '{\"finish\":\"tool-calls\",\"content\":"
+                + "[{\"type\":\"tool\",\"name\":\"shell\",\"state\":{\"input\":{\"command\":\"ls\"}}}]}')"
+        }
+        alter("INSERT INTO session_message VALUES " + readable.joined(separator: ", "))
+        addTurnsThatCalledTools(OpencodeDatabaseParser.recentTurns)
+        let gaps = try OpencodeDatabaseParser().parse(database: url, since: nil).gaps
+        XCTAssertEqual(gaps.first?.unread, OpencodeDatabaseParser.recentTurns)
+    }
 }

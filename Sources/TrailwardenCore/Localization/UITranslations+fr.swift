@@ -176,6 +176,7 @@ extension UITranslations {
         .ruleExamplesIgnore: "Laisse passer",
         .outsideProject: "hors du projet",
         .genericError: "Une erreur s'est produite. Activez les détails techniques pour voir l'erreur.",
+        .coverageGap: "Les commandes %@ n'ont pas pu être lues : %d tours manquants (sur les %d derniers). Trailwarden a peut-être besoin d'une mise à jour.",
         .languageSection: "Langue",
         .languageSystem: "Système",
         .languageHint: "Langue de l'interface. Le changement s'applique aussitôt.",
