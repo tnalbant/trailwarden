@@ -217,8 +217,12 @@ def scan_history():
         if t.endswith(" tag"):
             kinds[t.split()[0]] = "tag"
     want_objs = [s for s, k in kinds.items() if k in ("blob", "commit", "tag")]
-    proc = subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    proc.stdin.write("\n".join(want_objs).encode() + b"\n"); proc.stdin.close()
+    # The list goes in from a file, not a pipe: written to a pipe while nothing
+    # reads git's output, it deadlocks once both pipe buffers fill (64 KB on
+    # Linux), and CI then hangs until its timeout.
+    id_list = tempfile.TemporaryFile()
+    id_list.write("\n".join(want_objs).encode() + b"\n"); id_list.seek(0)
+    proc = subprocess.Popen(["git", "cat-file", "--batch"], stdin=id_list, stdout=subprocess.PIPE)
     per_loc = {}  # (location) -> hits, first
     for _ in want_objs:
         header = proc.stdout.readline().split()
@@ -239,7 +243,7 @@ def scan_history():
         else:
             label = f"{kind} {sha[:7]}" + (" (message/identity)" if kind == "commit" else " (tag message)")
             record("history", label, hits, sha[:7])
-    proc.wait()
+    proc.wait(); id_list.close()
     order = run("git", "rev-list", "--exclude=refs/stash", "--all", "--topo-order", "--reverse", text=True).stdout.split()
     rank = {s[:7]: i for i, s in enumerate(order)}
     for (scope, p), (agg, blobs) in sorted(per_loc.items()):
