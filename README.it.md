@@ -6,7 +6,7 @@
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Italiano** · [Français](README.fr.md)
 
-**I tuoi agenti cancellano la loro cronologia. Trailwarden la conserva.**
+**I tuoi agenti possono cancellare la loro cronologia. Trailwarden la conserva.**
 
 **Il registro di controllo per i tuoi agenti di programmazione.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot e Hermes Agent scrivono già tutto quello che fanno sul tuo Mac. Trailwarden legge

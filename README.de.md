@@ -6,7 +6,7 @@
 
 [English](README.md) · [Türkçe](README.tr.md) · **Deutsch** · [Español](README.es.md) · [Italiano](README.it.md) · [Français](README.fr.md)
 
-**Deine Agenten löschen ihren Verlauf. Trailwarden bewahrt ihn auf.**
+**Deine Agenten können ihren Verlauf löschen. Trailwarden bewahrt ihn auf.**
 
 **Das Prüfprotokoll für deine Coding-Agenten.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot und Hermes Agent schreiben schon jetzt alles mit, was sie auf deinem Mac tun. Trailwarden liest
