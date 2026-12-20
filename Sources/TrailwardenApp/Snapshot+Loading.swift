@@ -4,6 +4,21 @@
 import Foundation
 import TrailwardenCore
 
+/// Everything the menu bar shows, gathered off the store in one pass.
+struct Snapshot: Sendable, Equatable {
+    var criticalToday = 0
+    var warnToday = 0
+    var sessions: [SessionSummary] = []
+    var totalEvents = 0
+    /// What the agent actually did today, newest first. The panel leads with
+    /// these because "hermes · ~ · 6 events" tells a reader nothing.
+    var recentActions: [ActivityItem] = []
+    var latestCritical: ActivityItem?
+    var messagesToday = 0
+    /// Critical findings nobody has reviewed yet.
+    var unreviewedCritical = 0
+}
+
 extension Snapshot {
     /// The menu bar's state and the sessions active in the last two minutes,
     /// read on a connection of its own. Safe to call off the main actor.
@@ -11,7 +26,8 @@ extension Snapshot {
         let store = try EventStore(url: url)
         var snapshot = Snapshot()
         snapshot.sessions = try store.sessions()
-        snapshot.totalEvents = try store.eventCount()
+        // Every session row keeps its own count; counting the events reads far more.
+        snapshot.totalEvents = snapshot.sessions.reduce(0) { $0 + $1.eventCount }
 
         let startOfDay = Calendar.current.startOfDay(for: Date())
         let today = try store.events(matching: EventQuery(since: startOfDay, limit: 500))

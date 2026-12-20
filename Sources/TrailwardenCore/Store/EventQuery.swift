@@ -79,6 +79,12 @@ public struct EventQuery: Sendable {
         self.includeRawJSON = includeRawJSON
     }
 
+    /// Neither a start date nor a session narrows the query, so the findings
+    /// themselves have to be looked up by index.
+    var readsWholeHistory: Bool {
+        since == nil && (sessionIDs ?? []).isEmpty
+    }
+
     /// The search text as FTS5 tokens, each one a prefix, so user input can never
     /// inject FTS syntax (a bare `rm -rf` would otherwise be parsed as a column
     /// filter).
@@ -189,6 +195,12 @@ public extension EventStore {
 
     // MARK: - SQL
 
+    /// The severities from `lowest` up, quoted for `IN`: this form uses the index
+    /// on `severity`, where a comparison of `severity_rank` reads every event.
+    static func severityList(from lowest: Severity) -> String {
+        Severity.allCases.filter { $0 >= lowest }.map { "'\($0.rawValue)'" }.joined(separator: ",")
+    }
+
     static let eventColumnsWithoutRaw = """
     events.id, events.ts, events.agent, events.session_id, events.kind, events.cwd,
     events.git_branch, events.tool, events.command, events.paths, events.preview,
@@ -222,11 +234,14 @@ public extension EventStore {
             values.append(contentsOf: agents.sorted { $0.rawValue < $1.rawValue }.map { .text($0.rawValue) })
         }
         if let severity = query.minimumSeverity {
-            conditions.append("events.severity_rank IS NOT NULL AND events.severity_rank >= ?")
-            values.append(.int(severity.rank))
+            conditions.append(query.readsWholeHistory
+                ? "events.severity IN (\(Self.severityList(from: severity)))"
+                : "events.severity_rank >= \(severity.rank)")
         }
         if query.onlyFindings {
-            conditions.append("events.severity_rank IS NOT NULL")
+            conditions.append(query.readsWholeHistory
+                ? "events.severity IN (\(Self.severityList(from: .info)))"
+                : "events.severity_rank IS NOT NULL")
         }
         if let projects = query.projects, !projects.isEmpty {
             let placeholders = projects.map { _ in "?" }.joined(separator: ",")

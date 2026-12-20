@@ -121,15 +121,22 @@ public enum Inbox {
 
     /// How many unreviewed critical findings there are, counted in SQL: no
     /// event is decoded. Counts the same (event, hit) pairs and file findings
-    /// as `load`.
+    /// as `load`. `severity` is the worst active hit of the event, and indexed:
+    /// looking for the word in `risk` read the whole index, half a minute on a
+    /// large one, and the menu bar waits for this number.
     public static func unreviewedCriticalCount(in store: EventStore) throws -> Int {
+        let statement = try store.database.prepare(unreviewedCriticalSQL)
+        return try statement.step() ? (statement.int(0) ?? 0) : 0
+    }
+
+    static var unreviewedCriticalSQL: String {
         let decided = ReviewState.allCases.filter { $0 != .new }.map { "'\($0.rawValue)'" }
             .joined(separator: ",")
-        let statement = try store.database.prepare("""
+        return """
         SELECT COUNT(*) FROM (
             SELECT 'event:' || events.id || ':' || json_extract(hit.value, '$.ruleId') AS finding_key
             FROM events, json_each(events.risk) AS hit
-            WHERE events.risk LIKE '%"critical"%'
+            WHERE events.severity = 'critical'
               AND json_extract(hit.value, '$.severity') = 'critical'
               AND COALESCE(json_extract(hit.value, '$.allowed'), 0) = 0
             UNION
@@ -138,8 +145,7 @@ public enum Inbox {
         WHERE NOT EXISTS (
             SELECT 1 FROM finding_reviews AS review
             WHERE review.finding_key = open.finding_key AND review.state IN (\(decided)))
-        """)
-        return try statement.step() ? (statement.int(0) ?? 0) : 0
+        """
     }
 
     /// The reader's one-time choice about findings from before the first 0.3

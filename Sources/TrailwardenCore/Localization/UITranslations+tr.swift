@@ -277,6 +277,7 @@ extension UITranslations {
         .priceSaveFailed: "Fiyat kaydedilemedi.",
         .preparingIndex: "İndeks güncelleniyor…",
         .preparingIndexDetail: "Trailwarden indeksini bu sürüme uyarlıyor. Bu bir kez olur ve birkaç saniye sürebilir.",
+        .readingRecords: "Kayıtlar okunuyor…",
         .pricesWindow: "Fiyatlar",
         .editPrices: "Fiyatları düzenle…",
         .pricesSummary: "%@ · %d tanesinin fiyatı yok · %@",

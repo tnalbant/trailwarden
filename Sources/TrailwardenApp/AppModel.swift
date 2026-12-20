@@ -4,21 +4,6 @@
 import Foundation
 import TrailwardenCore
 
-/// Everything the menu bar shows, gathered off the store in one pass.
-struct Snapshot: Sendable, Equatable {
-    var criticalToday = 0
-    var warnToday = 0
-    var sessions: [SessionSummary] = []
-    var totalEvents = 0
-    /// What the agent actually did today, newest first. The panel leads with
-    /// these because "hermes · ~ · 6 events" tells a reader nothing.
-    var recentActions: [ActivityItem] = []
-    var latestCritical: ActivityItem?
-    var messagesToday = 0
-    /// Critical findings nobody has reviewed yet.
-    var unreviewedCritical = 0
-}
-
 /// One transcript directory shown during onboarding.
 struct TranscriptRoot: Identifiable, Sendable {
     let agent: Agent
@@ -39,6 +24,9 @@ final class AppModel: ObservableObject {
     static let onboardingKey = "trailwarden.onboarding.complete"
 
     @Published private(set) var snapshot = Snapshot()
+    /// False until the stored records were read once: an empty `snapshot` before
+    /// that means "not read yet", never "nothing recorded".
+    @Published private(set) var snapshotLoaded = false
     /// Set by the menu bar when a session row is clicked; the main window picks
     /// it up, switches the timeline to that session, and clears it again.
     @Published var sessionToOpen: String?
@@ -244,7 +232,9 @@ final class AppModel: ObservableObject {
         while refreshPending {
             refreshPending = false
             let url = databaseURL
-            let loaded = await Task.detached(priority: .utility) {
+            // At launch someone may be looking at the empty panel, while the live
+            // guard's catch-up scan competes for the disk.
+            let loaded = await Task.detached(priority: snapshotLoaded ? .utility : .userInitiated) {
                 Result { try Snapshot.load(at: url) }
             }.value
             switch loaded {
@@ -258,6 +248,7 @@ final class AppModel: ObservableObject {
             case let .failure(error):
                 errorMessage = TechnicalDetails.errorText(error)
             }
+            snapshotLoaded = true
         }
     }
 

@@ -139,6 +139,42 @@ final class InboxTests: XCTestCase {
         XCTAssertEqual(try Inbox.unreviewedCriticalCount(in: store), loaded)
     }
 
+    /// The menu bar waits for these at launch; without the index on `severity`
+    /// each one reads every event ever stored (24 s on a 1.2 GB index).
+    func testFindingsOfTheWholeHistoryAreLookedUpByIndex() throws {
+        let findings = try store.timelineSQL(EventQuery(onlyFindings: true), columns: "events.id").0
+        let critical = try store.timelineSQL(EventQuery(minimumSeverity: .critical), columns: "events.id").0
+        for sql in [Inbox.unreviewedCriticalSQL, findings, critical] {
+            let plan = try store.database.prepare("EXPLAIN QUERY PLAN " + sql)
+            var steps: [String] = []
+            while try plan.step() {
+                plan.text(3).map { steps.append($0) }
+            }
+            XCTAssertTrue(steps.contains { $0.contains("idx_events_severity") }, "\(steps)")
+        }
+    }
+
+    func testActiveSessionsReadOnlyTheLastMinutes() throws {
+        let plan = try store.database.prepare("EXPLAIN QUERY PLAN " + EventStore.activeSessionsSQL)
+        XCTAssertTrue(try plan.step())
+        XCTAssertTrue(plan.text(3)?.contains("idx_events_ts (ts>?)") == true, plan.text(3) ?? "")
+    }
+
+    /// The panel adds up the session rows instead of counting the events.
+    func testSessionCountsAddUpToTheEventCount() throws {
+        try store.insert(events: [
+            event("e1", ago: 10, risk: []), event("e2", ago: 20, risk: []),
+            event("e1", ago: 5, risk: []), event("old", ago: 400 * 86400, risk: [])
+        ])
+        func total() throws -> Int {
+            try store.sessions().reduce(0) { $0 + $1.eventCount }
+        }
+        XCTAssertEqual(try total(), try store.eventCount())
+        try store.prune(eventsOlderThanDays: 365, now: launch)
+        XCTAssertEqual(try total(), try store.eventCount())
+        XCTAssertEqual(try total(), 2)
+    }
+
     func testEqualSeverityAndTimeSortById() throws {
         try store.insert(events: [
             event("b", ago: 10, risk: [hit("R1", .warn)]),

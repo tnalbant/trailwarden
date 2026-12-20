@@ -207,7 +207,8 @@ struct MenuBarView: View {
                         .truncationMode(.middle)
                 }
             } else if model.snapshot.totalEvents == 0 {
-                Text(model.isScanning ? model.scanLabel : L(.noDataYet))
+                Text(model.isScanning ? model
+                    .scanLabel : L(model.snapshotLoaded ? .noDataYet : .readingRecords))
                     .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.secondary)
             } else {
@@ -252,7 +253,7 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 7) {
             SectionLabel(text: L(.whatHappened))
             if model.snapshot.recentActions.isEmpty {
-                Text(L(.noSessionsFound))
+                Text(L(model.snapshotLoaded ? .noSessionsFound : .readingRecords))
                     .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.secondary)
             } else {

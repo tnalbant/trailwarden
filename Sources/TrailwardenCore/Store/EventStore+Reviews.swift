@@ -88,7 +88,7 @@ public extension EventStore {
             .joined(separator: ",")
         let statement = try database.prepare("""
         SELECT \(Self.eventColumnsWithoutRaw) FROM events
-        WHERE events.severity_rank IS NOT NULL
+        WHERE events.severity IN (\(Self.severityList(from: .info)))
           AND EXISTS (
             SELECT 1 FROM json_each(events.risk) AS hit
             WHERE COALESCE(json_extract(hit.value, '$.allowed'), 0) = 0

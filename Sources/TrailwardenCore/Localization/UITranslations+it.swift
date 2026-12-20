@@ -277,6 +277,7 @@ extension UITranslations {
         .priceSaveFailed: "Impossibile salvare il prezzo.",
         .preparingIndex: "Aggiornamento dell'indice…",
         .preparingIndexDetail: "Trailwarden sta aggiornando il tuo indice per questa versione. Succede una sola volta e può richiedere qualche secondo.",
+        .readingRecords: "Lettura delle registrazioni…",
         .pricesWindow: "Prezzi",
         .editPrices: "Modifica prezzi…",
         .pricesSummary: "%@ · %d senza prezzo · %@",
