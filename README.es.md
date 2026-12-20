@@ -29,7 +29,7 @@ Un vistazo de 101 segundos a lo que hace:
 
 https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
-> Estado: **v1.0.0** — ve lo que un agente instaló y abrió por su cuenta, y cuándo siguió mientras nadie miraba; avisos en palabras claras, en seis tipos, listos para copiar y preguntar a un asistente; búsqueda en cada mensaje y ⌘K, turnos, tus protecciones comprobadas, Panorama con gráficos, cuota y coste, 36 reglas.
+> Estado: **v1.1.0** — ve lo que un agente instaló y abrió por su cuenta, y cuándo siguió mientras nadie miraba; avisos en palabras claras, en seis tipos, listos para copiar y preguntar a un asistente; búsqueda en cada mensaje y ⌘K, turnos, tus protecciones comprobadas, Panorama con gráficos, cuota y coste, 36 reglas.
 > Interfaz en inglés (EE. UU.), turco, alemán, español, italiano y francés.
 
 ![Panorama](docs/screenshots/report-light.png)

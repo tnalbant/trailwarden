@@ -29,7 +29,7 @@ Uno sguardo di 101 secondi su cosa fa:
 
 https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
-> Stato: **v1.0.0** — vede cosa un agente ha installato e avviato da solo, e quando è andato avanti mentre nessuno guardava; avvisi in parole semplici, in sei tipi, da copiare per chiedere a un assistente; ricerca in ogni messaggio e ⌘K, turni, le tue protezioni verificate, Analisi con grafici, quota e costo, 36 regole.
+> Stato: **v1.1.0** — vede cosa un agente ha installato e avviato da solo, e quando è andato avanti mentre nessuno guardava; avvisi in parole semplici, in sei tipi, da copiare per chiedere a un assistente; ricerca in ogni messaggio e ⌘K, turni, le tue protezioni verificate, Analisi con grafici, quota e costo, 36 regole.
 > Interfaccia in inglese (US), turco, tedesco, spagnolo, italiano e francese.
 
 ![Analisi](docs/screenshots/report-light.png)

@@ -29,7 +29,7 @@ Un aperçu de 101 secondes de ce qu'il fait :
 
 https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
-> État : **v1.0.0** — voit ce qu'un agent a installé et lancé de lui-même, et quand il a continué alors que personne ne regardait ; des alertes en mots simples, en six types, à copier pour interroger un assistant ; recherche dans chaque message et ⌘K, tours, tes protections vérifiées, Aperçu avec graphiques, quota et coût, 36 règles.
+> État : **v1.1.0** — voit ce qu'un agent a installé et lancé de lui-même, et quand il a continué alors que personne ne regardait ; des alertes en mots simples, en six types, à copier pour interroger un assistant ; recherche dans chaque message et ⌘K, tours, tes protections vérifiées, Aperçu avec graphiques, quota et coût, 36 règles.
 > Interface en anglais (US), turc, allemand, espagnol, italien et français.
 
 ![Aperçu](docs/screenshots/report-light.png)

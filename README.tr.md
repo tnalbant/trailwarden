@@ -30,7 +30,7 @@ Ne yaptığına 101 saniyelik bakış:
 
 https://github.com/user-attachments/assets/97c78d3a-de5b-4424-b828-09b1351423e5
 
-> Durum: **v1.0.0** — bir ajanın kendi başına kurup açtığı programı ve kimse bakmazken işe devam ettiğini görür; uyarılar sade dille, altı türde, bir asistana sormak için kopyalanabilir; her mesajda arama ve ⌘K, turlar, korumaların denetimi, grafikli İçgörüler, kota ve maliyet, 36 kural.
+> Durum: **v1.1.0** — bir ajanın kendi başına kurup açtığı programı ve kimse bakmazken işe devam ettiğini görür; uyarılar sade dille, altı türde, bir asistana sormak için kopyalanabilir; her mesajda arama ve ⌘K, turlar, korumaların denetimi, grafikli İçgörüler, kota ve maliyet, 36 kural.
 > Arayüz İngilizce (ABD), Türkçe, Almanca, İspanyolca, İtalyanca ve Fransızca.
 
 ![İçgörüler](docs/screenshots/report-light.tr.png)

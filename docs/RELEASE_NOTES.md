@@ -1,4 +1,23 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+# Trailwarden 1.1.0
+
+Your records are there the moment the app opens, and a warning about what Hermes did arrives when it happens, not days later.
+
+## Changed
+
+- **The panel says when it is still reading.** Until the first read of the index is done, the menu bar panel shows "Reading your records…" instead of "No data yet — hit Scan.", in all six languages.
+
+## Fixed
+
+- **The panel is filled right after launch.** Two of its numbers, the critical findings waiting for review and the sessions running now, read the whole index before anything was shown: over half a minute each on a 1.2 GB index after a cold start. Both now use an index, and the panel fills in about a second. The scan for new records runs behind it as before. The inbox uses the same faster lookup.
+- **Warnings made of several Hermes events are found live.** An install and the start of the installed app (R35), a secret read before a network command (R31), and many deletes or moves in a row (R32, R33) could be missed when Hermes wrote the steps at different moments, and turned up only when the rules were next run over the whole history.
+- **An old event no longer notifies as if it had just happened.** A finding that a rule check adds to an event from the past waits in the inbox without a notification, in the app and in `trailwarden watch`.
+
+## Before publishing, check on a Mac
+
+- **Launch with the live guard on.** Quit and reopen the app on a large index: the panel shows today's records within a few seconds while the catch-up scan runs.
+- **Rules tab.** Opening it after a launch sends no notification about old events.
+
 # Trailwarden 1.0.0
 
 See what an agent installed and started on its own, and when it carried on while nobody was watching. Warnings now say what happened in plain words, fall into six kinds, and can be copied with their explanation to ask an AI assistant what they mean. opencode commands are read again.

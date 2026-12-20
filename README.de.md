@@ -29,7 +29,7 @@ Ein Blick von 101 Sekunden darauf, was es tut:
 
 https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
-> Status: **v1.0.0** – sieht, was ein Agent von sich aus installiert und gestartet hat und wann er weitermachte, während niemand zusah; Warnungen in klaren Worten, in sechs Arten, zum Kopieren für eine Frage an einen Assistenten; Suche über jede Nachricht und ⌘K, Gesprächsrunden, Prüfung deiner Schutzmaßnahmen, Einblicke mit Diagrammen, Kontingent und Kosten, 36 Regeln.
+> Status: **v1.1.0** – sieht, was ein Agent von sich aus installiert und gestartet hat und wann er weitermachte, während niemand zusah; Warnungen in klaren Worten, in sechs Arten, zum Kopieren für eine Frage an einen Assistenten; Suche über jede Nachricht und ⌘K, Gesprächsrunden, Prüfung deiner Schutzmaßnahmen, Einblicke mit Diagrammen, Kontingent und Kosten, 36 Regeln.
 > Oberfläche auf Englisch (US), Türkisch, Deutsch, Spanisch, Italienisch und Französisch.
 
 ![Einblicke](docs/screenshots/report-light.png)
