@@ -325,6 +325,7 @@ private final class LiveWorker: @unchecked Sendable {
             NSLog("Trailwarden live guard could not load the rules: %@", String(describing: error))
             return
         }
+        try? guardState.settle(in: store)
         let report = TranscriptScanner(
             store: store,
             rules: engine,

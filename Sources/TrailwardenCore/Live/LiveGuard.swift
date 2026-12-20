@@ -42,14 +42,20 @@ public struct LiveGuard: Sendable {
         self.grace = grace
     }
 
+    /// Called right before a live pass reads: findings already stored on older
+    /// events came from elsewhere (the rules re-run over the history, a rescan).
+    /// They wait in the inbox and are not news. One within `grace` is left for
+    /// the pass, so a rescan that beats the watcher to a fresh event hides nothing.
+    public mutating func settle(in store: EventStore, now: Date = Date()) throws {
+        let old = now.addingTimeInterval(-grace)
+        for event in try unreported(in: store) where event.ts < old {
+            reported.formUnion(keys(of: event))
+        }
+    }
+
     /// New findings, oldest first, each reported once.
     public mutating func newFindings(in store: EventStore) throws -> [Event] {
-        var query = EventQuery(since: startedAt.addingTimeInterval(-grace), minimumSeverity: threshold)
-        query.includeRawJSON = false
-        query.limit = 200
-        let fresh = try store.events(matching: query)
-            .filter { !keys(of: $0).isSubset(of: reported) }
-            .sorted { $0.ts < $1.ts }
+        let fresh = try unreported(in: store).sorted { $0.ts < $1.ts }
         for event in fresh {
             reported.formUnion(keys(of: event))
         }
@@ -58,6 +64,13 @@ public struct LiveGuard: Sendable {
 }
 
 private extension LiveGuard {
+    func unreported(in store: EventStore) throws -> [Event] {
+        var query = EventQuery(since: startedAt.addingTimeInterval(-grace), minimumSeverity: threshold)
+        query.includeRawJSON = false
+        query.limit = 200
+        return try store.events(matching: query).filter { !keys(of: $0).isSubset(of: reported) }
+    }
+
     /// The findings of an event that reach the threshold. R31-R33 never notify:
     /// they are a pattern to look at in the timeline, not an alarm. R35 does.
     func keys(of event: Event) -> Set<String> {

@@ -170,4 +170,51 @@ final class SoftwareInstallRulesTests: XCTestCase {
         XCTAssertEqual(alert.title, "A program was installed and opened")
         XCTAssertEqual(alert.subtitle, "opencode")
     }
+
+    // MARK: - Found in the live pass, not at the next rule check
+
+    private func hermes(_ id: String, at offset: TimeInterval, _ command: String) -> Event {
+        Event(
+            id: id, ts: t0.addingTimeInterval(offset), agent: .hermes, sessionId: "h", kind: .toolCall,
+            tool: "terminal", command: command, preview: command)
+    }
+
+    /// Hermes sends its session's token counter with every pass, stamped when the
+    /// session started.
+    private var counter: Event {
+        Event(id: "h:tokens", ts: t0, agent: .hermes, sessionId: "h", kind: .tokenUsage, preview: "tokens")
+    }
+
+    /// The counter must not move the look-back to the start of the session, where
+    /// the install of an earlier pass is out of sight.
+    func testATokenCounterDoesNotHideTheInstallOfAnEarlierPass() throws {
+        let store = try EventStore(inMemory: true)
+        let engine = try RuleEngine(rules: RuleCatalog.builtIn())
+        for event in [
+            hermes("install", at: 990, "brew install --cask mumuplayer"),
+            hermes("launch", at: 1400, "open -a MuMuPlayer")
+        ] {
+            try store.insert(events: engine.annotateSequences(
+                engine.annotate([event, counter]),
+                store: store))
+        }
+        let launch = try XCTUnwrap(store.event(id: "launch"))
+        XCTAssertEqual(launch.risk.map(\.ruleId), ["R35"])
+    }
+
+    /// A finding that a re-check of the stored history adds to an old event is for
+    /// the inbox; a finding a live pass brings is news, however late it is read.
+    func testAnOldFindingAddedOutsideALivePassIsNotNews() throws {
+        let store = try EventStore(inMemory: true)
+        var live = LiveGuard(startedAt: t0)
+        let found = [RiskHit(ruleId: "R35", severity: .critical, message: "m")]
+        let now = t0.addingTimeInterval(86400)
+        try store.insert(events: [
+            hermes("old", at: 60, "open -a A").withRisk(found),
+            hermes("justNow", at: 86390, "open -a B").withRisk(found)
+        ])
+        try live.settle(in: store, now: now)
+        try store.insert(events: [hermes("readLate", at: 120, "open -a C").withRisk(found)])
+        XCTAssertEqual(try live.newFindings(in: store).map(\.id), ["readLate", "justNow"])
+    }
 }

@@ -99,6 +99,7 @@ private final class WatchSession: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let database, let engine = try? rules.engine(for: database) else { return }
+        try? guardState.settle(in: database)
         _ = TranscriptScanner(store: database, rules: engine, protection: protection)
             .scan(changed: urls, roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
         guard let fresh = try? guardState.newFindings(in: database) else { return }

@@ -42,17 +42,21 @@ public extension RuleEngine {
     {
         guard !events.isEmpty else { return events }
         let batchIDs = Set(events.map(\.id))
+        // Messages too: a continue from the agent's app (R36) and the reader's own
+        // message that ends it.
+        let read: Set<EventKind> = [.toolCall, .fileChange, .message]
         var earlier: [Event] = []
         for (session, inSession) in Dictionary(grouping: events, by: \.sessionId) {
-            guard let first = inSession.map(\.ts).min() else { continue }
+            // Only the kinds a sequence reads: Hermes sends its session's token counter
+            // with every pass, stamped when the session started, and counting back from
+            // there would miss what the session did since.
+            guard let first = inSession.filter({ read.contains($0.kind) }).map(\.ts).min() else { continue }
             var query = EventQuery(
                 since: first.addingTimeInterval(-SequenceRules.lookBack),
                 until: first,
                 sessionIDs: [session],
                 includeRawJSON: false)
-            // Messages too: a continue from the agent's app (R36) and the reader's
-            // own message that ends it.
-            query.excludedKinds = Set(EventKind.allCases).subtracting([.toolCall, .fileChange, .message])
+            query.excludedKinds = Set(EventKind.allCases).subtracting(read)
             earlier += try store.events(matching: query).filter { !batchIDs.contains($0.id) }
         }
         let judged = applySequences(to: earlier + events, context: context)
