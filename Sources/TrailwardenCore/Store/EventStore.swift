@@ -385,13 +385,22 @@ public final class EventStore {
         return removed
     }
 
+    /// What the row of session `?1` says already, else what its first event that
+    /// says anything does: the folder it was started in, not one it went to later.
+    private static func firstKnown(_ column: String) -> String {
+        """
+        COALESCE((SELECT \(column) FROM sessions WHERE id = ?1),
+            (SELECT \(column) FROM events WHERE session_id = ?1 AND \(column) IS NOT NULL ORDER BY ts LIMIT 1))
+        """
+    }
+
     /// Recomputes a session row from its events, so reprocessing a file can never
     /// double-count.
     func refreshSession(_ sessionID: String) throws {
         let select = try database.prepare("""
-        SELECT agent, cwd, git_branch, MIN(ts), MAX(ts), COUNT(*),
+        SELECT agent, \(Self.firstKnown("cwd")), \(Self.firstKnown("git_branch")), MIN(ts), MAX(ts), COUNT(*),
                SUM(CASE WHEN severity = 'critical' THEN 1 ELSE 0 END)
-        FROM events WHERE session_id = ?
+        FROM events WHERE session_id = ?1
         """)
         try select.bind([.text(sessionID)])
         guard try select.step(), let agentRaw = select.text(0),
@@ -448,8 +457,10 @@ public final class EventStore {
             return nil
         }
         let statement = try prepareRowStatement(
-            "SELECT MAX(ts) FROM events WHERE agent = ?")
-        try statement.bind([.text(agent.rawValue)])
+            "SELECT MAX(ts) FROM events WHERE agent = ? AND kind <> ?")
+        // A counter is no message: a background task can write one while another
+        // session's messages from before it are still to come.
+        try statement.bind([.text(agent.rawValue), .text(EventKind.tokenUsage.rawValue)])
         guard try statement.step(), let value = statement.double(0) else { return nil }
         return Date(timeIntervalSince1970: value)
     }

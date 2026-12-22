@@ -233,13 +233,13 @@ public struct TranscriptScanner {
             let annotated = rules?.annotate(result.events) ?? result.events
             let masked = redactor.redactForIndex(annotated)
             let events = try rules?.annotateSequences(masked, store: store) ?? masked
-            let stored = try store.insert(events: events)
+            try store.insert(events: events, superseding: result.superseded)
             try store.setSessionTitles(result.titles)
             try store.insertQuota(result.quota)
             try store.recordSessionModes(result.modes)
             try store.markReread(agent: source.agent)
             report.filesParsed += 1
-            report.eventsStored += stored
+            report.eventsStored += events.count
             report.skippedLines += result.skippedLines
         } catch {
             report.failures.append("\(source.database.lastPathComponent): \(error)")

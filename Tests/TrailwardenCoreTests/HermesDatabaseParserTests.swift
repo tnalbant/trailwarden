@@ -106,6 +106,62 @@ final class HermesDatabaseParserTests: XCTestCase {
             try Set(store.events(matching: EventQuery(agents: [.hermes])).map(\.id)).count)
     }
 
+    // MARK: - Tokens per model
+
+    private func addModelUsage(seen: TimeInterval) {
+        alter("""
+        CREATE TABLE session_model_usage (session_id TEXT NOT NULL, model TEXT NOT NULL, task TEXT NOT NULL DEFAULT '',
+            input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER,
+            reasoning_tokens INTEGER, first_seen REAL, last_seen REAL);
+        INSERT INTO session_model_usage VALUES
+            ('s1', 'gpt', '', 1000, 300, 50, 0, 10, \(seen), \(seen + 5)),
+            ('s1', 'gpt', 'title_generation', 20, 4, 0, 0, 0, \(seen + 1), \(seen + 1)),
+            ('s1', 'mini', 'background_review', 200, 40, 0, 0, 0, \(seen + 9), \(seen + 9)),
+            ('s1', 'unused', '', 0, 0, 0, 0, 0, \(seen), \(seen));
+        """)
+    }
+
+    func testTokensAreCountedPerModel() throws {
+        let seen = Date().timeIntervalSince1970 - 500
+        addModelUsage(seen: seen)
+        let result = try HermesDatabaseParser().parse(database: url, since: nil)
+        let tokens = result.events.filter { $0.kind == .tokenUsage }
+        XCTAssertEqual(tokens.map(\.id), ["hermes:s1:tokens:gpt", "hermes:s1:tokens:mini"])
+        XCTAssertEqual(tokens.map(\.usage), [
+            TokenCount(model: "gpt", input: 1020, output: 304, cacheRead: 50, reasoning: 10),
+            TokenCount(model: "mini", input: 200, output: 40)
+        ])
+        XCTAssertEqual(tokens[1].ts.timeIntervalSince1970, seen + 9, accuracy: 0.001)
+        XCTAssertTrue(tokens.allSatisfy { $0.cwd == "/Users/demo/dev/aurora-api" })
+        XCTAssertEqual(result.superseded, ["hermes:s1:tokens"])
+    }
+
+    func testTheCountsPerModelReplaceAStoredTotal() throws {
+        let store = try EventStore(inMemory: true)
+        let source = DatabaseSource(database: url, parser: HermesDatabaseParser())
+        _ = try TranscriptScanner(store: store).scan(roots: [], databases: [source])
+        XCTAssertNotNil(try store.event(id: "hermes:s1:tokens"))
+
+        addModelUsage(seen: Date().timeIntervalSince1970 - 500)
+        _ = try TranscriptScanner(store: store).scan(roots: [], databases: [source])
+        XCTAssertNil(try store.event(id: "hermes:s1:tokens"))
+        XCTAssertNotNil(try store.event(id: "hermes:s1:tokens:mini"))
+    }
+
+    /// A background task counts after the session's last message; the next pass
+    /// has to see it, and its time must not hide a message written before it.
+    func testABackgroundTaskIsCountedAndHidesNoMessage() throws {
+        let store = try EventStore(inMemory: true)
+        let source = DatabaseSource(database: url, parser: HermesDatabaseParser())
+        _ = try TranscriptScanner(store: store).scan(roots: [], databases: [source])
+        let lastMessage = try XCTUnwrap(store.latestTimestamp(agent: .hermes))
+
+        addModelUsage(seen: lastMessage.timeIntervalSince1970 + 60)
+        _ = try TranscriptScanner(store: store).scan(roots: [], databases: [source])
+        XCTAssertNotNil(try store.event(id: "hermes:s1:tokens:mini"))
+        XCTAssertEqual(try store.latestTimestamp(agent: .hermes), lastMessage, "a counter moves no watermark")
+    }
+
     // MARK: - Schema changes
 
     /// Runs SQL against the fixture, to shape it like a newer or older Hermes.

@@ -34,12 +34,12 @@ final class UsageBreakdownTests: XCTestCase {
         XCTAssertEqual(result.map(\.agent), [.claudeCode])
     }
 
-    func testAgentsKeepTheirFixedOrder() {
+    func testTheMostExpensiveAgentComesFirst() {
         let result = table.costByAgent([
-            usage(.gemini, "model-b", input: 1_000_000),
-            usage(.claudeCode, "model-b", input: 1_000_000)
+            usage(.claudeCode, "model-b", input: 1_000_000),
+            usage(.gemini, "model-b", input: 3_000_000)
         ])
-        XCTAssertEqual(result.map(\.agent), Agent.allCases.filter { [.claudeCode, .gemini].contains($0) })
+        XCTAssertEqual(result.map(\.agent), [.gemini, .claudeCode])
     }
 
     func testSeverityTotalsCountEventsLikeTheTilesAndSkipEmptyOnes() {

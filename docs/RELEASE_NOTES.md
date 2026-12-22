@@ -35,6 +35,11 @@ Warnings you can trust, keys that never stay readable, and an index that is quic
 - **Warnings made of several Hermes events are found live.** An install and the start of the installed app (R35), a secret read before a network command (R31), and many deletes or moves in a row (R32, R33) could be missed when Hermes wrote the steps at different moments, and turned up only when the rules were next run over the whole history.
 - **An old event no longer notifies as if it had just happened.** A finding that a rule check adds to an event from the past waits in the inbox without a notification, in the app and in `trailwarden watch`.
 - **An open permission question no longer stops the watch.** The first time Trailwarden looks at the agent settings of a project in Desktop, Documents or Downloads, macOS asks you. Until that was answered nothing was read and nothing was reported; now the watch goes on and those settings are read later.
+- **Insights counts whole days.** "Last 7 days" reached into an eighth. A period is now that many calendar days with today as the last, in the numbers, the charts and the copied summary, and all of them change together when you pick another one.
+- **opencode and Hermes tokens stand on the right day and model.** opencode's were put on the first day of a session under one model; they are now read per message. Hermes is read per model, and its background tasks are counted, which were missing. Both databases are read once more for this after the update. Hermes keeps running totals only, so a session of several days still counts on its first.
+- **A project is the folder a session was started in.** Every subfolder an agent worked in was listed as a project of its own. Two projects of the same name show the folder above them.
+- **Usage allowance.** A Codex window that has been refilled since is no longer shown as full, a window is named by its length, and one at 0 or 1 % shows its number.
+- **Charts you can read.** The daily chart shows the whole period with each date under its bar, lists start with the largest, agents have one name everywhere, and numbers are grouped and shortened the way your language does it.
 - **The update link leads only to GitHub**, and the price file is readable by your account only.
 
 ## Before publishing, check on a Mac

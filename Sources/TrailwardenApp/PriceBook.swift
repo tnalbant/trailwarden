@@ -55,7 +55,7 @@ final class PriceBook: ObservableObject {
         let (loaded, usage) = await Task.detached(priority: .utility) { () -> (
             PriceTable.Loaded,
             [ModelUsage]) in
-            let since = Date().addingTimeInterval(-90 * 86400)
+            let since = ReportPeriod.start(days: 90, now: Date())
             let usage = (try? EventStore(url: database).tokenCountsByModel(since: since)) ?? []
             return (PriceTable.load(), usage)
         }.value

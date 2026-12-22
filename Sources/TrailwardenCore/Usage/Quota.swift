@@ -83,7 +83,9 @@ enum CodexRateLimits {
     }
 
     private static func number(_ value: Any?) -> Double? {
-        guard let number = value as? NSNumber, !(value is Bool) else { return nil }
+        // `value is Bool` is true of any 0 or 1, so an allowance 0 % used read as unknown.
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID()
+        else { return nil }
         let double = number.doubleValue
         return double.isFinite ? double : nil
     }
@@ -116,7 +118,7 @@ enum ClaudeLimitMessage {
         guard let limits = object["quotaLimits"] as? [String: Any],
               limits["status"] as? String == "rejected" else { return nil }
         var resets: Date?
-        if let raw = limits["resetsAt"] as? NSNumber, !(limits["resetsAt"] is Bool), raw.doubleValue.isFinite,
+        if let raw = limits["resetsAt"] as? NSNumber, raw.doubleValue.isFinite,
            raw.doubleValue > 0
         {
             let value = raw.doubleValue
@@ -215,6 +217,14 @@ enum ClaudeLimitMessage {
     }
 }
 
+public extension QuotaSample {
+    /// Whether the window is the short one of two, by its length: a free Codex
+    /// plan has one window of thirty days and reports it as the first.
+    var isShortWindow: Bool {
+        windowMinutes.map { $0 <= 24 * 60 } ?? (window == .primary)
+    }
+}
+
 public extension [QuotaSample] {
     /// The fullness readings that can still describe the present: a Codex window
     /// whose reset time has passed has refilled since, so its old percentage is
@@ -226,10 +236,17 @@ public extension [QuotaSample] {
         }
     }
 
-    /// The rows the quota card lists: a Claude limit message older than seven
-    /// days says nothing about the present and is left out.
-    func withoutOldLimits(at now: Date = Date()) -> [QuotaSample] {
-        let cutoff = now.addingTimeInterval(-7 * 86400)
-        return filter { $0.window != .limit || $0.ts >= cutoff }
+    /// The rows the quota card lists, without what says nothing about the present:
+    /// a Claude limit message older than seven days, and a Codex window that has
+    /// been refilled since it was read.
+    func withoutOldReadings(at now: Date = Date()) -> [QuotaSample] {
+        filter { sample in
+            if sample.window == .limit {
+                return sample.ts >= now.addingTimeInterval(-7 * 86400)
+            }
+            let refilled = sample.resetsAt
+                ?? sample.windowMinutes.map { sample.ts.addingTimeInterval(Double($0) * 60) }
+            return refilled.map { $0 > now } ?? true
+        }
     }
 }

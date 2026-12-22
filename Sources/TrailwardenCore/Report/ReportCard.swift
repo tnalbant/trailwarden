@@ -79,6 +79,8 @@ public struct ReportCard: Sendable, Equatable {
 
     public let since: Date
     public let until: Date
+    /// How many calendar days the card covers, today included.
+    public var days: Int
     /// The card covers the whole index, so its title names no number of days.
     public var isAllTime = false
     public var toolCalls = 0
@@ -119,6 +121,7 @@ public struct ReportCard: Sendable, Equatable {
     public init(since: Date, until: Date) {
         self.since = since
         self.until = until
+        days = max(1, Int((until.timeIntervalSince(since) / 86400).rounded(.up)))
     }
 
     /// Builds the card from tool calls in `[since, until]`.
@@ -131,7 +134,7 @@ public struct ReportCard: Sendable, Equatable {
     {
         let since = allTime
             ? Date(timeIntervalSince1970: 0)
-            : Calendar.current.startOfDay(for: now.addingTimeInterval(-Double(days - 1) * 86400))
+            : ReportPeriod.start(days: days, now: now)
         var query = EventQuery(since: since, until: now)
         query.includeRawJSON = false
         query.excludedKinds = Set(EventKind.allCases).subtracting([.toolCall])
@@ -142,7 +145,9 @@ public struct ReportCard: Sendable, Equatable {
             findingLimit: findingLimit,
             modes: Dictionary(
                 store.sessions().compactMap { session in session.mode.map { (session.id, $0) } },
-                uniquingKeysWith: { first, _ in first }))
+                uniquingKeysWith: { first, _ in first }),
+            folders: ProjectFolders(store: store))
+        card.days = days
         card.isAllTime = allTime
         return card
     }
@@ -153,7 +158,8 @@ public struct ReportCard: Sendable, Equatable {
         since: Date,
         until: Date,
         findingLimit: Int = 6,
-        modes: [String: SessionMode] = [:]) -> ReportCard
+        modes: [String: SessionMode] = [:],
+        folders: ProjectFolders = ProjectFolders()) -> ReportCard
     {
         var card = ReportCard(since: since, until: until)
         var sessionsByAgent: [Agent: Set<String>] = [:]
@@ -165,25 +171,27 @@ public struct ReportCard: Sendable, Equatable {
         var findings: [Event] = []
         var outsideCounts: [SideEffectKind: Int] = [:]
         var outsideRecent: [SideEffectKind: [OutsideRef]] = [:]
-        let outsideContext = SideEffects.Context()
+        // Reading the commands for what they touch is nearly all of the work, and
+        // every event stands alone: on all cores.
+        let calls = events.filter { $0.kind == .toolCall }
+        let context = SideEffects.Context()
+        let effects = ParallelMap.map(calls, chunk: 256) { SideEffects.classify($0, context: context) }
 
-        for event in events where event.kind == .toolCall {
+        for (event, outside) in zip(calls, effects) {
             card.toolCalls += 1
             callsByAgent[event.agent, default: 0] += 1
             sessionsByAgent[event.agent, default: []].insert(event.sessionId)
             // A count is events, not effects: one command touching two secret
             // files is one thing to look at, and the list shows it once.
             var kindsOfEvent: [SideEffectKind] = []
-            for effect in SideEffects.classify(event, context: outsideContext)
-                where !kindsOfEvent.contains(effect.kind)
-            {
+            for effect in outside where !kindsOfEvent.contains(effect.kind) {
                 kindsOfEvent.append(effect.kind)
                 outsideCounts[effect.kind, default: 0] += 1
                 keepRecent(effect, of: event, in: &outsideRecent)
             }
             allSessions.insert(event.sessionId)
-            if let cwd = event.cwd, !cwd.isEmpty {
-                projects.insert(cwd)
+            if let project = folders.project(session: event.sessionId, cwd: event.cwd) {
+                projects.insert(project)
             }
 
             switch RuleEngine.canonicalTool(event.tool) {
@@ -324,7 +332,7 @@ public struct ReportCard: Sendable, Equatable {
         var lines: [String] = []
         lines.append(isAllTime
             ? localizer.text(.reportShareTitleAll)
-            : localizer.format(.reportShareTitle, Int(until.timeIntervalSince(since) / 86400 + 0.5)))
+            : localizer.format(.reportShareTitle, days))
         lines.append("- " + workSummary(localizer: localizer))
         if !agents.isEmpty {
             lines

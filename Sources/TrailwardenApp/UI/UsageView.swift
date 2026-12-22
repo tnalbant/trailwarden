@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 tnalbant
 
-import Charts
 import SwiftUI
 import TrailwardenCore
 
@@ -11,84 +10,34 @@ import TrailwardenCore
 struct UsageView: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
     @AppStorage(TechnicalDetails.storageKey) private var technical = false
-    @ObservedObject var model: AppModel
-    /// The Insights tab's period, in days (it passes a very large number for "all").
-    let days: Int
-    /// Whether the period is "all", which words the summary line differently.
-    let isAllTime: Bool
-    /// Kept by the Insights model, so a view rebuild shows the last chart.
-    @Binding var dailyByAgent: [DailyAgentTokens]
-    @Binding var projectCosts: [ProjectCostSection.Row]
-
-    private var total: Int {
-        model.usage.values.reduce(0) { $0.saturatingAdd($1.processed) }
-    }
+    let usage: UsageReport
+    let period: InsightsPeriod
+    let prices: PriceTable
+    let priceFileError: String?
 
     var body: some View {
+        let cost = prices.estimate(usage.byModel)
         VStack(alignment: .leading, spacing: 18) {
-            summary
+            summary(cost)
             chart
             Hairline()
-            VStack(alignment: .leading, spacing: 0) {
-                ProjectCostSection(
-                    databaseURL: model.databaseURL,
-                    days: days,
-                    token: "\(model.indexVersion)|\(model.usageUpdatedAt?.timeIntervalSince1970 ?? 0)",
-                    rows: $projectCosts)
-                agents
-            }
+            projects
+            agents
             Hairline()
-            models
+            models(cost)
             Hairline()
             footnote
         }
         .tint(Tokens.Palette.accentText)
-        .task(id: days) { await model.loadUsage(days: days) }
-        .task(id: "\(days)|\(model.indexVersion)") { await loadDailyByAgent() }
     }
 
-    private func loadDailyByAgent() async {
-        let url = model.databaseURL
-        let since = Date().addingTimeInterval(-Double(days) * 86400)
-        dailyByAgent = await Task.detached(priority: .utility) {
-            guard let store = try? EventStore(url: url) else { return [DailyAgentTokens]() }
-            return (try? store.dailyTokensByAgent(since: since)) ?? []
-        }.value
-    }
-
-    /// The colour an agent has in every chart.
-    static func color(for agent: Agent) -> Color {
-        Tokens.Palette.agent(agent)
-    }
-
-    /// True until the first usage load for this window has finished, so the page
-    /// does not flash "0 tokens" and "no data" while it waits.
-    private var isLoading: Bool {
-        model.usageUpdatedAt == nil
-    }
-
-    private var loadingIndicator: some View {
-        ProgressView()
-            .controlSize(.small)
-            .accessibilityLabel(L(.dailyTokens))
-    }
-
-    @ViewBuilder
-    private var summary: some View {
-        if isLoading {
-            loadingIndicator
-        } else {
-            summaryContent
-        }
-    }
-
-    private var summaryContent: some View {
+    private func summary(_ cost: CostEstimate) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(summaryLine)
                 .font(Tokens.Typography.font(.code))
                 .foregroundStyle(Tokens.Palette.secondary)
-            if model.costEstimate.pricedTokens > 0 {
-                Text(Lf(.estimatedCost, [Self.dollars(model.costEstimate.dollars)]))
+            if cost.pricedTokens > 0 {
+                Text(Lf(.estimatedCost, [Self.dollars(cost.dollars)]))
                     .font(Tokens.Typography.font(.code, weight: .semibold))
                     .foregroundStyle(Tokens.Palette.accentText)
             }
@@ -97,42 +46,69 @@ struct UsageView: View {
     }
 
     private var summaryLine: String {
-        let active = Lf(.activeDays, [model.dailyUsage.count])
-        return isAllTime
-            ? Lf(.usageSummaryAll, [Self.tokens(total), active])
-            : Lf(.usageSummary, [days, Self.tokens(total), active])
+        let active = Lf(.activeDays, [usage.activeDays])
+        return period == .all
+            ? Lf(.usageSummaryAll, [Self.tokens(usage.total), active])
+            : Lf(.usageSummary, [period.rawValue, Self.tokens(usage.total), active])
     }
 
     private var chart: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: L(.dailyTokens))
-            if isLoading {
-                loadingIndicator
-            } else if model.dailyUsage.isEmpty {
+            if usage.daily.isEmpty {
                 Text(L(.noTokenData))
                     .font(Tokens.Typography.font(.body))
                     .foregroundStyle(Tokens.Palette.secondary)
             } else {
-                DailyTokensChart(rows: dailyByAgent, dayCount: model.dailyUsage.count)
+                DailyTokensChart(usage: usage)
             }
         }
     }
 
-    /// Agents that reported any tokens or context in the period.
-    private var shownAgents: [Agent] {
-        Agent.allCases.filter { agent in
-            guard let totals = model.usage[agent] else { return false }
-            return totals.processed > 0 || totals.peakContext > 0
+    private struct ProjectRow: Identifiable {
+        let id: String
+        let name: String
+        let dollars: Double
+    }
+
+    private var projectRows: [ProjectRow] {
+        let costs = prices.costByProject(usage.byProject)
+        let names = ProjectFolders.labels(for: costs.map(\.folder))
+        return costs
+            .map { ProjectRow(id: $0.folder, name: names[$0.folder] ?? $0.folder, dollars: $0.dollars) }
+    }
+
+    /// The estimated API-equivalent cost per project, most expensive first.
+    @ViewBuilder private var projects: some View {
+        let rows = projectRows
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel(text: L(.costByProject), trailing: L(.apiEquivalent))
+                ShowMoreList(items: rows, rowSpacing: 6) { row in
+                    HStack {
+                        Text(row.name)
+                            .font(Tokens.Typography.font(.body, weight: .medium))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(ProjectName.display(row.id))
+                        Spacer(minLength: 8)
+                        Text(Self.dollars(row.dollars))
+                            .font(Tokens.Typography.font(.code, weight: .semibold))
+                            .fixedSize()
+                    }
+                }
+            }
+            Hairline()
         }
     }
 
     private var agents: some View {
         VStack(alignment: .leading, spacing: 9) {
             SectionLabel(text: L(.byAgent), trailing: L(.processedTokens))
-            ShowMoreList(items: shownAgents, rowSpacing: 9) { agent in
-                if let totals = model.usage[agent] {
+            ShowMoreList(items: usage.agents, rowSpacing: 9) { agent in
+                if let totals = usage.byAgent[agent] {
                     HStack(spacing: 10) {
-                        Text(EventFormatting.agentLabel(agent))
+                        Text(agent.displayName)
                             .font(Tokens.Typography.font(.body, weight: .medium))
                             .fixedSize()
                             .frame(minWidth: Tokens.Metrics.scaled(92), alignment: .leading)
@@ -140,7 +116,7 @@ struct UsageView: View {
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Tokens.Palette.hairline)
                                 Capsule()
-                                    .fill(Tokens.Palette.accent)
+                                    .fill(Tokens.Palette.agent(agent))
                                     .frame(width: max(3, geometry.size.width * share(totals)))
                             }
                         }
@@ -159,7 +135,7 @@ struct UsageView: View {
                     }
                 }
             }
-            if !isLoading, model.usage.values.allSatisfy({ $0.processed == 0 && $0.peakContext == 0 }) {
+            if usage.agents.isEmpty {
                 Text(L(.noCounterData))
                     .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.secondary)
@@ -167,22 +143,22 @@ struct UsageView: View {
         }
     }
 
-    private var models: some View {
+    private func models(_ cost: CostEstimate) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             SectionLabel(text: L(.byModel), trailing: L(.apiEquivalent))
-            if !isLoading, model.modelUsage.isEmpty {
+            if usage.byModel.isEmpty {
                 Text(L(.noCounterData))
                     .font(Tokens.Typography.font(.callout))
                     .foregroundStyle(Tokens.Palette.secondary)
             }
-            ShowMoreList(items: model.modelUsage, rowSpacing: 7) { row in
+            ShowMoreList(items: usage.byModel, rowSpacing: 7) { row in
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(row.model)
                             .font(Tokens.Typography.font(.code, weight: .medium))
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        Text(EventFormatting.agentLabel(row.agent))
+                        Text(row.agent.displayName)
                             .font(Tokens.Typography.font(.caption))
                             .foregroundStyle(Tokens.Palette.secondary)
                     }
@@ -193,17 +169,17 @@ struct UsageView: View {
                         .frame(minWidth: Tokens.Metrics.scaled(80), alignment: .trailing)
                     Text(priceLabel(row))
                         .font(Tokens.Typography.font(.code, weight: .semibold))
-                        .foregroundStyle(model.prices.price(for: row.model) == nil
+                        .foregroundStyle(prices.price(for: row.model) == nil
                             ? Tokens.Palette.secondary : Tokens.Palette.ink)
                         .fixedSize()
                         .frame(minWidth: Tokens.Metrics.scaled(88), alignment: .trailing)
                 }
                 .help(technical ? breakdown(row.tokens) : "")
             }
-            if model.costEstimate.unpricedTokens > 0 {
+            if cost.unpricedTokens > 0 {
                 Text(Lf(.unpricedNote, [
-                    Self.tokens(model.costEstimate.unpricedTokens),
-                    Lf(.fromModels, [model.costEstimate.unpricedModels.count])
+                    Self.tokens(cost.unpricedTokens),
+                    Lf(.fromModels, [cost.unpricedModels.count])
                 ]))
                 .font(Tokens.Typography.font(.caption))
                 .foregroundStyle(Tokens.Palette.secondary)
@@ -212,7 +188,7 @@ struct UsageView: View {
     }
 
     private func priceLabel(_ row: ModelUsage) -> String {
-        guard let price = model.prices.price(for: row.model) else { return L(.priceUnknown) }
+        guard let price = prices.price(for: row.model) else { return L(.priceUnknown) }
         if price.isFree {
             return L(.priceFree)
         }
@@ -254,12 +230,12 @@ struct UsageView: View {
     private var notePopover: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L(.usageNote))
-            Text(Lf(.priceNote, [model.prices.asOf]))
-            if model.prices.isStale() {
+            Text(Lf(.priceNote, [prices.asOf]))
+            if prices.isStale() {
                 Text(L(.pricesStale))
                     .foregroundStyle(Tokens.Palette.accentText)
             }
-            if let error = model.priceFileError {
+            if let error = priceFileError {
                 Text(Lf(.priceFileError, [error]))
                     .foregroundStyle(Tokens.Palette.accentText)
             }
@@ -276,36 +252,16 @@ struct UsageView: View {
         LocalizationStore.current.locale
     }
 
-    /// $1,234 above a hundred dollars, cents below, and "< $0.01" for crumbs;
-    /// the digits follow the app language.
     static func dollars(_ value: Double) -> String {
-        let locale = numberLocale
-        switch value {
-        case 100...:
-            return "$" + value.formatted(.number.precision(.fractionLength(0)).locale(locale))
-        case 0.01...:
-            return "$" + value.formatted(.number.precision(.fractionLength(2)).locale(locale))
-        case 0:
-            return "$0"
-        default:
-            return "< $0.01"
-        }
+        NumberText.dollars(value, locale: numberLocale)
     }
 
-    /// 1.2M, 34.5K in the app language ("3,3 Mr", "153,6 Mn" in Turkish). A
-    /// language with no short form for thousands gets the grouped number.
-    static func tokens(_ value: Int) -> String {
-        let locale = numberLocale
-        guard value >= 1000 else { return value.formatted(.number.locale(locale)) }
-        let compact = Double(value).formatted(
-            .number.notation(.compactName).precision(.fractionLength(1)).locale(locale))
-        return compact.contains(where: \.isLetter)
-            ? compact
-            : value.formatted(.number.grouping(.automatic).locale(locale))
+    static func tokens(_ value: Int, rounded: Bool = false) -> String {
+        NumberText.tokens(value, locale: numberLocale, rounded: rounded)
     }
 
     private func share(_ totals: TokenTotals) -> CGFloat {
-        guard total > 0 else { return 0 }
-        return CGFloat(totals.processed) / CGFloat(total)
+        guard usage.total > 0 else { return 0 }
+        return CGFloat(totals.processed) / CGFloat(usage.total)
     }
 }

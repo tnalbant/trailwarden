@@ -121,6 +121,73 @@ final class StoreLockingTests: XCTestCase {
         XCTAssertEqual(try EventStore(url: url).latestTimestamp(agent: .opencode), ts, "and only once")
     }
 
+    /// A session belongs to the folder it was started in, whatever folder its
+    /// last event names; rows written before that was so are put right once.
+    func testASessionKeepsTheFolderItWasStartedIn() throws {
+        let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
+        let store = try EventStore(url: url)
+        let ts = Date(timeIntervalSince1970: 1_700_000_000)
+        let folders = [nil, "/Users/demo/dev/aurora", "/Users/demo/dev/aurora/Sources", "/private/tmp/x"]
+        try store.insert(events: folders.enumerated().map { index, folder in
+            Event(
+                id: "e\(index)", ts: ts.addingTimeInterval(Double(index)), agent: .claudeCode, sessionId: "s",
+                kind: .message, cwd: folder, preview: "hi")
+        })
+        XCTAssertEqual(try store.sessions().map(\.cwd), ["/Users/demo/dev/aurora"])
+
+        _ = try store.prepareRowStatement("UPDATE sessions SET cwd = '/private/tmp/x'").step()
+        _ = try store
+            .prepareRowStatement("DELETE FROM meta WHERE key = '\(EventStore.tokensByModelRereadKey)'").step()
+        XCTAssertEqual(try EventStore(url: url).sessions().map(\.cwd), ["/Users/demo/dev/aurora"])
+    }
+
+    /// Indexes from before the counts per message and per model: opencode and
+    /// Hermes are read in full once, and so is the transcript of an allowance
+    /// window that still runs and was stored without its percentage.
+    func testAnIndexFromBeforeTokensByModelRereadsBothDatabasesOnce() throws {
+        let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
+        let store = try EventStore(url: url)
+        _ = try store.prepareRowStatement("DELETE FROM rereads").step()
+        let ts = Date(timeIntervalSince1970: 1_700_000_000)
+        for agent in [Agent.opencode, .hermes, .codex] {
+            try store.insert(events: [
+                Event(id: agent.rawValue, ts: ts, agent: agent, sessionId: "s", kind: .message, preview: "hi")
+            ])
+        }
+        func window(_ session: String, used: Double?, resetsIn: TimeInterval) -> QuotaSample {
+            QuotaSample(
+                agent: .codex, sessionID: session, ts: Date().addingTimeInterval(resetsIn - 5000),
+                window: .primary,
+                usedPercent: used, windowMinutes: 43200, resetsAt: Date().addingTimeInterval(resetsIn),
+                source: .codexRateLimits)
+        }
+        try store.insertQuota([
+            window("running", used: nil, resetsIn: 900), window("over", used: nil, resetsIn: -900),
+            window("known", used: 40, resetsIn: 1800)
+        ])
+        for session in ["running", "over", "known"] {
+            _ = try store.prepareRowStatement("""
+            INSERT INTO scanned_files (path, agent, size, mtime, session_id, scanned_at)
+            VALUES ('/Users/demo/.codex/\(session).jsonl', 'codex', 1, 1, '\(session)', 1)
+            """).step()
+        }
+        _ = try store
+            .prepareRowStatement("DELETE FROM meta WHERE key = '\(EventStore.tokensByModelRereadKey)'").step()
+        XCTAssertTrue(EventStore.needsUpgrade(at: url))
+
+        let reopened = try EventStore(url: url)
+        XCTAssertFalse(EventStore.needsUpgrade(at: url))
+        XCTAssertNil(try reopened.latestTimestamp(agent: .opencode))
+        XCTAssertNil(try reopened.latestTimestamp(agent: .hermes))
+        XCTAssertEqual(try reopened.latestTimestamp(agent: .codex), ts)
+        let files = try reopened.prepareRowStatement("SELECT session_id FROM scanned_files ORDER BY 1")
+        var left: [String?] = []
+        while try files.step() {
+            left.append(files.text(0))
+        }
+        XCTAssertEqual(left, ["known", "over"])
+    }
+
     /// A second migration pass on an index that is already current changes
     /// nothing: no reread is requested, the search index is not rebuilt.
     func testMigratingACurrentIndexAgainIsANoOp() throws {

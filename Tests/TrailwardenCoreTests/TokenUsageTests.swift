@@ -66,11 +66,11 @@ final class TokenUsageTests: XCTestCase {
                 rawJSON: nil)
         ])
 
-        let daily = try store.dailyTokens(since: now.addingTimeInterval(-86400 * 7))
-        XCTAssertEqual(daily.count, 2)
-        XCTAssertEqual(daily.map(\.tokens), [30, 120])
+        let report = try UsageReport.build(from: store, days: 7, now: now)
+        XCTAssertEqual(report.activeDays, 2)
+        XCTAssertEqual(report.daily.map(\.tokens), [30, 120])
 
-        let byAgent = try store.tokenTotalsByAgent(since: now.addingTimeInterval(-86400 * 7))
+        let byAgent = report.byAgent
         XCTAssertEqual(byAgent[.codex]?.processed, 120)
         XCTAssertEqual(byAgent[.codex]?.peakContext, 9000)
         XCTAssertEqual(byAgent[.claudeCode]?.input, 10)

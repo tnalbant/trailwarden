@@ -13,7 +13,7 @@ struct ReportSummarySection: View {
     @EnvironmentObject private var router: DashboardRouter
     let card: ReportCard
     /// The Insights tab puts its donut charts between the agents row and the findings.
-    var showDonuts = false
+    var donuts: InsightsDonuts?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -26,8 +26,8 @@ struct ReportSummarySection: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Hairline()
-            if showDonuts {
-                InsightsDonuts(model: model, card: card)
+            if let donuts {
+                donuts
                 Hairline()
             }
             findings(card)
@@ -76,7 +76,9 @@ struct ReportSummarySection: View {
                         Text(share.agent.displayName)
                             .font(Tokens.Typography.font(.body, weight: .medium))
                         Spacer()
-                        Text("\(EventFormatting.count(share.toolCalls)) · \(share.sessions) \(L(.sessions))")
+                        Text(EventFormatting.count(share.toolCalls) + " · " + Lf(
+                            .countSessions,
+                            [share.sessions]))
                             .font(Tokens.Typography.font(.code))
                             .foregroundStyle(Tokens.Palette.secondary)
                     }
@@ -96,7 +98,7 @@ struct ReportSummarySection: View {
             SectionLabel(text: L(.reportHotFiles))
             ShowMoreList(items: card.hotFiles) { file in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(file.changes)")
+                    Text(EventFormatting.count(file.changes))
                         .font(Tokens.Typography.font(.code, weight: .semibold))
                         .fixedSize()
                         .frame(minWidth: Tokens.Metrics.scaled(30), alignment: .trailing)
@@ -111,7 +113,7 @@ struct ReportSummarySection: View {
                             .truncationMode(.head)
                     }
                     Spacer(minLength: 4)
-                    Text(file.agents.map(EventFormatting.agentLabel).joined(separator: " · "))
+                    Text(file.agents.map(\.displayName).joined(separator: " · "))
                         .font(Tokens.Typography.font(.codeSmall))
                         .foregroundStyle(Tokens.Palette.secondary)
                 }

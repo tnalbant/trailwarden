@@ -184,9 +184,42 @@ final class QuotaTests: XCTestCase {
         XCTAssertEqual(samples.current(at: now), [fresh])
     }
 
+    /// `NSNumber` 0 and 1 pass for a `Bool` in Swift; an allowance hardly touched
+    /// was stored without its percentage.
+    func testZeroAndOnePercentAreReadings() {
+        for used in [0.0, 1.0] {
+            let payload = try? JSONSerialization.jsonObject(with: Data("""
+            {"rate_limits":{"primary":{"used_percent":\(used),"window_minutes":43200,"resets_at":1799959622},
+             "secondary":null}}
+            """.utf8)) as? [String: Any]
+            let samples = CodexRateLimits.samples(payload: payload ?? [:], ts: Date(), sessionID: "s")
+            XCTAssertEqual(samples.map(\.usedPercent), [used])
+            XCTAssertEqual(samples.map(\.windowMinutes), [43200])
+        }
+        let flag = CodexRateLimits.samples(
+            payload: ["rate_limits": ["primary": ["used_percent": true, "resets_at": 1_799_959_622]]],
+            ts: Date(), sessionID: "s")
+        XCTAssertEqual(flag.map(\.usedPercent), [nil], "a flag is no percentage")
+    }
+
+    /// Named by its length: a free Codex plan reports one window of thirty days,
+    /// as the first.
+    func testAWindowIsShortByItsLength() {
+        func window(_ window: QuotaSample.Window, _ minutes: Int?) -> QuotaSample {
+            QuotaSample(
+                agent: .codex, sessionID: nil, ts: Date(), window: window, usedPercent: 1,
+                windowMinutes: minutes, resetsAt: nil, source: .codexRateLimits)
+        }
+        XCTAssertTrue(window(.primary, 300).isShortWindow)
+        XCTAssertFalse(window(.primary, 43200).isShortWindow)
+        XCTAssertFalse(window(.secondary, 10080).isShortWindow)
+        XCTAssertTrue(window(.primary, nil).isShortWindow)
+        XCTAssertFalse(window(.secondary, nil).isShortWindow)
+    }
+
     /// The card's rows: a Claude limit message older than a week says nothing
-    /// about now and is hidden; Codex windows are left to `current(at:)`.
-    func testOldLimitRowsAreHidden() {
+    /// about now, nor does a Codex window that has been refilled since.
+    func testOldReadingsAreHidden() {
         let now = date("2026-11-25T12:00:00Z")
         func limit(daysAgo: Double) -> QuotaSample {
             QuotaSample(
@@ -194,10 +227,27 @@ final class QuotaTests: XCTestCase {
                 window: .limit,
                 usedPercent: nil, windowMinutes: nil, resetsAt: nil, source: .claudeLimitMessage)
         }
-        let window = QuotaSample(
-            agent: .codex, sessionID: nil, ts: now.addingTimeInterval(-30 * 86400), window: .primary,
-            usedPercent: 40, windowMinutes: 300, resetsAt: nil, source: .codexRateLimits)
+        func window(
+            _ window: QuotaSample.Window,
+            daysAgo: Double,
+            minutes: Int?,
+            resetsIn: Double?) -> QuotaSample
+        {
+            QuotaSample(
+                agent: .codex, sessionID: nil, ts: now.addingTimeInterval(-daysAgo * 86400), window: window,
+                usedPercent: 100, windowMinutes: minutes,
+                resetsAt: resetsIn.map { now.addingTimeInterval($0 * 86400) }, source: .codexRateLimits)
+        }
         let recent = limit(daysAgo: 6.9)
-        XCTAssertEqual([limit(daysAgo: 7.1), recent, window].withoutOldLimits(at: now), [recent, window])
+        let running = window(.primary, daysAgo: 7, minutes: 43200, resetsIn: 23)
+        let undated = window(.primary, daysAgo: 7, minutes: 43200, resetsIn: nil)
+        let unknown = window(.primary, daysAgo: 7, minutes: nil, resetsIn: nil)
+        XCTAssertEqual(
+            [
+                limit(daysAgo: 7.1), recent, running, undated, unknown,
+                window(.secondary, daysAgo: 42, minutes: 10080, resetsIn: -37),
+                window(.primary, daysAgo: 1, minutes: 300, resetsIn: nil)
+            ].withoutOldReadings(at: now),
+            [recent, running, undated, unknown])
     }
 }

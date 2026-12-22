@@ -62,6 +62,16 @@ public struct TokenTotals: Sendable, Equatable {
         total
     }
 
+    /// Adds another count; the context is the largest of the two, not their sum.
+    mutating func add(_ other: TokenTotals) {
+        input = input.saturatingAdd(other.input)
+        output = output.saturatingAdd(other.output)
+        cacheRead = cacheRead.saturatingAdd(other.cacheRead)
+        cacheWrite = cacheWrite.saturatingAdd(other.cacheWrite)
+        total = max(total, other.total)
+        events += other.events
+    }
+
     static func numbers(in text: String) -> TokenTotals? {
         let lowered = text.lowercased()
         var totals = TokenTotals(events: 1)
@@ -125,15 +135,6 @@ public struct TokenTotals: Sendable, Equatable {
     }
 }
 
-/// One day of usage for the chart.
-public struct DailyTokens: Sendable, Equatable, Identifiable {
-    public let day: Date
-    public let tokens: Int
-    public var id: Date {
-        day
-    }
-}
-
 public extension EventStore {
     /// Only the counters, and only the columns the counters need.
     internal func tokenEvents(since: Date) throws -> [Event] {
@@ -157,24 +158,6 @@ public extension EventStore {
         return event.preview.flatMap(TokenTotals.init(preview:))
     }
 
-    /// Tokens per agent, read from the stored token events.
-    func tokenTotalsByAgent(since: Date) throws -> [Agent: TokenTotals] {
-        let events = try tokenEvents(since: since)
-        var result: [Agent: TokenTotals] = [:]
-        for event in events {
-            guard let totals = Self.totals(of: event) else { continue }
-            var existing = result[event.agent] ?? TokenTotals()
-            existing.input = existing.input.saturatingAdd(totals.input)
-            existing.output = existing.output.saturatingAdd(totals.output)
-            existing.cacheRead = existing.cacheRead.saturatingAdd(totals.cacheRead)
-            existing.cacheWrite = existing.cacheWrite.saturatingAdd(totals.cacheWrite)
-            existing.total = max(existing.total, totals.total)
-            existing.events += 1
-            result[event.agent] = existing
-        }
-        return result
-    }
-
     /// Tokens per agent and model, for the events that name their model. The
     /// key is what the agent wrote ("claude-opus-4-1", "gpt-5-codex"); events
     /// without a model are left out rather than guessed.
@@ -195,39 +178,6 @@ public extension EventStore {
         return result
             .map { ModelUsage(agent: $0.key.agent, model: $0.key.model, tokens: $0.value) }
             .sorted { $0.tokens.processed > $1.tokens.processed }
-    }
-
-    /// Tokens per calendar day, oldest first, for the last `days` days.
-    func dailyTokens(since: Date, calendar: Calendar = .current) throws -> [DailyTokens] {
-        let events = try tokenEvents(since: since)
-        var byDay: [Date: Int] = [:]
-        for event in events {
-            guard let totals = Self.totals(of: event) else { continue }
-            let day = calendar.startOfDay(for: event.ts)
-            byDay[day] = byDay[day, default: 0].saturatingAdd(totals.processed)
-        }
-        return byDay
-            .map { DailyTokens(day: $0.key, tokens: $0.value) }
-            .sorted { $0.day < $1.day }
-    }
-}
-
-public extension EventStore {
-    /// Tokens per calendar day and agent, oldest day first.
-    func dailyTokensByAgent(since: Date, calendar: Calendar = .current) throws -> [DailyAgentTokens] {
-        struct Key: Hashable {
-            let day: Date
-            let agent: Agent
-        }
-        var byKey: [Key: Int] = [:]
-        for event in try tokenEvents(since: since) {
-            guard let totals = Self.totals(of: event) else { continue }
-            let key = Key(day: calendar.startOfDay(for: event.ts), agent: event.agent)
-            byKey[key] = byKey[key, default: 0].saturatingAdd(totals.processed)
-        }
-        return byKey
-            .map { DailyAgentTokens(day: $0.key.day, agent: $0.key.agent, tokens: $0.value) }
-            .sorted { ($0.day, $0.agent.rawValue) < ($1.day, $1.agent.rawValue) }
     }
 }
 

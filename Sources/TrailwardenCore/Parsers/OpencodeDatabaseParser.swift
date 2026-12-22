@@ -18,6 +18,11 @@ import SQLite3
 /// whose `data` is the same JSON; both are read, so history from before and
 /// after the change is kept. Times are milliseconds since 1970.
 ///
+/// Every `assistant` and `compaction` message names its `model` and its `tokens`,
+/// so tokens are counted per message, on the day and under the model they were
+/// used with. The totals in `session_v2` name one model for all of them; they
+/// count only for a session whose messages carry no numbers.
+///
 /// Only the tables needed for the audit trail are read; `credential`, `account`
 /// and the rest are never touched.
 public struct OpencodeDatabaseParser: DatabaseAgentParser {
@@ -60,7 +65,6 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         defer { sqlite3_close(handle) }
 
         let cutoffMillis = since.map { ($0.timeIntervalSince1970 - Self.rereadWindow) * 1000 } ?? 0
-        var sessions: [String: String] = [:]
         var events: [Event] = []
         var skipped = 0
         var collector = TitleCollector()
@@ -91,55 +95,23 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         guard try SQLiteTableShape.anythingToRead(tables, in: url) else {
             return ParseResult(events: [], skippedLines: 0)
         }
-        func column(_ name: String, or fallback: String = "NULL") -> String {
-            sessionTable.column(name, or: fallback)
-        }
-        // A session with no update time is refreshed by its start time.
-        let updated = column("time_updated", or: column("time_created"))
-        if readsSessions {
-            try Self.query(
-                handle,
-                """
-                SELECT id, \(column("directory")), \(column("time_created")), \(column("tokens_input")),
-                       \(column("tokens_output")), \(column("tokens_cache_read")), \(updated),
-                       \(column("tokens_cache_write")), \(column("tokens_reasoning")), \(column("model"))
-                FROM session_v2
-                """) { row in
-                    guard let id = row.text(0) else { return }
-                    let directory = row.text(1)
-                    sessions[id] = directory
-                    let created = Date(timeIntervalSince1970: row.double(2) / 1000)
-                    // Opencode keeps reasoning apart from output and bills it as output.
-                    let reasoning = Int(saturating: row.double(8))
-                    let usage = TokenCount(
-                        model: Self.modelName(row.text(9)),
-                        input: Int(saturating: row.double(3)),
-                        output: Int(saturating: row.double(4)) + reasoning,
-                        cacheRead: Int(saturating: row.double(5)),
-                        cacheWrite: Int(saturating: row.double(7)),
-                        reasoning: reasoning)
-                    // A long session keeps adding tokens: refresh it while it is still updated.
-                    guard row.double(6) >= cutoffMillis, !usage.isEmpty else { return }
-                    events.append(Event(
-                        id: "opencode:\(id):tokens",
-                        ts: created,
-                        agent: .opencode,
-                        sessionId: id,
-                        kind: .tokenUsage,
-                        cwd: directory,
-                        preview: usage.preview,
-                        usage: usage))
-                }
-        }
+        // The counts of whole sessions, and the sessions whose messages were seen to
+        // carry their own.
+        let (sessions, totals) = readsSessions
+            ? try Self.readSessions(handle, table: sessionTable, since: cutoffMillis) : ([:], [:])
+        var counted = Set<String>()
 
         // `seq` orders messages written in the same millisecond.
         let order = messageTable.columns.contains("seq") ? "time_created, seq" : "time_created"
+        // By update time: a turn that waited for an answer overnight gets its
+        // token count long after it was written.
+        let messageUpdated = messageTable.column("time_updated", or: "time_created")
         if readsMessages {
             try Self.query(
                 handle,
                 """
                 SELECT id, session_id, type, time_created, data FROM session_message
-                WHERE time_created >= ? AND type IN ('user', 'assistant', 'synthetic')
+                WHERE \(messageUpdated) >= ? AND type IN ('user', 'assistant', 'synthetic', 'compaction')
                 ORDER BY \(order)
                 """,
                 bind: cutoffMillis)
@@ -154,6 +126,14 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                     return
                 }
                 let ts = Date(timeIntervalSince1970: row.double(3) / 1000)
+                if let usage = Self.usage(of: object) {
+                    counted.insert(sessionID)
+                    events.append(Self.tokenEvent(
+                        usage, of: messageID, sessionID: sessionID, at: ts, cwd: sessions[sessionID]))
+                }
+                if type == "compaction" {
+                    return
+                }
                 if type == "synthetic" {
                     // Only the app's "continue" notes; background results and
                     // subagent reports are the agent's own work, read as parts.
@@ -195,11 +175,20 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
                 skipped: &skipped,
                 turnsWithCalls: &turnsWithCalls)
         }
+        let uncounted = totals.filter { !counted.contains($0.key) }
+        for (id, total) in uncounted.sorted(by: { $0.key < $1.key }) {
+            if readsMessages, try Self.countsPerMessage(handle, session: id) {
+                counted.insert(id)
+            } else {
+                events.append(total)
+            }
+        }
         return ParseResult(
             events: events,
             skippedLines: skipped,
             titles: collector.titles,
-            gaps: Self.coverageGap(turns: toolTurns, withCalls: turnsWithCalls).map { [$0] } ?? [])
+            gaps: Self.coverageGap(turns: toolTurns, withCalls: turnsWithCalls).map { [$0] } ?? [],
+            superseded: counted.sorted().map(Self.tokenEventID))
     }
 
     /// A part is updated while its tool runs, and a turn resumed long after its
@@ -462,7 +451,7 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         return value
     }
 
-    private static func query(
+    static func query(
         _ handle: OpaquePointer,
         _ sql: String,
         bind value: Double? = nil,
@@ -487,12 +476,12 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         }
     }
 
-    private enum Bind {
+    enum Bind {
         case text(String)
         case double(Double)
     }
 
-    private static func query(
+    static func query(
         _ handle: OpaquePointer,
         _ sql: String,
         binds: [Bind],
@@ -516,7 +505,7 @@ public struct OpencodeDatabaseParser: DatabaseAgentParser {
         }
     }
 
-    private struct Row {
+    struct Row {
         let statement: OpaquePointer
 
         func text(_ index: Int32) -> String? {

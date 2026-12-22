@@ -125,6 +125,20 @@ final class ReportCardTests: XCTestCase {
         XCTAssertFalse(summary.contains("secret-tool"))
     }
 
+    /// More events than one core takes: each effect stays with its own event.
+    func testOutsideEffectsOfManyEventsStayWithTheirEvents() {
+        let events = (0 ..< 1000).map { index in
+            call(
+                "e\(index)", .claudeCode, tool: "Bash", session: "a",
+                command: index % 100 == 7 ? "brew install tool-\(index)" : "swift test",
+                minutes: Double(index))
+        }
+        let card = ReportCard.build(from: events, since: base, until: base.addingTimeInterval(60000))
+        XCTAssertEqual(card.outside.map(\.count), [10])
+        XCTAssertEqual(card.outside.first?.recent.first?.eventID, "e907")
+        XCTAssertEqual(card.commands, 1000)
+    }
+
     func testCountsWorkByKindAgentAndProject() {
         let card = ReportCard.build(from: sample, since: base, until: base.addingTimeInterval(3600))
 
@@ -166,6 +180,33 @@ final class ReportCardTests: XCTestCase {
         for secret in ["rm -rf", "aurora", "ledger", ".env", "App.swift", "/Users"] {
             XCTAssertFalse(summary.contains(secret), "summary leaks \(secret)")
         }
+    }
+
+    /// Before noon the period used to come out a day short: "last 29 days".
+    func testTheShareableSummaryNamesThePeriodAskedFor() throws {
+        let store = try EventStore(inMemory: true)
+        let morning = Calendar.current.startOfDay(for: Date()).addingTimeInterval(9 * 3600)
+        for days in [7, 30, 90] {
+            let card = try ReportCard.build(from: store, days: days, now: morning)
+            let title = card.shareableSummary(localizer: Localizer(language: .english))
+                .components(separatedBy: "\n").first
+            XCTAssertEqual(title, "My coding agents, last \(days) days")
+        }
+    }
+
+    func testASessionsSubfoldersAreOneProject() {
+        let events = [
+            call("1", .claudeCode, tool: "Bash", session: "a", command: "ls"),
+            call(
+                "2",
+                .claudeCode,
+                tool: "Bash",
+                session: "a",
+                cwd: "/Users/demo/dev/aurora/Sources",
+                command: "ls")
+        ]
+        let folders = ProjectFolders(sessionFolders: ["a": "/Users/demo/dev/aurora"], home: "/Users/demo")
+        XCTAssertEqual(ReportCard.build(from: events, since: base, until: base, folders: folders).projects, 1)
     }
 
     func testTheAllTimeSummaryNamesNoNumberOfDays() {

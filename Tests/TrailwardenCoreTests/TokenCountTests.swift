@@ -169,7 +169,7 @@ final class TokenCountTests: XCTestCase {
         XCTAssertNil(try store.event(id: "c")?.usage)
 
         let since = Date().addingTimeInterval(-3600)
-        let byAgent = try store.tokenTotalsByAgent(since: since)
+        let byAgent = try UsageReport.build(from: store, days: 2).byAgent
         XCTAssertEqual(byAgent[.claudeCode]?.cacheRead, 8000)
         XCTAssertEqual(
             byAgent[.claudeCode]?.processed,

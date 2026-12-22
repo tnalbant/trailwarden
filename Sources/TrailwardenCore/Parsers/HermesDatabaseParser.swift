@@ -29,10 +29,14 @@ public protocol DatabaseAgentParser: Sendable {
 ///
 /// - `sessions(id, cwd, model, started_at, input_tokens, output_tokens, …)`
 /// - `messages(session_id, role, content, tool_name, tool_calls, timestamp, …)`
+/// - `session_model_usage(session_id, model, task, input_tokens, …, first_seen, last_seen)`
 ///
 /// User turns become `.message` events, assistant tool calls become `.toolCall`
 /// events with their arguments, and each session contributes one `.tokenUsage`
-/// counter so the usage screen has numbers for this agent too. Tool results are
+/// counter per model it used. The counter in `sessions` names the last model only
+/// and leaves the background tasks out; it counts for a session without rows of
+/// its own in `session_model_usage`. Hermes keeps running totals, no count per
+/// message, so a session of several days is counted on its first. Tool results are
 /// not stored: they are the bulk of the file and the least useful part of an
 /// audit trail.
 public struct HermesDatabaseParser: DatabaseAgentParser {
@@ -60,64 +64,28 @@ public struct HermesDatabaseParser: DatabaseAgentParser {
         let handle = try SQLiteSnapshot.open(url)
         defer { sqlite3_close(handle) }
 
-        var sessions: [String: (cwd: String?, started: Date)] = [:]
         var events: [Event] = []
 
         let cutoff = since ?? .distantPast
 
-        // Every session, not only those started since the last pass: a session
-        // that began yesterday and is still running needs its folder for today's
-        // messages and its growing token count. The table is one row per session.
-        var tokenCandidates: [String: Event] = [:]
         // Hermes changes its schema between releases. Every column but the ids
         // may be missing and reads as NULL (0, no model, no folder); a table
         // without the ids is left out, so sessions alone still give token
         // counts and messages alone still give the calls.
         let sessionTable = try SQLiteTableShape(handle, table: "sessions")
         let messageTable = try SQLiteTableShape(handle, table: "messages")
+        let modelTable = try SQLiteTableShape(handle, table: "session_model_usage")
         let readsSessions = sessionTable.has(["id"])
         let readsMessages = messageTable.has(["id", "session_id", "role", "timestamp"])
         let tables = [(sessionTable, readsSessions), (messageTable, readsMessages)]
         guard try SQLiteTableShape.anythingToRead(tables, in: url) else {
             return ParseResult(events: [], skippedLines: 0)
         }
-        func session(_ name: String) -> String {
-            sessionTable.column(name)
-        }
-        if readsSessions {
-            try query(
-                handle,
-                """
-                SELECT id, \(session("cwd")), \(session("started_at")), \(session("input_tokens")),
-                       \(session("output_tokens")), \(session("cache_read_tokens")),
-                       \(session("cache_write_tokens")), \(session("reasoning_tokens")), \(session("model"))
-                FROM sessions
-                """) { row in
-                    guard let id = row.text(0) else { return }
-                    let cwd = row.text(1)
-                    let started = Date(timeIntervalSince1970: row.double(2))
-                    sessions[id] = (cwd, started)
-
-                    let usage = TokenCount(
-                        model: row.text(8),
-                        input: Int(saturating: row.double(3)),
-                        output: Int(saturating: row.double(4)),
-                        cacheRead: Int(saturating: row.double(5)),
-                        cacheWrite: Int(saturating: row.double(6)),
-                        reasoning: Int(saturating: row.double(7)))
-                    guard !usage.isEmpty else { return }
-                    tokenCandidates[id] = Event(
-                        id: "hermes:\(id):tokens",
-                        ts: started,
-                        agent: .hermes,
-                        sessionId: id,
-                        kind: .tokenUsage,
-                        cwd: cwd,
-                        preview: usage.preview,
-                        usage: usage)
-                }
-        }
-        var activeSessions = Set<String>()
+        let sessions = readsSessions ? try readSessions(handle, table: sessionTable) : [:]
+        let models = modelTable.has(["session_id", "model"])
+            ? try modelUsage(handle, table: modelTable) : [:]
+        // A background task counts after the last message was written.
+        var activeSessions = Set(models.filter { $0.value.contains { $0.lastSeen >= cutoff } }.keys)
         var collector = TitleCollector()
 
         func message(_ name: String) -> String {
@@ -190,16 +158,22 @@ public struct HermesDatabaseParser: DatabaseAgentParser {
         }
         // Token counters for sessions that started since the last pass or wrote
         // something in it; the others have not changed.
-        let tokenEvents = tokenCandidates.compactMap { id, event -> Event? in
-            let started = sessions[id]?.started ?? .distantPast
-            return started >= cutoff || activeSessions.contains(id) ? event : nil
-        }.sorted { $0.id < $1.id }
+        let changed = Set(sessions.keys).union(models.keys).filter { id in
+            (sessions[id]?.started ?? .distantPast) >= cutoff || activeSessions.contains(id)
+        }.sorted()
+        let tokenEvents = changed.flatMap { id in
+            Self.tokenEvents(of: id, session: sessions[id], models: models[id] ?? [])
+        }
         let resolved = (events + tokenEvents).map { event -> Event in
             guard event.cwd == nil, let cwd = projectBySession[event.sessionId] else { return event }
             return event.withCwd(cwd)
         }
 
-        return ParseResult(events: resolved, skippedLines: 0, titles: collector.titles)
+        return ParseResult(
+            events: resolved,
+            skippedLines: 0,
+            titles: collector.titles,
+            superseded: changed.filter { models[$0] != nil }.map(Self.sessionTokensID))
     }
 
     // MARK: - Helpers
@@ -259,7 +233,7 @@ public struct HermesDatabaseParser: DatabaseAgentParser {
         return flat.count > previewLimit ? String(flat.prefix(previewLimit)) + "…" : flat
     }
 
-    private func query(
+    func query(
         _ handle: OpaquePointer,
         _ sql: String,
         since: Date? = nil,
@@ -285,7 +259,7 @@ public struct HermesDatabaseParser: DatabaseAgentParser {
         }
     }
 
-    private struct Row {
+    struct Row {
         let statement: OpaquePointer
 
         func text(_ index: Int32) -> String? {

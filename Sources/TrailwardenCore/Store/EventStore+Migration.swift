@@ -15,7 +15,7 @@ extension EventStore {
         try database.execute("PRAGMA journal_mode = WAL")
         try database.execute("PRAGMA synchronous = NORMAL")
         guard try userVersion() < Self.schemaVersion || needsClaudeShapesReread()
-            || needsHarnessTitlesRepair() || needsOpencodePartsReread()
+            || needsHarnessTitlesRepair() || needsOpencodePartsReread() || needsTokensByModelReread()
         else { return }
         // Another process may be running this same migration, and on a large
         // index it holds the lock far longer than a scan: schema 9 → 11 took
@@ -38,8 +38,10 @@ extension EventStore {
         do {
             let version = try database.prepare("PRAGMA user_version")
             guard try version.step(), (version.int(0) ?? 0) >= schemaVersion else { return true }
-            let keys = [claudeShapesRereadKey, harnessTitlesRepairKey, opencodePartsRereadKey]
-            let marks = try database.prepare("SELECT COUNT(*) FROM meta WHERE key IN (?, ?, ?)")
+            let keys = [
+                claudeShapesRereadKey, harnessTitlesRepairKey, opencodePartsRereadKey, tokensByModelRereadKey
+            ]
+            let marks = try database.prepare("SELECT COUNT(*) FROM meta WHERE key IN (?, ?, ?, ?)")
             try marks.bind(keys.map { .text($0) })
             return try !marks.step() || marks.int(0) != keys.count
         } catch {
@@ -59,14 +61,23 @@ extension EventStore {
                 // The schema steps already reread every source.
                 try setMetaValue("1", for: Self.claudeShapesRereadKey)
                 try setMetaValue("1", for: Self.opencodePartsRereadKey)
+                try setMetaValue("1", for: Self.tokensByModelRereadKey)
             } else if try needsClaudeShapesReread() {
                 try requestFullReread()
                 try setMetaValue("1", for: Self.claudeShapesRereadKey)
                 try setMetaValue("1", for: Self.opencodePartsRereadKey)
+                try setMetaValue("1", for: Self.tokensByModelRereadKey)
             }
             if try needsOpencodePartsReread() {
                 try requestReread(agent: .opencode)
                 try setMetaValue("1", for: Self.opencodePartsRereadKey)
+            }
+            if try needsTokensByModelReread() {
+                try requestReread(agent: .opencode)
+                try requestReread(agent: .hermes)
+                try rereadUnreadAllowances()
+                try repairSessionFolders()
+                try setMetaValue("1", for: Self.tokensByModelRereadKey)
             }
             if try needsHarnessTitlesRepair() {
                 try repairHarnessTitles()
@@ -92,6 +103,39 @@ extension EventStore {
 
     func needsOpencodePartsReread() throws -> Bool {
         try metaValue(Self.opencodePartsRereadKey) == nil
+    }
+
+    /// Indexes read before 1.5.0 hold one token count per opencode and Hermes
+    /// session, on its first day and under its last model. Both databases are read
+    /// in full once; the counts per message and per model replace the old rows.
+    static let tokensByModelRereadKey = "reread.tokens-by-model-1.5"
+
+    func needsTokensByModelReread() throws -> Bool {
+        try metaValue(Self.tokensByModelRereadKey) == nil
+    }
+
+    /// A Codex window 0 % or 1 % used was stored without its percentage. The
+    /// transcripts of windows that still run are read once more; the others have
+    /// been refilled since and are shown nowhere.
+    private func rereadUnreadAllowances(now: Date = Date()) throws {
+        let files = try database.prepare("""
+        DELETE FROM scanned_files WHERE missing_since IS NULL AND session_id IN (
+            SELECT session_id FROM quota_samples
+            WHERE source = ? AND used_percent IS NULL AND resets_at > ?)
+        """)
+        try files.bind([
+            .text(QuotaSample.Source.codexRateLimits.rawValue), .double(now.timeIntervalSince1970)
+        ])
+        try files.step()
+    }
+
+    /// A session's folder was taken from its first or its last event, whichever
+    /// SQLite came by; a project is the folder it was started in.
+    private func repairSessionFolders() throws {
+        try database.execute("""
+        UPDATE sessions SET cwd = COALESCE(
+            (SELECT cwd FROM events WHERE session_id = sessions.id AND cwd IS NOT NULL ORDER BY ts LIMIT 1), cwd)
+        """)
     }
 
     /// The next scan reads this agent's database past its watermark, once.

@@ -4,66 +4,100 @@
 import Foundation
 import TrailwardenCore
 
+/// Everything the Insights tab says about one period, read together, so its
+/// parts never speak of different days or of different states of the index.
+struct InsightsPage: Sendable {
+    let card: ReportCard
+    let usage: UsageReport
+
+    static func load(databaseURL: URL, period: InsightsPeriod) async -> InsightsPage {
+        let now = Date()
+        let days = period.rawValue
+        let allTime = period == .all
+        async let card = Task.detached(priority: .userInitiated) {
+            (try? ReportCard.build(
+                from: EventStore(url: databaseURL),
+                days: days,
+                allTime: allTime,
+                now: now))
+                ?? ReportCard(since: now, until: now)
+        }.value
+        async let usage = Task.detached(priority: .userInitiated) {
+            (try? UsageReport.build(
+                from: EventStore(url: databaseURL),
+                days: days,
+                allTime: allTime,
+                now: now))
+                ?? UsageReport.empty(at: now)
+        }.value
+        return await InsightsPage(card: card, usage: usage)
+    }
+}
+
 /// What the Insights tab knows, kept outside its views: a theme or text-size
-/// switch rebuilds every view of the window, and the report card takes seconds
-/// to build on a large index, so a card kept in view state was lost and built
-/// again on every switch.
+/// switch rebuilds every view of the window, and a page takes seconds to build
+/// on a large index, so one kept in view state was lost and built again on every
+/// switch.
 ///
-/// One card is kept per period. Switching period shows that period's card at
-/// once when there is one; until a period's first card arrives the previous
-/// card stays on screen. A live pass that changes the index refreshes the card
+/// One page is kept per period. Switching period shows that period's page at
+/// once when there is one; until a period's first page arrives the previous
+/// page stays on screen. A live pass that changes the index refreshes the page
 /// in the background, at most once every 30 seconds, and never builds the same
 /// period twice at once.
 @MainActor
 final class InsightsModel: ObservableObject {
     @Published var period = InsightsPeriod.month
-    /// The period whose card is on screen: the selected one once its card
+    /// The period whose page is on screen: the selected one once its page
     /// exists, the one shown before until then.
     @Published private(set) var shownPeriod: InsightsPeriod?
-    /// The last readings of the smaller sections, kept so a view rebuild shows
+    /// The last readings of the allowance card, kept so a view rebuild shows
     /// them while they reload instead of an empty space.
     @Published var quota = QuotaSnapshot()
-    @Published var projectCosts: [ProjectCostSection.Row] = []
-    @Published var dailyByAgent: [DailyAgentTokens] = []
+    /// The API prices in use (built in, downloaded, or the reader's own).
+    @Published private(set) var prices = PriceTable.builtIn
+    @Published private(set) var priceFileError: String?
 
-    private let cards: RefreshingCache<InsightsPeriod, ReportCard>
+    private let pages: RefreshingCache<InsightsPeriod, InsightsPage>
 
     init(databaseURL: URL) {
-        cards = RefreshingCache(minimumInterval: 30) { period in
-            await Task.detached(priority: .userInitiated) {
-                guard let store = try? EventStore(url: databaseURL),
-                      let card = try? ReportCard.build(
-                          from: store, days: period.rawValue, allTime: period == .all)
-                else { return ReportCard(since: Date(), until: Date()) }
-                return card
-            }.value
+        pages = RefreshingCache(minimumInterval: 30) { period in
+            await InsightsPage.load(databaseURL: databaseURL, period: period)
         }
-        cards.onChange = { [weak self] in
+        pages.onChange = { [weak self] in
             self?.objectWillChange.send()
         }
     }
 
-    /// The card on screen, which may belong to an earlier period while the
-    /// selected one's first card is built.
-    var card: ReportCard? {
-        shownPeriod.flatMap { cards.value(for: $0) }
+    /// The page on screen, which may belong to an earlier period while the
+    /// selected one's first page is built.
+    var page: InsightsPage? {
+        shownPeriod.flatMap { pages.value(for: $0) }
     }
 
-    /// The selected period's card is being built, or is not the one shown yet.
+    /// The selected period's page is being built, or is not the one shown yet.
     var isLoading: Bool {
-        cards.isBuilding(period) || shownPeriod != period
+        pages.isBuilding(period) || shownPeriod != period
     }
 
-    /// Brings the selected period's card up to the index `version`. A result
+    /// Brings the selected period's page up to the index `version`. A result
     /// for a period that is no longer selected is kept for later, not shown.
     func refresh(version: Int) async {
         let wanted = period
-        if cards.value(for: wanted) != nil {
+        if pages.value(for: wanted) != nil {
             shownPeriod = wanted
         }
-        await cards.refresh(wanted, version: version)
-        if period == wanted, cards.value(for: wanted) != nil {
+        await pages.refresh(wanted, version: version)
+        if period == wanted, pages.value(for: wanted) != nil {
             shownPeriod = wanted
         }
+    }
+
+    /// Reads the prices again. The tokens stay as they are, so a changed price
+    /// is seen at once.
+    func loadPrices() async {
+        let loaded = await Task.detached(priority: .userInitiated) { PriceTable.load() }.value
+        guard !Task.isCancelled else { return }
+        prices = loaded.table
+        priceFileError = loaded.problem
     }
 }

@@ -21,7 +21,7 @@ struct QuotaSnapshot: Sendable, Equatable {
         for agent in [Agent.codex, .claudeCode] {
             snapshot.samples += (try? store.latestQuota(agent: agent)) ?? []
         }
-        snapshot.samples = snapshot.samples.withoutOldLimits(at: now)
+        snapshot.samples = snapshot.samples.withoutOldReadings(at: now)
         snapshot.hitsThisWeek = (try? store.limitHits(since: now.addingTimeInterval(-7 * 86400))) ?? 0
         return snapshot
     }
@@ -73,7 +73,7 @@ struct QuotaCard: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(QuotaFormat.windowLabel(sample))
                     .font(Tokens.Typography.font(.body, weight: .medium))
-                Text(EventFormatting.agentLabel(sample.agent))
+                Text(sample.agent.displayName)
                     .font(Tokens.Typography.font(.caption))
                     .foregroundStyle(Tokens.Palette.secondary)
             }
@@ -84,7 +84,8 @@ struct QuotaCard: View {
                         Capsule().fill(Tokens.Palette.hairline)
                         Capsule()
                             .fill(percent >= 100 ? Tokens.Palette.accentText : Tokens.Palette.accent)
-                            .frame(width: max(3, geometry.size.width * min(1, percent / 100)))
+                            .frame(width: percent > 0 ? max(3, geometry.size.width * min(1, percent / 100)) :
+                                0)
                     }
                 }
                 .frame(height: 6)
@@ -115,7 +116,7 @@ enum QuotaFormat {
         case .limit:
             return L(.quotaLimitReached)
         case .primary, .secondary:
-            let name = L(sample.window == .primary ? .quotaPrimary : .quotaSecondary)
+            let name = L(sample.isShortWindow ? .quotaPrimary : .quotaSecondary)
             guard let minutes = sample.windowMinutes, minutes > 0 else { return name }
             // Without a calendar the unit is written in the Mac's language.
             var calendar = Calendar.current
@@ -211,82 +212,6 @@ struct SessionCostLabel: View {
             // Another session was selected meanwhile; its own task answers.
             if !Task.isCancelled {
                 dollars = estimate
-            }
-        }
-    }
-}
-
-/// The estimated API-equivalent cost per project, most expensive first.
-struct ProjectCostSection: View {
-    @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
-    struct Row: Identifiable, Sendable {
-        let project: String
-        let dollars: Double
-        var id: String {
-            project
-        }
-    }
-
-    let databaseURL: URL
-    let days: Int
-    /// Changes when the index or the prices did, so the costs are redone.
-    let token: String
-    /// Kept by the Insights model, so a view rebuild shows the last costs.
-    @Binding var rows: [Row]
-    @State private var loaded: (days: Int, at: Date)?
-
-    /// Adding up a month of a long history takes about a second, and a working
-    /// agent changes the index every few seconds.
-    private static let minimumInterval: TimeInterval = 30
-
-    var body: some View {
-        // A stack, not a `Group`: SwiftUI never starts the `.task` of an empty
-        // `Group`, and this is empty until the task has run.
-        VStack(alignment: .leading, spacing: QuotaCard.gap) {
-            if !rows.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    SectionLabel(text: L(.costByProject), trailing: L(.apiEquivalent))
-                    ShowMoreList(items: rows, rowSpacing: 6) { row in
-                        HStack {
-                            Text((row.project as NSString).lastPathComponent)
-                                .font(Tokens.Typography.font(.body, weight: .medium))
-                                .lineLimit(1)
-                                .help(row.project)
-                            Spacer(minLength: 8)
-                            Text(UsageView.dollars(row.dollars))
-                                .font(Tokens.Typography.font(.code, weight: .semibold))
-                        }
-                    }
-                }
-                Hairline()
-            }
-        }
-        .padding(.bottom, rows.isEmpty ? 0 : QuotaCard.gap)
-        .task(id: "\(days)|\(token)") {
-            if let loaded, loaded.days == days {
-                let wait = Self.minimumInterval - Date().timeIntervalSince(loaded.at)
-                if wait > 0 {
-                    try? await Task.sleep(for: .seconds(wait))
-                }
-                guard !Task.isCancelled else { return }
-            }
-            let url = databaseURL
-            let since = Date().addingTimeInterval(-Double(days) * 86400)
-            let costs = await Task.detached(priority: .utility) { () -> [Row] in
-                guard let store = try? EventStore(url: url),
-                      let found = try? SessionCost.byProject(
-                          since: since,
-                          in: store,
-                          prices: PriceTable.load().table)
-                else { return [] }
-                return found.filter { $0.cost.pricedTokens > 0 }.map { Row(
-                    project: $0.project,
-                    dollars: $0.cost.dollars) }
-            }.value
-            // A newer period or index asked meanwhile; its own task answers.
-            if !Task.isCancelled {
-                rows = costs
-                loaded = (days, Date())
             }
         }
     }

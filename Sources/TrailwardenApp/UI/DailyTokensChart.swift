@@ -9,31 +9,33 @@ import TrailwardenCore
 /// shows that day's tokens per agent in a small callout.
 struct DailyTokensChart: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
-    let rows: [DailyAgentTokens]
-    /// Days with any usage; sets how dense the date axis is.
-    let dayCount: Int
+    let usage: UsageReport
     @State private var hoveredDay: Date?
     @State private var calloutSize = CGSize.zero
     /// Derived from `rows` once per change, not on every pointer move.
     @State private var derived = Derived()
 
-    init(rows: [DailyAgentTokens], dayCount: Int) {
-        self.rows = rows
-        self.dayCount = dayCount
-        _derived = State(initialValue: Derived(rows))
+    init(usage: UsageReport) {
+        self.usage = usage
+        _derived = State(initialValue: Derived(usage))
     }
 
     private struct Derived {
         var agents: [Agent] = []
         var days: [Date] = []
         var byDay: [Date: [DailyAgentTokens]] = [:]
+        /// The whole period, days without tokens included.
+        var span = Date.distantPast ... Date.distantPast
+        var marks: [Date] = []
 
         init() {}
 
-        init(_ rows: [DailyAgentTokens]) {
-            agents = Agent.allCases.filter { agent in rows.contains { $0.agent == agent && $0.tokens > 0 } }
-            byDay = Dictionary(grouping: rows.filter { $0.tokens > 0 }, by: \.day)
+        init(_ usage: UsageReport) {
+            agents = usage.agents.filter { (usage.byAgent[$0]?.processed ?? 0) > 0 }
+            byDay = Dictionary(grouping: usage.daily, by: \.day)
             days = byDay.keys.sorted()
+            span = usage.firstDay ... DailyTokensChart.next(usage.lastDay)
+            marks = usage.axisDays().map(DailyTokensChart.noon(of:))
         }
     }
 
@@ -45,26 +47,40 @@ struct DailyTokensChart: View {
         derived.days
     }
 
+    /// Where a day's bar has its middle.
+    private nonisolated static func noon(of day: Date) -> Date {
+        day.addingTimeInterval(43200)
+    }
+
+    private nonisolated static func next(_ day: Date) -> Date {
+        Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86400)
+    }
+
     var body: some View {
-        Chart(rows) { day in
+        Chart(usage.daily) { day in
             BarMark(
                 x: .value(L(.axisDay), day.day, unit: .day),
                 y: .value("Token", day.tokens))
-                .foregroundStyle(by: .value(L(.byAgent), EventFormatting.agentLabel(day.agent)))
+                .foregroundStyle(by: .value(L(.byAgent), day.agent.displayName))
         }
         // Only agents with tokens get a legend entry; each keeps its own colour.
         .chartForegroundStyleScale(
-            domain: agentsPresent.map(EventFormatting.agentLabel),
+            domain: agentsPresent.map(\.displayName),
             range: agentsPresent.map(Tokens.Palette.agent))
+        .chartXScale(domain: derived.span)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: max(2, dayCount / 4))) { value in
+            AxisMarks(values: derived.marks) { value in
                 AxisGridLine().foregroundStyle(Tokens.Palette.hairline)
                 // Written here in the interface language: Charts' own date
                 // labels follow the Mac's language ("22 Eki" in English).
-                AxisValueLabel {
+                // Charts starts a date label at its mark whatever its `anchor`
+                // says; one a point wide has its text centred below the bar.
+                AxisValueLabel(collisionResolution: .disabled, horizontalSpacing: 0) {
                     if let date = value.as(Date.self) {
                         Text(DateText.axisDay(date, locale: LocalizationStore.current.locale))
                             .font(Tokens.Typography.font(.caption))
+                            .fixedSize()
+                            .frame(width: 1)
                     }
                 }
             }
@@ -73,7 +89,8 @@ struct DailyTokensChart: View {
             AxisMarks(position: .leading) { value in
                 AxisValueLabel {
                     if let tokens = value.as(Int.self) {
-                        Text(UsageView.tokens(tokens)).font(Tokens.Typography.font(.codeSmall))
+                        Text(UsageView.tokens(tokens, rounded: true))
+                            .font(Tokens.Typography.font(.codeSmall))
                     }
                 }
                 .foregroundStyle(Tokens.Palette.secondary)
@@ -98,7 +115,7 @@ struct DailyTokensChart: View {
             }
         }
         .frame(height: 170)
-        .onChange(of: rows) { _, new in
+        .onChange(of: usage) { _, new in
             hoveredDay = nil
             derived = Derived(new)
         }
@@ -108,8 +125,8 @@ struct DailyTokensChart: View {
         guard let plot = proxy.plotFrame else { return nil }
         let x = point.x - geometry[plot].origin.x
         guard let date: Date = proxy.value(atX: x) else { return nil }
-        return days.min { abs($0.addingTimeInterval(43200).timeIntervalSince(date))
-            < abs($1.addingTimeInterval(43200).timeIntervalSince(date))
+        return days.min {
+            abs(Self.noon(of: $0).timeIntervalSince(date)) < abs(Self.noon(of: $1).timeIntervalSince(date))
         }
     }
 
@@ -121,7 +138,7 @@ struct DailyTokensChart: View {
         plot: Anchor<CGRect>) -> some View
     {
         let frame = geometry[plot]
-        if let local = proxy.position(forX: day.addingTimeInterval(43200)) {
+        if let local = proxy.position(forX: Self.noon(of: day)) {
             let x = frame.origin.x + local
             let flip = x + calloutSize.width + 12 > geometry.size.width
             Rectangle()
@@ -140,15 +157,8 @@ struct DailyTokensChart: View {
         }
     }
 
-    private func order(_ agent: Agent) -> Int {
-        Agent.allCases.firstIndex(of: agent) ?? 0
-    }
-
     private func callout(for day: Date) -> some View {
-        let perAgent = (derived.byDay[day] ?? [])
-            .sorted {
-                Agent.allCases.firstIndex(of: $0.agent) ?? 0 < Agent.allCases.firstIndex(of: $1.agent) ?? 0
-            }
+        let perAgent = (derived.byDay[day] ?? []).sorted { $0.tokens > $1.tokens }
         let total = perAgent.reduce(0) { $0.saturatingAdd($1.tokens) }
         let locale = LocalizationStore.current.locale
         return VStack(alignment: .leading, spacing: 3) {
@@ -159,7 +169,7 @@ struct DailyTokensChart: View {
                     Circle()
                         .fill(Tokens.Palette.agent(entry.agent))
                         .frame(width: 7, height: 7)
-                    Text(EventFormatting.agentLabel(entry.agent))
+                    Text(entry.agent.displayName)
                         .font(Tokens.Typography.font(.callout))
                     Spacer(minLength: 8)
                     Text(UsageView.tokens(entry.tokens))

@@ -155,6 +155,77 @@ final class OpencodeDatabaseParserTests: XCTestCase {
         }
     }
 
+    // MARK: - Tokens per message
+
+    private func addCountedMessages() {
+        let day = 86_400_000
+        alter("""
+        INSERT INTO session_message VALUES
+          ('msg_a', 'ses_1', 'assistant', 10, 1800000006000, 1800000006000,
+           '{"content":[],"model":{"id":"big-model","providerID":"p"},
+             "tokens":{"input":100,"output":20,"reasoning":5,"cache":{"read":1000,"write":7}}}'),
+          ('msg_b', 'ses_1', 'compaction', 11, \(1_800_000_006_000 + day), \(1_800_000_006_000 + day),
+           '{"model":{"id":"small-model"},"tokens":{"input":30,"output":3,"reasoning":0,"cache":{"read":0,"write":0}}}'),
+          ('msg_c', 'ses_1', 'assistant', 12, 1800000007000, 1800000007000,
+           '{"content":[],"model":{"id":"big-model"},
+             "tokens":{"input":0,"output":0,"reasoning":0,"cache":{"read":0,"write":0}}}');
+        """)
+    }
+
+    /// Each message counts on its own day and under its own model, and the total
+    /// of the session, which names one model for all of it, does not count too.
+    func testTokensAreCountedPerMessage() throws {
+        addCountedMessages()
+        let result = try OpencodeDatabaseParser().parse(database: url, since: nil)
+        let tokens = result.events.filter { $0.kind == .tokenUsage }
+        XCTAssertEqual(tokens.map(\.id), ["opencode:msg_a:tokens", "opencode:msg_b:tokens"])
+        XCTAssertEqual(tokens.map(\.usage), [
+            TokenCount(
+                model: "big-model",
+                input: 100,
+                output: 25,
+                cacheRead: 1000,
+                cacheWrite: 7,
+                reasoning: 5),
+            TokenCount(model: "small-model", input: 30, output: 3)
+        ])
+        XCTAssertEqual(tokens[1].ts, Date(timeIntervalSince1970: 1_800_000_006 + 86400))
+        XCTAssertTrue(tokens.allSatisfy { $0.sessionId == "ses_1" && $0.cwd == "/Users/demo/dev/aurora" })
+        XCTAssertEqual(result.superseded, ["opencode:ses_1:tokens"])
+    }
+
+    /// An index that already holds the session's total loses it with the reread.
+    func testTheCountPerMessageReplacesAStoredTotal() throws {
+        let store = try EventStore(inMemory: true)
+        let source = DatabaseSource(database: url, parser: OpencodeDatabaseParser())
+        _ = try TranscriptScanner(store: store).scan(roots: [], databases: [source])
+        XCTAssertNotNil(try store.event(id: "opencode:ses_1:tokens"), "no message carries a count yet")
+
+        addCountedMessages()
+        _ = try TranscriptScanner(store: store).scan(roots: [], databases: [source])
+        XCTAssertNil(try store.event(id: "opencode:ses_1:tokens"))
+        XCTAssertNotNil(try store.event(id: "opencode:msg_a:tokens"))
+    }
+
+    /// A session still open whose counted messages are all older than the window
+    /// a pass reads must not get its total back.
+    func testATotalDoesNotReturnWhenOnlyOldMessagesCarryCounts() throws {
+        addCountedMessages()
+        alter("UPDATE session_v2 SET time_updated = 1900000000000")
+        let later = Date(timeIntervalSince1970: 1_890_000_000)
+        let result = try OpencodeDatabaseParser().parse(database: url, since: later)
+        XCTAssertTrue(result.events.isEmpty)
+    }
+
+    /// The count of a turn that waited for an answer comes long after its message.
+    func testALateCountOfAnOldMessageIsRead() throws {
+        addCountedMessages()
+        alter("UPDATE session_message SET time_updated = 1900000000000 WHERE id = 'msg_a'")
+        let result = try OpencodeDatabaseParser().parse(
+            database: url, since: Date(timeIntervalSince1970: 1_900_000_000))
+        XCTAssertEqual(result.events.map(\.id), ["opencode:msg_a:tokens"])
+    }
+
     // MARK: - Parts in their own table (newer opencode)
 
     /// Newer opencode leaves an assistant message's `content` empty and writes each

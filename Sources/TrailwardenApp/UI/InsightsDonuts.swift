@@ -10,9 +10,8 @@ import TrailwardenCore
 /// a larger text size) they stack.
 struct InsightsDonuts: View {
     @AppStorage(LocalizationStore.defaultsKey) private var language = AppLanguage.system.rawValue
-    @ObservedObject var model: AppModel
-    /// The report card on screen; `nil` while the first one loads.
-    let card: ReportCard?
+    let page: InsightsPage
+    let prices: PriceTable
 
     @State private var width: CGFloat = 0
 
@@ -20,28 +19,24 @@ struct InsightsDonuts: View {
         let minimum = Tokens.Metrics.scaled(230)
         let spacing: CGFloat = 14
         let threeAcross = width >= minimum * 3 + spacing * 2
-        let loading = model.usageUpdatedAt == nil
         let tokens = DonutCard(
             title: L(.chartTokensByAgent),
             slices: tokenSlices,
             total: { UsageView.tokens(Int($0)) },
             value: { UsageView.tokens(Int($0)) },
-            empty: L(.chartNoDataPeriod),
-            isLoading: loading)
+            empty: L(.chartNoDataPeriod))
         let cost = DonutCard(
             title: L(.chartCostByAgent),
             slices: costSlices,
             total: { UsageView.dollars($0) },
             value: { UsageView.dollars($0) },
-            empty: L(.chartNoPricedUsage),
-            isLoading: loading)
+            empty: L(.chartNoPricedUsage))
         let rules = DonutCard(
             title: L(.chartRulesBySeverity),
             slices: ruleSlices,
             total: { EventFormatting.count(Int($0)) },
             value: { EventFormatting.count(Int($0)) },
-            empty: L(.reportNoFindings),
-            isLoading: card == nil)
+            empty: L(.reportNoFindings))
         Group {
             if threeAcross {
                 HStack(alignment: .top, spacing: spacing) {
@@ -67,18 +62,18 @@ struct InsightsDonuts: View {
     }
 
     private var tokenSlices: [DonutSlice] {
-        Agent.allCases.compactMap { agent in
-            guard let processed = model.usage[agent]?.processed, processed > 0 else { return nil }
+        page.usage.agents.compactMap { agent in
+            guard let processed = page.usage.byAgent[agent]?.processed, processed > 0 else { return nil }
             return DonutSlice(agent: agent, value: Double(processed))
         }
     }
 
     private var costSlices: [DonutSlice] {
-        model.prices.costByAgent(model.modelUsage).map { DonutSlice(agent: $0.agent, value: $0.dollars) }
+        prices.costByAgent(page.usage.byModel).map { DonutSlice(agent: $0.agent, value: $0.dollars) }
     }
 
     private var ruleSlices: [DonutSlice] {
-        (card?.severityTotals ?? []).map { entry in
+        page.card.severityTotals.map { entry in
             DonutSlice(
                 id: entry.severity.rawValue,
                 name: LocalizationStore.current
@@ -107,9 +102,9 @@ struct DonutSlice: Identifiable {
     init(agent: Agent, value: Double) {
         self.init(
             id: agent.rawValue,
-            name: EventFormatting.agentLabel(agent),
+            name: agent.displayName,
             value: value,
-            color: UsageView.color(for: agent))
+            color: Tokens.Palette.agent(agent))
     }
 }
 
@@ -121,7 +116,6 @@ private struct DonutCard: View {
     let total: (Double) -> String
     let value: (Double) -> String
     let empty: String
-    let isLoading: Bool
     @State private var hovered: String?
     @State private var calloutSize = CGSize.zero
 
@@ -134,16 +128,10 @@ private struct DonutCard: View {
             SectionLabel(text: title, centered: true)
                 .accessibilityHidden(true)
             if slices.isEmpty {
-                if isLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel(title)
-                } else {
-                    Text(empty)
-                        .font(Tokens.Typography.font(.callout))
-                        .foregroundStyle(Tokens.Palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(empty)
+                    .font(Tokens.Typography.font(.callout))
+                    .foregroundStyle(Tokens.Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .center, spacing: 10) {
                     chart
@@ -288,12 +276,7 @@ private struct DonutCard: View {
     }
 
     private func share(_ amount: Double) -> String {
-        guard sum > 0 else { return "" }
-        if amount / sum < 0.005 {
-            return "<1%"
-        }
-        return (amount / sum)
-            .formatted(.percent.precision(.fractionLength(0)).locale(LocalizationStore.current.locale))
+        NumberText.share(amount, of: sum, locale: LocalizationStore.current.locale)
     }
 
     private var spoken: String {

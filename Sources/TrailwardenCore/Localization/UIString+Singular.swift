@@ -52,6 +52,7 @@ public extension Localizer {
         if arguments.count == 1, let count = arguments[0] as? Int, count == 1, let one = key.singular {
             return text(one)
         }
-        return String(format: text(key), arguments: arguments)
+        // With a locale "%d" is grouped the way the language does it: 23.392, 23,392.
+        return String(format: text(key), locale: locale, arguments: arguments)
     }
 }

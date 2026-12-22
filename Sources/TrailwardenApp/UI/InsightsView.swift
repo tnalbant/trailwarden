@@ -34,20 +34,29 @@ struct InsightsView: View {
     @State private var modeInfoOpen = false
 
     private var card: ReportCard? {
-        insights.card
+        insights.page?.card
+    }
+
+    /// The period the page on screen answers for: the previous one until the
+    /// selected period's first page arrives.
+    private var shownPeriod: InsightsPeriod {
+        insights.shownPeriod ?? insights.period
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
-                if let card {
-                    if card.isEmpty {
+                if let page = insights.page {
+                    if page.card.isEmpty {
                         Text(L(.reportEmpty))
                             .font(Tokens.Typography.font(.body))
                             .foregroundStyle(Tokens.Palette.secondary)
                     } else {
-                        ReportSummarySection(model: model, card: card, showDonuts: true)
+                        ReportSummarySection(
+                            model: model,
+                            card: page.card,
+                            donuts: InsightsDonuts(page: page, prices: insights.prices))
                         Hairline()
                     }
                 } else {
@@ -59,12 +68,13 @@ struct InsightsView: View {
                         databaseURL: model.databaseURL,
                         version: model.indexVersion,
                         snapshot: $insights.quota)
-                    UsageView(
-                        model: model,
-                        days: insights.period.rawValue,
-                        isAllTime: insights.period == .all,
-                        dailyByAgent: $insights.dailyByAgent,
-                        projectCosts: $insights.projectCosts)
+                    if let page = insights.page {
+                        UsageView(
+                            usage: page.usage,
+                            period: shownPeriod,
+                            prices: insights.prices,
+                            priceFileError: insights.priceFileError)
+                    }
                 }
                 if let card, !card.isEmpty {
                     if !card.rules.isEmpty {
@@ -94,13 +104,12 @@ struct InsightsView: View {
         .task(id: "\(insights.period.rawValue)|\(model.indexVersion)") {
             await insights.refresh(version: model.indexVersion)
         }
+        .task(id: model.pricesVersion) { await insights.loadPrices() }
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            // The title names the period of the card on screen, which is the
-            // previous one until the selected period's first card arrives.
-            let shown = insights.shownPeriod ?? insights.period
+            let shown = shownPeriod
             VStack(alignment: .leading, spacing: 4) {
                 Text(shown == .all ? L(.reportTitleAll) : Lf(.reportTitle, [shown.rawValue]))
                     .font(Tokens.Typography.font(.display, weight: .semibold))

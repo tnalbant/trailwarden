@@ -6,8 +6,8 @@ import Foundation
 public extension PriceTable {
     /// What each agent's tokens would have cost at API prices, summed over its
     /// models. A model with no price contributes nothing and a free model counts
-    /// zero. Agents whose total is zero are left out; the result follows
-    /// `Agent.allCases` order.
+    /// zero. Agents whose total is zero are left out; the most expensive
+    /// comes first.
     func costByAgent(_ usage: [ModelUsage]) -> [(agent: Agent, dollars: Double)] {
         var totals: [Agent: Double] = [:]
         for row in usage {
@@ -18,6 +18,7 @@ public extension PriceTable {
             guard let dollars = totals[agent], dollars > 0 else { return nil }
             return (agent, dollars)
         }
+        .sorted { $0.dollars > $1.dollars }
     }
 }
 
