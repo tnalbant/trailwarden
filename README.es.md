@@ -14,7 +14,7 @@ esas transcripciones, te avisa en cuanto un agente ejecuta algo arriesgado, mues
 agente tocó qué archivo y convierte un mes de trabajo de agentes en una sola página que puedes
 leer, o entregar a otra persona, con los datos enmascarados.
 
-Nada sobre tus agentes sale de tu máquina: sin cuenta, sin servidor, sin telemetría. Las dos únicas lecturas de red son un GET cada una, descritas en [Privacidad](#privacidad).
+Nada sobre tus agentes sale de tu máquina: sin cuenta, sin servidor, sin telemetría. Solo se conecta para tres cosas, y las tres son simples lecturas que tú pides: buscar actualizaciones, la lista pública de precios y, si guardas una clave de API de un servicio, lo que te queda de la cuota allí. Las tres se describen en [Privacidad](#privacidad).
 
 ```bash
 brew trust tnalbant/trailwarden    # once: Homebrew asks before a third-party tap
@@ -86,7 +86,7 @@ Los otros dieciocho —permisos, títulos, archivo, retención, turnos, cambios,
 
 - **Código abierto, todo** — Apache-2.0, cabecera SPDX en cada archivo, y las reglas son datos que puedes leer y cambiar.
 - **Un observador de solo lectura** — lee las transcripciones que los agentes ya escriben. Sin hooks, sin proxy, sin interceptar.
-- **Sin red, forzado en CI** — una API de red en cualquier parte de `Sources/` fuera del único archivo de actualización hace fallar la compilación.
+- **Nada se conecta a tus espaldas, forzado en CI** — una API de red en cualquier parte de `Sources/` fuera de los dos archivos autorizados hace fallar la compilación.
 - **También comprueba tu protección** — tus listas de denegación se guardan y R30 dice cuándo una de ellas debería haber detenido un comando.
 - **Un registro que puedes entregar** — `trailwarden export --md`: enmascarado, legible, para un rango de fechas.
 - **Una app, tres accesos** — app de la barra de menús, CLI `trailwarden`, servidor `trailwarden-mcp`; seis idiomas de interfaz.
@@ -191,11 +191,16 @@ Tests/                  synthetic fixtures only — real transcripts are never c
 Trailwarden está pensado para quienes no quieren que las transcripciones de sus agentes se suban
 a ningún sitio. De ahí se derivan dos reglas que se verifican en la CI:
 
-1. No hay código de red en `Sources/` salvo la búsqueda de actualizaciones en
+1. No hay código de red en `Sources/` salvo en dos archivos. El primero es la búsqueda de actualizaciones en
    `Sources/TrailwardenApp/Update/UpdateChecker.swift`, que se ejecuta cuando haces clic en
    el botón o con la frecuencia semanal/mensual que puedes activar en Ajustes (desactivada por
    defecto). La CI comprueba las dos mitades: una API de red en cualquier otro lugar rompe la compilación,
-   y también la rompe que ese archivo pierda su razón de ser. El vigía en vivo usa
+   y también la rompe que uno de esos archivos pierda su razón de ser. «Actualizar precios» es un GET
+   del `prices.json` público de este repositorio, solo cuando haces clic.
+   El segundo archivo, `Sources/TrailwardenApp/Balance/BalanceClient.swift`, no hace nada hasta que
+   guardas una clave de API en Ajustes › Saldo y cuota restantes. Entonces «Consultar ahora» envía un GET
+   con la clave a la dirección de ese servicio, y nada sobre tus agentes ni tu Mac. No hay ninguna
+   programación. La clave se guarda en el llavero de macOS, solo en este Mac. El vigía en vivo usa
    FSEvents (notificaciones de cambios en archivos del kernel) y notificaciones locales;
    ninguno toca la red.
 2. Ninguna transcripción `.jsonl` real en el repositorio; las pruebas usan solo fixtures

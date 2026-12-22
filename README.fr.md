@@ -14,7 +14,7 @@ ces transcriptions, te prévient dès qu'un agent lance quelque chose de risqué
 agent a touché quel fichier, et résume un mois de travail des agents en une page que tu peux
 lire, ou transmettre à quelqu'un d'autre, masquée.
 
-Rien de ce que font tes agents ne quitte la machine : pas de compte, pas de serveur, pas de télémétrie. Les deux seules lectures réseau sont un GET chacune, décrites dans [Confidentialité](#confidentialité).
+Rien de ce que font tes agents ne quitte la machine : pas de compte, pas de serveur, pas de télémétrie. L'app ne se connecte que pour trois choses, trois simples lectures que tu demandes : la vérification des mises à jour, la liste de prix publique et, si tu enregistres une clé d'API pour un service, ce qu'il reste de ton quota là-bas. Les trois sont décrites dans [Confidentialité](#confidentialité).
 
 ```bash
 brew trust tnalbant/trailwarden    # once: Homebrew asks before a third-party tap
@@ -86,7 +86,7 @@ Les dix-huit autres — autorisations, titres, archive, conservation, tours, mod
 
 - **Open source, en entier** — Apache-2.0, un en-tête SPDX dans chaque fichier, et les règles sont des données que tu peux lire et modifier.
 - **Un observateur en lecture seule** — il lit les transcriptions que les agents écrivent déjà. Pas de hooks, pas de proxy, pas d'interception.
-- **Aucun réseau, imposé en CI** — une API réseau quelque part dans `Sources/` en dehors du seul fichier de mise à jour fait échouer la compilation.
+- **Rien ne se connecte dans ton dos, imposé en CI** — une API réseau quelque part dans `Sources/` en dehors des deux fichiers autorisés fait échouer la compilation.
 - **Il vérifie aussi ta protection** — tes listes d'interdiction sont photographiées, et R30 dit quand l'une d'elles aurait dû arrêter une commande.
 - **Un journal à transmettre** — `trailwarden export --md` : masqué, lisible, pour une plage de dates.
 - **Une app, trois accès** — app de la barre des menus, CLI `trailwarden`, serveur `trailwarden-mcp` ; six langues d'interface.
@@ -191,11 +191,16 @@ Tests/                  synthetic fixtures only — real transcripts are never c
 Trailwarden est conçu pour les personnes qui ne veulent pas que les transcriptions de leurs agents soient
 envoyées quelque part. Deux règles en découlent, appliquées par la CI :
 
-1. Aucun code réseau dans `Sources/`, à l'exception de la vérification des mises à jour dans
+1. Aucun code réseau dans `Sources/`, sauf dans deux fichiers. Le premier est la vérification des mises à jour dans
    `Sources/TrailwardenApp/Update/UpdateChecker.swift`, qui s'exécute quand tu cliques
    dessus, ou selon le rythme hebdomadaire/mensuel que tu peux activer dans les Réglages (désactivé par
    défaut). La CI vérifie les deux moitiés : une API réseau ailleurs fait échouer la compilation,
-   et ce fichier qui perdrait sa raison d'être la fait échouer aussi. La veille en direct utilise
+   et un de ces fichiers qui perdrait sa raison d'être la fait échouer aussi. « Mettre à jour les prix »
+   est un GET du `prices.json` public de ce dépôt, uniquement sur clic.
+   Le second fichier, `Sources/TrailwardenApp/Balance/BalanceClient.swift`, ne fait rien tant que tu n'as
+   pas enregistré de clé d'API dans Réglages › Quota et solde restants. « Demander maintenant » envoie alors
+   un GET avec la clé à l'adresse de ce service, et rien sur tes agents ni sur ton Mac. Il n'y a aucune
+   planification. La clé reste dans le trousseau de macOS, sur ce Mac uniquement. La veille en direct utilise
    FSEvents (notifications de changement de fichiers fournies par le noyau) et des notifications locales ;
    aucune des deux ne touche au réseau.
 2. Aucune vraie transcription `.jsonl` dans le dépôt ; les tests n'utilisent que des fixtures

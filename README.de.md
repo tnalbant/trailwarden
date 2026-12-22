@@ -14,7 +14,7 @@ diese Transkripte, sagt dir in dem Moment Bescheid, in dem ein Agent etwas Riska
 Agent welche Datei angefasst hat, und macht aus einem Monat Agentenarbeit eine einzige Seite, die du
 lesen kannst – oder geschwärzt an andere weitergeben.
 
-Nichts über deine Agenten verlässt den Rechner: kein Konto, kein Server, keine Telemetrie. Die einzigen zwei Netzzugriffe sind je ein GET, beide in [Datenschutz](#datenschutz) beschrieben.
+Nichts über deine Agenten verlässt den Rechner: kein Konto, kein Server, keine Telemetrie. Online geht es nur für drei Dinge, jedes davon ein reiner Lesezugriff, den du veranlasst: die Update-Prüfung, die öffentliche Preisliste und – wenn du für einen Dienst einen API-Schlüssel gesichert hast – dein verbleibendes Kontingent dort. Alle drei sind in [Datenschutz](#datenschutz) beschrieben.
 
 ```bash
 brew trust tnalbant/trailwarden    # once: Homebrew asks before a third-party tap
@@ -86,7 +86,7 @@ Die übrigen achtzehn – Freigaben, Titel, Archiv, Aufbewahrung, Runden, Änder
 
 - **Open Source, ganz** — Apache-2.0, eine SPDX-Kopfzeile in jeder Datei, und die Regeln sind Daten, die du lesen und ändern kannst.
 - **Ein Nur-Lese-Beobachter** — es liest die Transkripte, die die Agenten ohnehin schreiben. Keine Hooks, kein Proxy, kein Eingriff.
-- **Kein Netz, in CI erzwungen** — eine Netzwerk-API irgendwo in `Sources/` außerhalb der einen Update-Datei lässt den Build scheitern.
+- **Nichts geht heimlich online, in CI erzwungen** — eine Netzwerk-API irgendwo in `Sources/` außerhalb der zwei erlaubten Dateien lässt den Build scheitern.
 - **Es prüft auch deinen Schutz** — deine Sperrlisten werden festgehalten, und R30 sagt, wann eine davon einen Befehl hätte stoppen müssen.
 - **Ein Protokoll zum Weitergeben** — `trailwarden export --md`: geschwärzt, lesbar, für einen Zeitraum.
 - **Eine App, drei Zugänge** — Menüleisten-App, `trailwarden` CLI, `trailwarden-mcp`-Server; sechs Sprachen in der Oberfläche.
@@ -191,11 +191,16 @@ Tests/                  synthetic fixtures only — real transcripts are never c
 Trailwarden ist für Leute gebaut, die nicht wollen, dass ihre Agent-Transkripte irgendwohin
 hochgeladen werden. Daraus folgen zwei Regeln, die in der CI durchgesetzt werden:
 
-1. Kein Netzwerkcode in `Sources/` außer der Update-Prüfung in
+1. Kein Netzwerkcode in `Sources/` außer in zwei Dateien. Die erste ist die Update-Prüfung in
    `Sources/TrailwardenApp/Update/UpdateChecker.swift`, die läuft, wenn du darauf
    klickst, oder nach dem wöchentlichen/monatlichen Zeitplan, den du in den Einstellungen einschalten kannst (standardmäßig
    aus). Die CI erzwingt beide Hälften: Eine Netzwerk-API an anderer Stelle lässt den Build fehlschlagen,
-   und wenn diese Datei ihre Existenzberechtigung verliert, ebenfalls. Der Live-Wächter nutzt
+   und wenn eine der Dateien ihre Existenzberechtigung verliert, ebenfalls. „Preise aktualisieren“
+   ist ein GET für die öffentliche `prices.json` in diesem Repository, nur auf Klick.
+   Die zweite Datei, `Sources/TrailwardenApp/Balance/BalanceClient.swift`, tut nichts, bis du unter
+   Einstellungen › Verbleibendes Kontingent einen API-Schlüssel sicherst. „Jetzt abfragen“ schickt dann
+   ein GET mit dem Schlüssel an die Adresse dieses Dienstes und nichts über deine Agenten oder deinen Mac.
+   Einen Zeitplan gibt es nicht. Der Schlüssel liegt im macOS-Schlüsselbund, nur auf diesem Mac. Der Live-Wächter nutzt
    FSEvents (Dateiänderungs-Benachrichtigungen vom Kernel) und lokale Benachrichtigungen;
    keines von beiden berührt das Netzwerk.
 2. Kein echtes `.jsonl`-Transkript im Repository; Tests verwenden ausschließlich von Hand geschriebene
