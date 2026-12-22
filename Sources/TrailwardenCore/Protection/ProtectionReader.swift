@@ -8,9 +8,12 @@ import Foundation
 /// Gemini CLI, and remembers what they said and when.
 public enum ProtectionReader {
     public static func read(_ file: URL, agent: Agent) -> ProtectionSnapshot? {
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-              let text = String(data: data, encoding: .utf8)
-        else { return nil }
+        guard case let .content(data) = PatientReader.shared.read(file) else { return nil }
+        return snapshot(of: data, agent: agent)
+    }
+
+    private static func snapshot(of data: Data, agent: Agent) -> ProtectionSnapshot? {
+        guard let text = String(data: data, encoding: .utf8) else { return nil }
         let redactor = Redactor()
         switch agent {
         case .codex:
@@ -35,11 +38,29 @@ public enum ProtectionReader {
         sessionCwds: [String],
         now: Date) throws -> Int
     {
+        try refreshed(store: store, home: home, sessionCwds: sessionCwds, now: now).written
+    }
+
+    /// `refresh`, and whether a file could not be opened yet. What was stored
+    /// about that file stays as it is, and a later pass has to ask again.
+    static func refreshed(
+        store: EventStore,
+        home: URL,
+        sessionCwds: [String],
+        now: Date,
+        reader: PatientReader = .shared) throws -> (written: Int, isWaiting: Bool)
+    {
         var written = 0
+        var isWaiting = false
         for (file, path) in candidates(home: home, sessionCwds: sessionCwds) {
             guard let agent = agent(for: file) else { continue }
+            let answer = reader.read(file)
+            if answer == .waiting {
+                isWaiting = true
+                continue
+            }
             let snapshot: ProtectionSnapshot
-            if let read = read(file, agent: agent) {
+            if case let .content(data) = answer, let read = Self.snapshot(of: data, agent: agent) {
                 snapshot = read
             } else if try store.hasSnapshots(path: path) {
                 // The file is gone or unparsable: the agent ignores it, so what it
@@ -54,7 +75,7 @@ public enum ProtectionReader {
                 written += 1
             }
         }
-        return written
+        return (written, isWaiting)
     }
 
     /// The keys `refresh` stores under for one project: the user-level files

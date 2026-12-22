@@ -8,16 +8,22 @@ import Foundation
 public final class ProtectionJudge: @unchecked Sendable {
     private let home: URL
     private let clock: @Sendable () -> Date
+    private let reader: PatientReader
     private let lock = NSLock()
     private var refreshedCwds = Set<String>()
     private var lastRefresh: Date?
 
-    public init(
+    public convenience init(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         clock: @escaping @Sendable () -> Date = { Date() })
     {
+        self.init(home: home, clock: clock, reader: .shared)
+    }
+
+    init(home: URL, clock: @escaping @Sendable () -> Date, reader: PatientReader) {
         self.home = home
         self.clock = clock
+        self.reader = reader
     }
 
     /// `events` with R30 hits added where the stored snapshots prove a deny entry
@@ -81,7 +87,9 @@ public final class ProtectionJudge: @unchecked Sendable {
             return
         }
         let now = clock()
-        _ = try ProtectionReader.refresh(store: store, home: home, sessionCwds: Array(cwds), now: now)
+        let outcome = try ProtectionReader.refreshed(
+            store: store, home: home, sessionCwds: Array(cwds), now: now, reader: reader)
+        guard !outcome.isWaiting else { return }
         lastRefresh = now
         refreshedCwds.formUnion(cwds)
     }

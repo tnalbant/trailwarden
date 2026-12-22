@@ -34,6 +34,7 @@ Warnings you can trust, keys that never stay readable, and an index that is quic
 - **The panel is filled right after launch.** Two of its numbers, the critical findings waiting for review and the sessions running now, read the whole index before anything was shown: over half a minute each on a 1.2 GB index after a cold start. Both now use an index, and the panel fills in about a second. The scan for new records runs behind it as before. The inbox uses the same faster lookup.
 - **Warnings made of several Hermes events are found live.** An install and the start of the installed app (R35), a secret read before a network command (R31), and many deletes or moves in a row (R32, R33) could be missed when Hermes wrote the steps at different moments, and turned up only when the rules were next run over the whole history.
 - **An old event no longer notifies as if it had just happened.** A finding that a rule check adds to an event from the past waits in the inbox without a notification, in the app and in `trailwarden watch`.
+- **An open permission question no longer stops the watch.** The first time Trailwarden looks at the agent settings of a project in Desktop, Documents or Downloads, macOS asks you. Until that was answered nothing was read and nothing was reported; now the watch goes on and those settings are read later.
 - **The update link leads only to GitHub**, and the price file is readable by your account only.
 
 ## Before publishing, check on a Mac

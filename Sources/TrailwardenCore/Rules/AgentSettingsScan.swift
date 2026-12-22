@@ -44,12 +44,25 @@ public enum AgentSettingsScan {
         _ files: [URL],
         home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [FileFinding]
     {
+        scan(files, home: home, reader: .shared).findings
+    }
+
+    /// The findings, and the files that could not be opened yet.
+    private static func scan(
+        _ files: [URL],
+        home: URL,
+        reader: PatientReader) -> (findings: [FileFinding], waiting: Set<String>)
+    {
         let redactor = Redactor()
         var result: [FileFinding] = []
+        var waiting = Set<String>()
         for file in files {
             // Read-only; a missing or unreadable file is skipped silently.
-            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-                  let text = String(data: data, encoding: .utf8)
+            let answer = reader.read(file)
+            if answer == .waiting {
+                waiting.insert(shortPath(file, home: home))
+            }
+            guard case let .content(data) = answer, let text = String(data: data, encoding: .utf8)
             else { continue }
             let path = shortPath(file, home: home)
             var seenKeys = Set<String>()
@@ -68,7 +81,7 @@ public enum AgentSettingsScan {
                     preview: String(line.prefix(maxPreview))))
             }
         }
-        return result
+        return (result, waiting)
     }
 
     /// `/Users/demo/.claude/x` -> `~/.claude/x` for files under `home`.
@@ -92,10 +105,23 @@ public enum AgentSettingsScan {
         sessionCwds: [String]? = nil,
         now: Date = Date()) throws
     {
+        try refresh(store: store, home: home, sessionCwds: sessionCwds, now: now, reader: .shared)
+    }
+
+    static func refresh(
+        store: EventStore,
+        home: URL,
+        sessionCwds: [String]?,
+        now: Date,
+        reader: PatientReader) throws
+    {
         let cwds = try sessionCwds ?? store.projects().map(\.cwd)
         let files = candidateFiles(home: home, sessionCwds: cwds)
         let paths = files.map { shortPath($0, home: home) }
-        try store.replaceFileFindings(scan(files, home: home), for: paths, at: now)
+        let scanned = scan(files, home: home, reader: reader)
+        // What is known about a file that did not open yet stays.
+        try store.replaceFileFindings(
+            scanned.findings, for: paths.filter { !scanned.waiting.contains($0) }, at: now)
         // A project that is no longer known leaves its settings file out of the list.
         try store.removeFileFindings(notIn: paths)
     }
