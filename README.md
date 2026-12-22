@@ -31,7 +31,7 @@ A 101-second look at what it does:
 
 https://github.com/user-attachments/assets/ec0de5a4-0ab7-476f-8e58-2060e3848f21
 
-> Status: **v1.1.0** — sees what an agent installed and started on its own, and when it carried on while nobody was watching; warnings in plain words, in six kinds, ready to copy and ask an assistant about; search across every message and ⌘K, turns, your protections checked, Insights with charts, quota and cost, 36 rules.
+> Status: **v1.5.0** — sees what an agent installed and started on its own, and when it carried on while nobody was watching; warnings in plain words, in six kinds, ready to copy and ask an assistant about; search across every message and ⌘K, turns, your protections checked, Insights with charts, quota and cost, 36 rules.
 > Interface in English (US), Turkish, German, Spanish, Italian and French.
 
 ![Insights](docs/screenshots/report-light.png)

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Trailwarden 1.1.0
+# Trailwarden 1.5.0
 
 Warnings you can trust, keys that never stay readable, and an index that is quick and stops growing. Your records are there the moment the app opens, and a warning about what an agent did arrives when it happens, not days later.
 

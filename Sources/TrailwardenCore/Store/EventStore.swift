@@ -241,7 +241,7 @@ public final class EventStore {
             try migrateToEleven()
         }
         // v12: rows are updated in place and only when they changed, one-hour
-        // cache writes are counted apart (1.1).
+        // cache writes are counted apart (1.5).
         if try userVersion() < 12 {
             try migrateToTwelve()
         }
