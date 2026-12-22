@@ -29,9 +29,7 @@ struct RulesView: View {
         .tint(Tokens.Palette.accentText)
         .onAppear {
             model.loadRules()
-            if model.rulesDirty {
-                Task { await model.reapplyRules() }
-            }
+            Task { await model.loadRuleHitCounts() }
         }
     }
 

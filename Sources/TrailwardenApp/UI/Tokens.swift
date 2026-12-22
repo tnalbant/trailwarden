@@ -217,7 +217,7 @@ struct SectionLabel: View {
             if centered {
                 Spacer(minLength: 0)
             }
-            Text(text.uppercased())
+            Text(LocalizationStore.current.uppercased(text))
                 .font(Tokens.Typography.font(.label))
                 .kerning(0.7)
                 .foregroundStyle(Tokens.Palette.secondary)

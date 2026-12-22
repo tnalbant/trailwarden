@@ -30,22 +30,21 @@ extension Snapshot {
         snapshot.totalEvents = snapshot.sessions.reduce(0) { $0 + $1.eventCount }
 
         let startOfDay = Calendar.current.startOfDay(for: Date())
-        let today = try store.events(matching: EventQuery(since: startOfDay, limit: 500))
-        for event in today {
-            switch event.activeRisk.map(\.severity).max() {
-            case .critical: snapshot.criticalToday += 1
-            case .warn: snapshot.warnToday += 1
-            default: break
-            }
-        }
-        snapshot.messagesToday = today.filter { $0.kind == .message }.count
-        snapshot.recentActions = ActivityDigest.items(from: today, limit: 6)
+        let day = try store.dayCounts(since: startOfDay)
+        snapshot.criticalToday = day.critical
+        snapshot.warnToday = day.warnings
+        snapshot.messagesToday = day.messages
+        // Counted over the whole day; the newest few hundred are enough for six rows.
+        let newest = try store.events(matching: EventQuery(
+            since: startOfDay,
+            limit: 500,
+            includeRawJSON: false))
+        snapshot.recentActions = ActivityDigest.items(from: newest, limit: 6)
         // Searched across the whole day, not across the six newest rows: a
         // critical from 09:00 is still today's critical at 21:00.
-        let worstToday = today
-            .filter { $0.activeRisk.contains { $0.severity == .critical } }
-            .max { $0.ts < $1.ts }
-        snapshot.latestCritical = worstToday.map { ActivityDigest.item(from: $0) }
+        snapshot.latestCritical = try store.events(matching: EventQuery(
+            since: startOfDay, minimumSeverity: .critical, limit: 1, includeRawJSON: false))
+            .first.map { ActivityDigest.item(from: $0) }
         snapshot.unreviewedCritical = try Inbox.unreviewedCriticalCount(in: store)
         return try (snapshot, store.activeSessionIDs(within: 120))
     }

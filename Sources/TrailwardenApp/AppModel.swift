@@ -159,10 +159,18 @@ final class AppModel: ObservableObject {
         if onboardingDone {
             live.sync()
         }
-        // The live guard re-grades the history after an update that changed the
-        // built-in rules; without it running, the app does it here.
+        // The live guard does this behind its first scan; without it, the app does.
         if onboardingDone, !LiveMonitor.willRun {
-            Task { await reapplyIfCatalogueChanged() }
+            let url = databaseURL
+            let rulesCopy = rules
+            Task {
+                let changed = await Task.detached(priority: .utility) {
+                    IndexUpkeep.run(at: url) { rulesCopy }
+                }.value
+                if changed {
+                    indexChanged()
+                }
+            }
         }
     }
 
@@ -223,6 +231,7 @@ final class AppModel: ObservableObject {
     /// Something wrote to the index (a live pass, an answered notification):
     /// views that keep their own copy, like an open inbox, reload too.
     func indexChanged() {
+        lastRuleCheck = RuleCheckStamp.load() ?? lastRuleCheck
         indexVersion += 1
         refresh()
     }
@@ -339,7 +348,6 @@ final class AppModel: ObservableObject {
     /// index is re-run so the timeline reflects it immediately.
     func updateRule(_ ruleId: String, enabled: Bool? = nil, severity: Severity? = nil) async {
         guard let index = rules.firstIndex(where: { $0.id == ruleId }) else { return }
-        rulesDirty = true
         let current = rules[index]
         rules[index] = current.with(
             enabled: enabled ?? current.isEnabled,
@@ -352,30 +360,50 @@ final class AppModel: ObservableObject {
     /// Returns whether the allowance was stored.
     @discardableResult
     func allow(_ allowance: Allowance) async -> Bool {
-        rulesDirty = true
-        do {
-            let store = try EventStore(url: databaseURL)
-            try store.addAllowance(allowance)
-            allowances = try store.allowances()
-        } catch {
-            errorMessage = TechnicalDetails.errorText(error)
-            return false
-        }
-        await reapplyRules()
-        return true
+        await changeAllowances(of: allowance.ruleId) { try $0.addAllowance(allowance) }
     }
 
     func removeAllowance(_ allowance: Allowance) async {
-        rulesDirty = true
-        do {
-            let store = try EventStore(url: databaseURL)
-            try store.removeAllowance(id: allowance.id)
-            allowances = try store.allowances()
-        } catch {
+        await changeAllowances(of: allowance.ruleId) { try $0.removeAllowance(id: allowance.id) }
+    }
+
+    /// Only the hits the rule already has can change, so this takes a moment and
+    /// not a run over the whole history. Returns whether the change was stored.
+    @discardableResult
+    private func changeAllowances(
+        of ruleID: String,
+        _ change: @escaping @Sendable (EventStore) throws -> Void) async -> Bool
+    {
+        let url = databaseURL
+        let outcome = await Task.detached(priority: .userInitiated) {
+            Result {
+                let store = try EventStore(url: url)
+                try change(store)
+                try store.reapplyAllowances(for: ruleID)
+                return try (store.allowances(), store.ruleHitCounts(matching: EventQuery(onlyFindings: true)))
+            }
+        }.value
+        switch outcome {
+        case let .success((stored, counts)):
+            allowances = stored
+            ruleHitCounts = counts
+            indexChanged()
+            return true
+        case let .failure(error):
             errorMessage = TechnicalDetails.errorText(error)
-            return
+            return false
         }
-        await reapplyRules()
+    }
+
+    /// The hit counts of the Rules tab, without running a rule.
+    func loadRuleHitCounts() async {
+        let url = databaseURL
+        let counts = await Task.detached(priority: .userInitiated) {
+            try? EventStore(url: url).ruleHitCounts(matching: EventQuery(onlyFindings: true))
+        }.value
+        if let counts, !isReapplying {
+            ruleHitCounts = counts
+        }
     }
 
     private func saveAndReapply() async {
@@ -384,36 +412,12 @@ final class AppModel: ObservableObject {
                 try RulePreferences.save(RulePreferences.preferences(from: rules), to: url)
             }
             // The live guard rebuilds its rule engine when this moves.
-            try EventStore(url: databaseURL).bumpRulesGeneration()
+            try EventStore(url: databaseURL).rulesChanged()
         } catch {
             errorMessage = TechnicalDetails.errorText(error)
             return
         }
         await reapplyRules()
-    }
-
-    /// Re-runs the rules over the whole index once after an update changed the
-    /// built-in catalogue, with the reader's preferences and allowances.
-    func reapplyIfCatalogueChanged() async {
-        let rulesCopy = rules
-        let url = databaseURL
-        let records = await Task.detached(priority: .utility) { () -> Int? in
-            do {
-                let store = try EventStore(url: url)
-                let engine = try RuleEngine.grading(store, rules: rulesCopy)
-                guard try store.reapplyRulesIfCatalogueChanged(engine: engine) else { return nil }
-                return try store.eventCount()
-            } catch {
-                NSLog("Trailwarden could not re-apply the rules: %@", String(describing: error))
-                return nil
-            }
-        }.value
-        if let records {
-            let stamp = RuleCheckStamp(date: Date(), records: records)
-            stamp.save()
-            lastRuleCheck = stamp
-            refresh()
-        }
     }
 
     /// Re-runs the rules over the stored index. Runs off the main actor because
@@ -428,7 +432,6 @@ final class AppModel: ObservableObject {
 
         while reapplyPending {
             reapplyPending = false
-            rulesDirty = false
             let rulesCopy = rules
             let url = databaseURL
             reapplyFraction = nil
@@ -466,10 +469,6 @@ final class AppModel: ObservableObject {
 
     private var reapplyPending = false
 
-    /// Set when a rule or an allowance changed and the stored events have not been
-    /// re-run yet (true at launch, so the first visit fills the hit counts);
-    /// the Rules tab reapplies on appear only then.
-    private(set) var rulesDirty = true
     @Published private(set) var ruleHitCounts: [String: Int] = [:]
     @Published private(set) var maintenanceStatus: String?
     @Published private(set) var usage: [Agent: TokenTotals] = [:]
@@ -541,6 +540,7 @@ final class AppModel: ObservableObject {
             do {
                 let store = try EventStore(url: url)
                 let report = try store.prune(eventsOlderThanDays: retentionDays)
+                try store.compactIfWorthwhile()
                 return LocalizationStore.current.format(
                     .statusPrune,
                     LocalizationStore.current.format(.eventCount, report.removedEvents),

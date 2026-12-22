@@ -118,6 +118,7 @@ final class LiveMonitor: ObservableObject {
         self.worker = worker
         isRunning = true
         requestNotifications()
+        let url = databaseURL
         Task.detached(priority: .utility) {
             let started = worker.start()
             await MainActor.run { [weak self] in
@@ -127,6 +128,10 @@ final class LiveMonitor: ObservableObject {
                 }
                 self?.lastPass = Date()
                 self?.onPass()
+            }
+            // Behind the watcher: after an update it goes through the whole history.
+            if IndexUpkeep.run(at: url) {
+                await MainActor.run { [weak self] in self?.onPass() }
             }
         }
     }
@@ -180,7 +185,6 @@ private final class LiveWorker: @unchecked Sendable {
     private let databaseURL: URL
     private let threshold: Severity
     private let didPass: @Sendable () -> Void
-    private var watcher: TranscriptWatcher?
     private var guardState: LiveGuard
     private var store: EventStore?
     /// Rebuilt when the app stores an allowance or changes a rule, so a live
@@ -188,8 +192,11 @@ private final class LiveWorker: @unchecked Sendable {
     private let rules = CurrentRules()
     private let lock = NSLock()
     private let protection = ProtectionJudge()
-    /// `summaryTimer`, `notifier` and `stopRequested` are guarded by `timerLock`,
-    /// a leaf lock: nothing else is taken or run while it is held.
+    /// These are guarded by `timerLock`, a leaf lock: nothing else is taken or
+    /// run while it is held.
+    private var watcher: TranscriptWatcher?
+    /// Files that changed during the catch-up scan; nil once it is done.
+    private var waiting: Set<URL>? = []
     private var summaryTimer: DispatchSourceTimer?
     private var notifier: SessionEndedNotifier?
     private var stopRequested = false
@@ -202,17 +209,23 @@ private final class LiveWorker: @unchecked Sendable {
         guardState = LiveGuard(threshold: threshold)
     }
 
-    /// Catches the index up with a full scan, then watches. The catch-up pass
-    /// never notifies: it is history, not news.
+    /// Watches, and catches the index up with a full scan. What the agents did
+    /// before the start is history and never notifies; what they do during the
+    /// scan, minutes long the first time, is news.
     func start() -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        // False when no agent is installed yet: the timer looks again.
+        let watcher = TranscriptWatcher.standard { [weak self] urls in
+            self?.changed(urls)
+        }
+        watcher.start()
+        timerLock.lock()
+        self.watcher = watcher
+        timerLock.unlock()
         do {
             let store = try EventStore(url: databaseURL)
             let engine = try rules.engine(for: store)
-            // After an update that changed the built-in rules, the history is
-            // re-graded once, before the catch-up scan.
-            try store.reapplyRulesIfCatalogueChanged(engine: engine)
             _ = try TranscriptScanner(
                 store: store,
                 rules: engine,
@@ -227,7 +240,7 @@ private final class LiveWorker: @unchecked Sendable {
             } catch {
                 NSLog("Trailwarden live guard could not check agent settings: %@", String(describing: error))
             }
-            _ = try guardState.newFindings(in: store)
+            try report(guardState.newFindings(in: store).filter { $0.ts >= guardState.startedAt })
             self.store = store
             let ended = SessionEndedNotifier(
                 store: store,
@@ -243,28 +256,45 @@ private final class LiveWorker: @unchecked Sendable {
             }
         } catch {
             NSLog("Trailwarden live guard could not start: %@", String(describing: error))
+            watcher.stop()
             return false
         }
-        let watcher = TranscriptWatcher.standard { [weak self] urls in
-            self?.pass(urls)
+        timerLock.lock()
+        let missed = waiting ?? []
+        waiting = nil
+        timerLock.unlock()
+        if !missed.isEmpty {
+            pass(Array(missed))
         }
-        guard watcher.start() else { return false }
-        self.watcher = watcher
         startSummaryTimer()
         return true
     }
 
+    /// On the watcher's queue. Never waits for the catch-up scan: `stop()`, on
+    /// the main thread, waits for this queue.
+    private func changed(_ urls: [URL]) {
+        timerLock.lock()
+        let isCatchingUp = waiting != nil
+        waiting?.formUnion(urls)
+        timerLock.unlock()
+        guard !isCatchingUp else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        pass(urls)
+    }
+
     func stop() {
-        watcher?.stop()
-        watcher = nil
         // Without taking `lock`, which a pass may hold: after this a handler that
         // is already running posts nothing.
         timerLock.lock()
         stopRequested = true
+        let watcher = watcher
+        self.watcher = nil
         let timer = summaryTimer
         let ended = notifier
         summaryTimer = nil
         timerLock.unlock()
+        watcher?.stop()
         ended?.stop()
         timer?.cancel()
     }
@@ -289,8 +319,16 @@ private final class LiveWorker: @unchecked Sendable {
     }
 
     private func summaryTick() {
+        timerLock.lock()
+        let watcher = watcher
+        timerLock.unlock()
+        // Before `lock`: a pass on the watcher's queue may be waiting for it.
+        let isNewAgent = watcher?.addNewFolders().isEmpty == false
         lock.lock()
         defer { lock.unlock() }
+        if isNewAgent {
+            pass(nil)
+        }
         currentNotifier()?.check()
     }
 
@@ -314,9 +352,8 @@ private final class LiveWorker: @unchecked Sendable {
                 trigger: nil))
     }
 
-    private func pass(_ urls: [URL]) {
-        lock.lock()
-        defer { lock.unlock() }
+    /// With `lock` held. Reads the files that changed, or everything when nil.
+    private func pass(_ urls: [URL]?) {
         guard let store else { return }
         let engine: RuleEngine
         do {
@@ -326,23 +363,33 @@ private final class LiveWorker: @unchecked Sendable {
             return
         }
         try? guardState.settle(in: store)
-        let report = TranscriptScanner(
+        let scanner = TranscriptScanner(
             store: store,
             rules: engine,
             archive: TranscriptArchive.ifEnabled(databaseURL: databaseURL, store: store),
             protection: protection)
-            .scan(changed: urls, roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
+        let roots = ScanRoot.standard()
+        let databases = ScanRoot.standardDatabases()
+        let stored = if let urls {
+            scanner.scan(changed: urls, roots: roots, databases: databases).eventsStored
+        } else {
+            (try? scanner.scan(roots: roots, databases: databases).eventsStored) ?? 0
+        }
         let fresh = (try? guardState.newFindings(in: store)) ?? []
+        report(fresh)
+        if stored > 0 || !fresh.isEmpty {
+            didPass()
+        }
+        currentNotifier()?.check()
+    }
+
+    private func report(_ fresh: [Event]) {
         for event in fresh.suffix(3) {
             Self.notify(event)
         }
         if fresh.count > 3 {
             Self.notifySummary(extra: fresh.count - 3)
         }
-        if report.eventsStored > 0 || !fresh.isEmpty {
-            didPass()
-        }
-        currentNotifier()?.check()
     }
 
     private static func notify(_ event: Event) {

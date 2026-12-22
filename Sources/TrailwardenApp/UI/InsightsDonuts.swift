@@ -81,16 +81,11 @@ struct InsightsDonuts: View {
         (card?.severityTotals ?? []).map { entry in
             DonutSlice(
                 id: entry.severity.rawValue,
-                name: LocalizationStore.current.severity(entry.severity).capitalizedFirst,
+                name: LocalizationStore.current
+                    .capitalized(LocalizationStore.current.severity(entry.severity)),
                 value: Double(entry.count),
                 color: Tokens.Palette.severity(entry.severity))
         }
-    }
-}
-
-private extension String {
-    var capitalizedFirst: String {
-        prefix(1).uppercased() + dropFirst()
     }
 }
 
