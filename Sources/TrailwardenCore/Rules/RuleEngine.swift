@@ -29,6 +29,10 @@ public struct RuleEngine: Sendable {
         let globs: [NSRegularExpression]
         let excludes: [NSRegularExpression]
         let anyOf: [CompiledMatch]
+        /// What the text must hold before `commandRegex` can match, and before a
+        /// glob can; `nil` when nothing can be ruled out without trying.
+        let commandWords: NeededWords?
+        let pathWords: NeededWords?
 
         /// A match with no condition at all would flag every event; such a rule
         /// is skipped instead.
@@ -47,14 +51,24 @@ public struct RuleEngine: Sendable {
     public let rules: [Rule]
     public let allowances: [Allowance]
     private let compiled: [CompiledRule]
+    /// Looks for every rule's words in one pass, so that an expression only runs
+    /// on the few commands it could match.
+    private let scanner: LiteralScanner
 
     public init(rules: [Rule], allowances: [Allowance] = []) throws {
+        try self.init(rules: rules, allowances: allowances, skipsHopelessRules: true)
+    }
+
+    /// `skipsHopelessRules: false` runs every expression on every event. The
+    /// answers are the same; the tests hold the engine to that.
+    init(rules: [Rule], allowances: [Allowance] = [], skipsHopelessRules: Bool) throws {
         self.rules = rules
         self.allowances = allowances
 
         var compiled: [CompiledRule] = []
+        var words = WordList(isUsed: skipsHopelessRules)
         for rule in rules where rule.isEnabled {
-            let match = try Self.compile(rule.match, ruleId: rule.id)
+            let match = try Self.compile(rule.match, ruleId: rule.id, words: &words)
             if match.isEmpty {
                 continue
             }
@@ -66,9 +80,70 @@ public struct RuleEngine: Sendable {
                     match: match))
         }
         self.compiled = compiled
+        scanner = LiteralScanner(words.all)
     }
 
-    private static func compile(_ match: RuleMatch, ruleId: String) throws -> CompiledMatch {
+    /// `RequiredWords` with each word replaced by its number in `scanner`.
+    private indirect enum NeededWords {
+        case word(Int)
+        case all([NeededWords])
+        case any([NeededWords])
+
+        func hold(in found: LiteralScanner.Found) -> Bool {
+            switch self {
+            case let .word(index): found.contains(index)
+            case let .all(parts): parts.allSatisfy { $0.hold(in: found) }
+            case let .any(parts): parts.contains { $0.hold(in: found) }
+            }
+        }
+    }
+
+    /// Numbers the words of all rules, each word once.
+    private struct WordList {
+        let isUsed: Bool
+        private(set) var all: [String] = []
+        private var indexes: [String: Int] = [:]
+
+        init(isUsed: Bool) {
+            self.isUsed = isUsed
+        }
+
+        mutating func number(_ words: RequiredWords?) -> NeededWords? {
+            guard isUsed, let words else { return nil }
+            return numbered(words)
+        }
+
+        private mutating func numbered(_ words: RequiredWords) -> NeededWords {
+            switch words {
+            case let .word(word):
+                if let known = indexes[word] {
+                    return .word(known)
+                }
+                indexes[word] = all.count
+                all.append(word)
+                return .word(all.count - 1)
+            case let .all(parts):
+                return .all(parts.map { numbered($0) })
+            case let .any(parts):
+                return .any(parts.map { numbered($0) })
+            }
+        }
+    }
+
+    /// The words a match of any of `globs` needs. A command that ran `cd` into a
+    /// secret folder counts whatever its own words say, so with a command
+    /// pattern those folders' names are enough.
+    private static func words(ofGlobs globs: [String], hasCommandRegex: Bool) -> RequiredWords? {
+        let globs = globs + (hasCommandRegex ? secretDirectoryGlobs : [])
+        let words = globs.compactMap { RequiredWords.ofGlob(normalizeGlob($0)) }
+        return words.count == globs.count ? .any(words) : nil
+    }
+
+    private static func compile(
+        _ match: RuleMatch,
+        ruleId: String,
+        words: inout WordList) throws -> CompiledMatch
+    {
         var regex: NSRegularExpression?
         if let pattern = match.commandRegex {
             guard let expression = try? NSRegularExpression(
@@ -94,22 +169,50 @@ public struct RuleEngine: Sendable {
             commandRegex: regex,
             globs: globs(match.pathGlobs),
             excludes: globs(match.excludePathGlobs),
-            anyOf: (match.anyOf ?? []).map { try compile($0, ruleId: ruleId) })
+            anyOf: (match.anyOf ?? []).map { try compile($0, ruleId: ruleId, words: &words) },
+            commandWords: words.number(match.commandRegex.flatMap(RequiredWords.of)),
+            pathWords: words.number(match.pathGlobs.flatMap {
+                Self.words(ofGlobs: $0, hasCommandRegex: match.commandRegex != nil)
+            }))
     }
 
-    private static func evaluate(
-        _ match: CompiledMatch,
-        tool: String?,
-        texts: [String],
-        candidates: [String],
-        segments: [CommandSegment]) -> Bool
-    {
-        if !match.tools.isEmpty, !match.tools.contains(where: { toolMatches($0, tool) }) {
+    /// What the rules read of one event. Splitting a command line costs more than
+    /// most rules, and few rules need it, so it waits until one does.
+    private final class Reading {
+        let event: Event
+        let tool: String?
+        let texts: [String]
+        /// The words found in the event; `nil` when they cannot be trusted.
+        let found: LiteralScanner.Found?
+        private(set) lazy var candidates = RuleEngine.pathCandidates(for: event)
+        private(set) lazy var segments = RuleEngine.commandSegments(for: event)
+
+        init(_ event: Event, scanner: LiteralScanner) {
+            self.event = event
+            tool = RuleEngine.canonicalTool(event.tool)
+            texts = RuleEngine.scannedTexts(for: event)
+            found = scanner.scan(texts + event.paths)
+        }
+
+        func mayHold(_ words: NeededWords?) -> Bool {
+            guard let words, let found else { return true }
+            return words.hold(in: found)
+        }
+    }
+
+    private static func evaluate(_ match: CompiledMatch, _ reading: Reading) -> Bool {
+        if !match.tools.isEmpty, !match.tools.contains(where: { toolMatches($0, reading.tool) }) {
             return false
         }
-        if let regex = match.commandRegex, !match.globs.isEmpty, !segments.isEmpty {
+        if match.commandRegex != nil, !reading.mayHold(match.commandWords) {
+            return false
+        }
+        if !match.globs.isEmpty, !reading.mayHold(match.pathWords) {
+            return false
+        }
+        if let regex = match.commandRegex, !match.globs.isEmpty, !reading.segments.isEmpty {
             // Paths first: they are cheap, and most commands name no matching path.
-            let matched = segments.contains { segment in
+            let matched = reading.segments.contains { segment in
                 (segment.candidates.contains { pathMatches(match, $0) }
                     || segment.directories.contains { pathMatches(match, $0) || isSecretDirectory($0) })
                     && regex.firstMatch(in: segment.line, range: segment.range) != nil
@@ -117,16 +220,14 @@ public struct RuleEngine: Sendable {
             guard matched else { return false }
         } else {
             if let regex = match.commandRegex {
-                guard texts.contains(where: { matches(regex, $0) }) else { return false }
+                guard reading.texts.contains(where: { matches(regex, $0) }) else { return false }
             }
             if !match.globs.isEmpty {
-                guard candidates.contains(where: { pathMatches(match, $0) }) else { return false }
+                guard reading.candidates.contains(where: { pathMatches(match, $0) }) else { return false }
             }
         }
         if !match.anyOf.isEmpty {
-            return match.anyOf.contains {
-                evaluate($0, tool: tool, texts: texts, candidates: candidates, segments: segments)
-            }
+            return match.anyOf.contains { evaluate($0, reading) }
         }
         return true
     }
@@ -154,24 +255,11 @@ public struct RuleEngine: Sendable {
         }
         // What the agent ran is the command. A tool result is what came back and a
         // Bash description is what the agent said, so neither is scanned.
-        let texts = Self.scannedTexts(for: event)
-        let candidates = Self.pathCandidates(for: event)
-        let segments = Self.commandSegments(for: event)
-        let target = Self.target(for: event)
-
-        let tool = Self.canonicalTool(event.tool)
+        let reading = Reading(event, scanner: scanner)
+        lazy var target = Self.target(for: event)
 
         var result: [RiskHit] = []
-        for rule in compiled {
-            guard Self.evaluate(
-                rule.match,
-                tool: tool,
-                texts: texts,
-                candidates: candidates,
-                segments: segments)
-            else {
-                continue
-            }
+        for rule in compiled where Self.evaluate(rule.match, reading) {
             let allowed = isAllowed(rule.id, target: target, cwd: event.cwd, at: event.ts)
             result.append(RiskHit(
                 ruleId: rule.id,
@@ -202,13 +290,19 @@ public struct RuleEngine: Sendable {
     /// Returns the events with `risk` filled in, one hit per situation.
     public func annotate(_ events: [Event]) -> [Event] {
         var seen = Set<String>()
-        return events.map { event in
+        return zip(events, hits(forEach: events)).map { event, hits in
+            guard !hits.isEmpty else { return event.withRisk([]) }
             let target = Self.target(for: event)
-            let hits = hits(for: event).filter { hit in
+            return event.withRisk(hits.filter { hit in
                 seen.insert("\(hit.ruleId)|\(event.sessionId)|\(target)|\(hit.allowed)").inserted
-            }
-            return event.withRisk(hits)
+            })
         }
+    }
+
+    /// `hits(for:)` of every event, in order, on all processor cores when there
+    /// are enough events to be worth it.
+    func hits(forEach events: [Event], progress: (@Sendable (Int) -> Void)? = nil) -> [[RiskHit]] {
+        ParallelMap.map(events, chunk: 256, progress: progress) { hits(for: $0) }
     }
 
     /// Evaluates a single command, for `trailwarden rules test`.
@@ -277,315 +371,6 @@ public struct RuleEngine: Sendable {
 
     public static func normalizedCommand(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    }
-
-    /// Paths mentioned by an event: its structured paths plus the path-like tokens
-    /// of its command. Preview text is deliberately excluded — file content is not
-    /// a path.
-    static func pathCandidates(for event: Event) -> [String] {
-        var values = event.paths
-        // An edit tool's "command" is the patch text — file content, not paths.
-        // Its structured paths already say which files it touched.
-        let tool = canonicalTool(event.tool)
-        let isEdit = tool == "Write" || tool == "Edit"
-        if let command = event.command, !(isEdit && !event.paths.isEmpty) {
-            values.append(contentsOf: tokens(in: strippingQuotedArguments(withoutHeredocBodies(command))))
-        }
-        return values.map(normalizePathToken).filter { !$0.isEmpty }
-    }
-
-    /// One command of a command line: where it starts in the line (it runs to
-    /// the line's end, so a pattern can see what it is piped into) and the
-    /// path-like tokens of that command alone, plus the event's own paths.
-    struct CommandSegment {
-        let line: String
-        let range: NSRange
-        let candidates: [String]
-        /// Where earlier `cd`/`pushd` commands of the line went.
-        let directories: [String]
-    }
-
-    /// The commands of an event's command line, split at unquoted `;`, `&`,
-    /// `&&`, `|`, `||` and newlines. Empty when there is no command, or when an
-    /// edit tool's "command" is patch text.
-    static func commandSegments(for event: Event) -> [CommandSegment] {
-        guard event.kind != .toolResult, let command = event.command, !command.isEmpty else { return [] }
-        let tool = canonicalTool(event.tool)
-        if tool == "Write" || tool == "Edit", !event.paths.isEmpty {
-            return []
-        }
-        let line = withoutHeredocBodies(command)
-        let stripped = strippingQuotedArguments(line)
-        let paths = event.paths.map(normalizePathToken).filter { !$0.isEmpty }
-        func candidates(_ text: String) -> [String] {
-            paths + tokens(in: text).map(normalizePathToken).filter { !$0.isEmpty }
-        }
-        let parts = splitCommandParts(line)
-        let blanked = splitCommandParts(stripped)
-        // Blanking quotes never adds or removes a separator; if it ever did, the
-        // whole line counts as one command.
-        guard parts.count == blanked.count else {
-            return [
-                CommandSegment(
-                    line: line,
-                    range: NSRange(line.startIndex..., in: line),
-                    candidates: candidates(stripped),
-                    directories: [])
-            ]
-        }
-        var result: [CommandSegment] = []
-        var start = line.startIndex
-        var directories: [String] = []
-        for (part, blank) in zip(parts, blanked) {
-            result.append(
-                CommandSegment(
-                    line: line,
-                    range: NSRange(start..., in: line),
-                    candidates: candidates(blank.body),
-                    directories: directories))
-            directories = directoriesAfter(blank.body, previous: directories)
-            start = line.index(
-                start,
-                offsetBy: part.body.count + part.delimiter.count,
-                limitedBy: line.endIndex) ?? line.endIndex
-        }
-        return result
-    }
-
-    /// `cat > x.py <<'EOF' … EOF` carries a file's content, and content that
-    /// mentions `id_rsa` or `rm -rf ~` is not a command that does it. Only the
-    /// heredoc body is dropped; the command line around it still counts. A body
-    /// fed to a shell (`bash <<EOF`, `ssh host <<EOF`) is a script and stays.
-    private static let heredoc = try? NSRegularExpression(
-        pattern: #"<<-?[ \t]*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)"#)
-    /// A heredoc whose body is run, not stored: fed to a shell or an interpreter
-    /// before the `<<` (`bash <<EOF`, `python3 - <<EOF`) …
-    private static let shellBeforeHeredoc = try? NSRegularExpression(
-        pattern: #"\b(?:(?:ba|z|da|k|fi|c|tc)?sh|ssh|sudo|eval|source|python[0-9.]*|node|deno|bun|ruby|perl|php"#
-            + #"|osascript|lua|tclsh|pwsh|Rscript|swift|"# + sqlClients + #")\b[^\n;&|]*$"#)
-    /// Database shells: a heredoc fed to one is SQL that runs (`psql db <<EOF`).
-    private static let sqlClients =
-        #"psql|mysql|mariadb|sqlite3|duckdb|sqlcmd|clickhouse-client|mongosh|redis-cli|cqlsh"#
-    /// … or piped into one after it, on the same line (`cat <<EOF | sh`).
-    private static let shellAfterHeredoc = try? NSRegularExpression(
-        pattern: #"^[^\n]*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:\S*/)?"#
-            +
-            #"(?:(?:ba|z|da|k|fi|c|tc)?sh|python[0-9.]*|node|deno|bun|ruby|perl|php|osascript|lua|tclsh|pwsh"#
-            + #"|xargs|swift|"# + sqlClients + #")\b"#)
-
-    static func withoutHeredocBodies(_ command: String) -> String {
-        guard command.contains("<<"), let heredoc else { return command }
-        var result = command
-        let range = NSRange(result.startIndex..., in: result)
-        for match in heredoc.matches(in: result, range: range).reversed() {
-            guard let found = Range(match.range, in: result),
-                  let name = Range(match.range(at: 2), in: result)
-            else { continue }
-            let lineStart = result[..<found.lowerBound].lastIndex(of: "\n").map { result.index(after: $0) }
-                ?? result.startIndex
-            let lead = String(result[lineStart ..< found.lowerBound])
-            if let shell = shellBeforeHeredoc,
-               shell.firstMatch(in: lead, range: NSRange(lead.startIndex..., in: lead)) != nil
-            {
-                continue
-            }
-            // The rest of the `<<WORD` line: what the body is piped into.
-            let headerEnd = result[found.lowerBound...].firstIndex(of: "\n") ?? found.upperBound
-            let trail = String(result[result.index(found.lowerBound, offsetBy: 2) ..< headerEnd])
-            if let piped = shellAfterHeredoc,
-               piped.firstMatch(in: trail, range: NSRange(trail.startIndex..., in: trail)) != nil
-            {
-                continue
-            }
-            result.replaceSubrange(found, with: "<<" + result[name])
-        }
-        return result
-    }
-
-    // MARK: - Quoted prose
-
-    private static let messageFlagBefore = try? NSRegularExpression(
-        pattern: #"(?:^|\s)(?:-m|--message)(?:=|\s*)$"#)
-    private static let echoPart = try? NSRegularExpression(pattern: #"^\s*(?:echo|printf)\b"#)
-    private static let interpreterPart = try? NSRegularExpression(
-        pattern: #"^\s*(?:sudo\s+(?:-\S+\s+)*)?(?:\S*/)?(?:sh|bash|zsh|dash|python3?|perl|ruby|node|eval|base64|xargs)\b"#)
-    private static let startupFileRedirect = try? NSRegularExpression(
-        pattern: #">>?\s*["']?(?:~|\$\{?HOME\}?|/[\w/.-]*)?/?\.(?:zshrc|zshenv|zprofile|zlogin|bashrc|bash_profile|profile)\b"#)
-
-    /// Removes text that is prose, not a command: the quoted argument of `-m` /
-    /// `--message` and the quoted arguments of `echo` / `printf`. An `echo` that is
-    /// piped into a shell, an interpreter or `xargs`, or redirected into a shell
-    /// startup file, keeps its text because that text runs or is used as paths.
-    static func strippingQuotedArguments(_ command: String) -> String {
-        guard ["-m", "echo", "printf"].contains(where: { ASCIIScan.contains(command, $0) }) else {
-            return command
-        }
-        let parts = splitCommandParts(command)
-        var result = ""
-        for (index, part) in parts.enumerated() {
-            var body = part.body
-            // A command substitution runs, whatever quotes surround it.
-            if !body.contains("$("), !body.contains("`") {
-                let isEcho = isMatch(echoPart, body) && !runsItsText(parts, from: index, body: body)
-                body = blankingQuotes(body, allQuoted: isEcho)
-            }
-            result += body + part.delimiter
-        }
-        return result
-    }
-
-    private static func isMatch(_ regex: NSRegularExpression?, _ text: String) -> Bool {
-        guard let regex else { return false }
-        return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
-    }
-
-    private static func runsItsText(
-        _ parts: [(body: String, delimiter: String)],
-        from index: Int,
-        body: String) -> Bool
-    {
-        if isMatch(startupFileRedirect, body) {
-            return true
-        }
-        var next = index
-        while parts[next].delimiter == "|", next + 1 < parts.count {
-            next += 1
-            if isMatch(interpreterPart, parts[next].body) {
-                return true
-            }
-        }
-        return false
-    }
-
-    /// Splits at unquoted `;`, `&`, `&&`, `|`, `||` and newlines, keeping the delimiters.
-    static func splitCommandParts(_ text: String) -> [(body: String, delimiter: String)] {
-        let chars = Array(text)
-        var parts: [(body: String, delimiter: String)] = []
-        var current = ""
-        var quote: Character?
-        var index = 0
-        func flush(_ delimiter: String) {
-            parts.append((current, delimiter))
-            current = ""
-            index += delimiter.count
-        }
-        while index < chars.count {
-            let char = chars[index]
-            let next: Character? = index + 1 < chars.count ? chars[index + 1] : nil
-            if let open = quote {
-                current.append(char)
-                if char == "\\", open == "\"", let next {
-                    current.append(next)
-                    index += 2
-                    continue
-                }
-                if char == open {
-                    quote = nil
-                }
-                index += 1
-                continue
-            }
-            switch char {
-            case "\"", "'":
-                quote = char
-                current.append(char)
-                index += 1
-            case "\\":
-                current.append(char)
-                if let next {
-                    current.append(next)
-                }
-                index += 2
-            case ";", "\n":
-                flush(String(char))
-            case "&" where current.last == ">" || current.last == "<":
-                current.append(char)
-                index += 1
-            case "&", "|":
-                flush(next == char ? String([char, char]) : String(char))
-            default:
-                current.append(char)
-                index += 1
-            }
-        }
-        parts.append((current, ""))
-        return parts
-    }
-
-    /// Replaces closed quoted strings with an empty pair: every one when
-    /// `allQuoted`, else only the argument of an unquoted `-m` / `--message`.
-    /// A redirect target (`> "file"`) is a path and is never blanked.
-    private static func blankingQuotes(_ body: String, allQuoted: Bool) -> String {
-        var result = ""
-        var index = body.startIndex
-        while index < body.endIndex {
-            let char = body[index]
-            guard char == "\"" || char == "'" else {
-                result.append(char)
-                index = body.index(after: index)
-                continue
-            }
-            var end = body.index(after: index)
-            while end < body.endIndex, body[end] != char {
-                if char == "\"", body[end] == "\\" {
-                    end = body.index(after: end)
-                    if end == body.endIndex {
-                        break
-                    }
-                }
-                end = body.index(after: end)
-            }
-            guard end < body.endIndex else {
-                result += body[index...]
-                break
-            }
-            let lastSignificant = result.last { !$0.isWhitespace }
-            let isRedirectTarget = lastSignificant == ">" || lastSignificant == "<"
-            if !isRedirectTarget, allQuoted || isMatch(messageFlagBefore, result) {
-                result += "\(char)\(char)"
-            } else {
-                result += body[index ... end]
-            }
-            index = body.index(after: end)
-        }
-        return result
-    }
-
-    static func tokens(in command: String) -> [String] {
-        ASCIIScan.split(command[...], byte: ASCIIScan.isTokenSeparator, character: ASCIIScan.isTokenSeparator)
-            .map(String.init)
-    }
-
-    static func normalizePathToken(_ raw: String) -> String {
-        var token = raw
-        while let first = token.first, first == "\"" || first == "'" {
-            token.removeFirst()
-        }
-        while let last = token.last, last == "\"" || last == "'" {
-            token.removeLast()
-        }
-        return expandHome(token)
-    }
-
-    static func normalizeGlob(_ pattern: String) -> String {
-        expandHome(pattern)
-    }
-
-    private static func expandHome(_ value: String) -> String {
-        if value.hasPrefix("${HOME}") {
-            return "~" + value.dropFirst("${HOME}".count)
-        }
-        if value.hasPrefix("$HOME") {
-            return "~" + value.dropFirst("$HOME".count)
-        }
-        // Edit tools record absolute paths (`/Users/demo/.zshrc`); rules are written
-        // against `~` so they hold on every machine.
-        for root in ["/Users/", "/home/"] where value.hasPrefix(root) {
-            let rest = value.dropFirst(root.count)
-            guard let slash = rest.firstIndex(of: "/") else { return "~" }
-            return "~" + rest[slash...]
-        }
-        return value
     }
 
     func isAllowed(_ ruleId: String, target: String, cwd: String?, at date: Date) -> Bool {

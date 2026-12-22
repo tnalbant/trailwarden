@@ -135,11 +135,21 @@ public struct TranscriptScanner {
 
         // A file that came back after being gone is read in full this pass.
         try? store.releaseReturnedSources(under: roots.map(\.directory))
-        for (root, url, size) in files {
-            scan(file: url, root: root, into: &report)
-            state.filesDone += 1
-            state.bytesDone += size
-            progress?(state)
+        for batch in Self.batches(of: files.map { ($0.1, $0.0, $0.2) }) {
+            // Reading, judging and masking need nothing from the index, so the files
+            // of a batch are prepared side by side; they are stored one at a time.
+            let work = batch.map { file in pending(file.url, root: file.root, report: &report) }
+            let prepared = ParallelMap.map(work, chunk: 1) { [rules, redactor] file in
+                file.map { Self.prepare($0, rules: rules, redactor: redactor) }
+            }
+            for (file, ready) in zip(batch, prepared) {
+                if let ready {
+                    autoreleasepool { save(ready, into: &report) }
+                }
+                state.filesDone += 1
+                state.bytesDone += file.size
+                progress?(state)
+            }
         }
         for source in sources {
             scan(database: source, into: &report)
@@ -155,6 +165,26 @@ public struct TranscriptScanner {
             report.failures.append("missing sources: \(error)")
         }
         return report
+    }
+
+    /// Files in their order, as many at a time as fit in memory at once: a parsed
+    /// transcript takes many times its size on disk.
+    private static func batches(
+        of files: [(url: URL, root: ScanRoot, size: Int64)]) -> [[(url: URL, root: ScanRoot, size: Int64)]]
+    {
+        let mostFiles = 16, mostBytes: Int64 = 32 << 20
+        var result: [[(url: URL, root: ScanRoot, size: Int64)]] = []
+        var bytes: Int64 = 0
+        for file in files {
+            if let last = result.last, last.count < mostFiles, bytes + file.size <= mostBytes {
+                result[result.count - 1].append(file)
+                bytes += file.size
+            } else {
+                result.append([file])
+                bytes = file.size
+            }
+        }
+        return result
     }
 
     private static func transcripts(in root: ScanRoot) -> [(url: URL, size: Int64)] {
@@ -190,7 +220,7 @@ public struct TranscriptScanner {
                 return
             }
             let annotated = rules?.annotate(result.events) ?? result.events
-            let masked = annotated.map { redactor.redact($0) }
+            let masked = redactor.redactForIndex(annotated)
             let events = try rules?.annotateSequences(masked, store: store) ?? masked
             let stored = try store.insert(events: events)
             try store.setSessionTitles(result.titles)
@@ -234,7 +264,9 @@ public struct TranscriptScanner {
                 path.hasPrefix($0.directory.standardizedFileURL.path + "/")
                     && $0.parser.accepts(url)
             }) else { continue }
-            scan(file: url, root: root, into: &report)
+            if let file = pending(url, root: root, report: &report) {
+                save(Self.prepare(file, rules: rules, redactor: redactor), into: &report)
+            }
         }
         for source in databasesToRead {
             scan(database: source, into: &report)
@@ -248,10 +280,30 @@ public struct TranscriptScanner {
         .contentModificationDateKey
     ]
 
-    private func scan(file url: URL, root: ScanRoot, into report: inout ScanReport) {
-        let keys = Self.fileKeys
-        let values = try? url.resourceValues(forKeys: keys)
-        guard values?.isRegularFile == true else { return }
+    /// A transcript that changed since the last pass.
+    private struct PendingFile: Sendable {
+        let url: URL
+        let root: ScanRoot
+        let size: Int
+        let mtime: Double
+    }
+
+    /// The same file read, judged and masked, or why it could not be.
+    private struct PreparedFile: Sendable {
+        let file: PendingFile
+        let content: Result<Content, any Error>
+
+        struct Content: Sendable {
+            /// The parser's result without its events: they hold unmasked text.
+            let parsed: ParseResult
+            let masked: [Event]
+        }
+    }
+
+    /// `nil` when the file is unchanged or no longer there.
+    private func pending(_ url: URL, root: ScanRoot, report: inout ScanReport) -> PendingFile? {
+        let values = try? url.resourceValues(forKeys: Self.fileKeys)
+        guard values?.isRegularFile == true else { return nil }
         report.filesSeen += 1
 
         let size = values?.fileSize ?? 0
@@ -267,36 +319,55 @@ public struct TranscriptScanner {
             if let archive, archive.needsCopy(source: url, agent: root.agent, store: store) {
                 archiveCopy(url, agent: root.agent, sessionID: known.sessionId, report: &report)
             }
-            return
+            return nil
         }
+        return PendingFile(url: url, root: root, size: size, mtime: mtime)
+    }
 
-        do {
-            let result = try root.parser.parse(file: url)
+    /// The part of a scan that does not touch the index.
+    private static func prepare(_ file: PendingFile, rules: RuleEngine?, redactor: Redactor) -> PreparedFile {
+        PreparedFile(file: file, content: Result {
+            let result = try file.root.parser.parse(file: file.url)
             // Rules run on the raw text, then the store only ever sees the
             // masked copy: a hit carries its message, never the secret.
             let annotated = rules?.annotate(result.events) ?? result.events
-            let masked = annotated.map { redactor.redact($0) }
+            return PreparedFile.Content(
+                parsed: ParseResult(
+                    events: [],
+                    skippedLines: result.skippedLines,
+                    titles: result.titles,
+                    quota: result.quota,
+                    modes: result.modes),
+                masked: redactor.redactForIndex(annotated))
+        })
+    }
+
+    private func save(_ prepared: PreparedFile, into report: inout ScanReport) {
+        let url = prepared.file.url, agent = prepared.file.root.agent
+        do {
+            let content = try prepared.content.get()
+            let masked = content.masked
             // After the rules and the masking: R30 reads the snapshots, not the secrets.
             let guarded = try protection?.annotate(masked, store: store, rules: rules) ?? masked
             // Last: a sequence reads the hits the rules and R30 have settled.
             let events = try rules?.annotateSequences(guarded, store: store) ?? guarded
             let stored = try store.insert(events: events)
-            try store.setSessionTitles(result.titles)
-            try store.insertQuota(result.quota)
-            try store.recordSessionModes(result.modes)
+            try store.setSessionTitles(content.parsed.titles)
+            try store.insertQuota(content.parsed.quota)
+            try store.recordSessionModes(content.parsed.modes)
             // Before the signature is saved: a failed copy is retried next pass.
-            archiveCopy(url, agent: root.agent, sessionID: events.first?.sessionId, report: &report)
+            archiveCopy(url, agent: agent, sessionID: events.first?.sessionId, report: &report)
             try store.recordScan(
                 path: url.path,
-                agent: root.agent,
-                size: size,
-                mtime: mtime,
+                agent: agent,
+                size: prepared.file.size,
+                mtime: prepared.file.mtime,
                 sessionId: events.first?.sessionId,
                 events: stored,
-                skipped: result.skippedLines)
+                skipped: content.parsed.skippedLines)
             report.filesParsed += 1
             report.eventsStored += stored
-            report.skippedLines += result.skippedLines
+            report.skippedLines += content.parsed.skippedLines
         } catch {
             report.failures.append("\(url.lastPathComponent): \(error)")
         }

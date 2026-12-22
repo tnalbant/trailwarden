@@ -87,18 +87,34 @@ public struct DenyPattern: Sendable {
     /// Whether this entry forbids `tool` acting on `target`: the command line for a
     /// shell tool, the file path for a file tool. A bare tool entry ignores `target`.
     public func matches(tool: String, target: String) -> Bool {
+        matches(tool: tool, target: Target(target))
+    }
+
+    /// What a call acted on. A session is judged against every deny entry of its
+    /// projects, and splitting its command once serves them all.
+    final class Target {
+        let text: String
+        private(set) lazy var segments = DenyPattern.segments(of: text)
+        private(set) lazy var collapsed = DenyPattern.collapse(text)
+
+        init(_ text: String) {
+            self.text = text
+        }
+    }
+
+    func matches(tool: String, target: Target) -> Bool {
         guard Self.family(of: tool, agent: agent) == family else { return false }
         switch kind {
         case .anyUse:
             return true
         case let .commandPrefix(prefix):
-            return Self.segments(of: target).contains { $0 == prefix || $0.hasPrefix(prefix + " ") }
+            return target.segments.contains { $0 == prefix || $0.hasPrefix(prefix + " ") }
         case let .commandExact(command):
-            return Self.segments(of: target).contains(command) || Self.collapse(target) == command
+            return target.segments.contains(command) || target.collapsed == command
         case let .commandWildcard(pattern):
-            return Self.segments(of: target).contains { Self.wildcard(pattern, $0) }
+            return target.segments.contains { Self.wildcard(pattern, $0) }
         case let .path(glob):
-            return pathMatches(glob, target)
+            return pathMatches(glob, target.text)
         }
     }
 

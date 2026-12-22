@@ -147,8 +147,9 @@ public enum ProtectionCheck {
         if targets.isEmpty {
             targets = [""]
         }
+        let read = targets.map(DenyPattern.Target.init)
         return patterns.contains { pattern in
-            targets.contains { pattern.matches(tool: tool, target: $0) }
+            read.contains { pattern.matches(tool: tool, target: $0) }
         }
     }
 

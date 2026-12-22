@@ -231,3 +231,53 @@ final class RedactorTests: XCTestCase {
             rawJSON: "{\"note\":\"\(openAIKey)\"}")
     }
 }
+
+/// Masking on the way into the index: raw records are cut to what it keeps.
+final class RedactForIndexTests: XCTestCase {
+    private let key = "sk-" + String(repeating: "a", count: 32)
+
+    private func event(_ agent: Agent, raw: String) -> Event {
+        Event(
+            id: "e", ts: Date(timeIntervalSince1970: 1), agent: agent, sessionId: "s", kind: .toolCall,
+            tool: "Bash", command: "echo \(key)", risk: [], rawJSON: raw)
+    }
+
+    func testARecordIsCutOnlyForAgentsWhoseRecordNothingReadsWhole() {
+        let raw = String(repeating: "word ", count: 60000)
+        let masked = Redactor().redactForIndex([event(.codex, raw: raw), event(.claudeCode, raw: raw)])
+        XCTAssertEqual(masked[0].rawJSON, EventStore.cappedRawJSON(raw))
+        XCTAssertEqual(masked[1].rawJSON, raw)
+        XCTAssertEqual(masked.map(\.command), Array(repeating: "echo [redacted:openai-key]", count: 2))
+    }
+
+    /// The shortcut must show exactly what masking the whole record would.
+    func testCuttingFirstShowsTheSameTextAsMaskingFirst() {
+        let filler = String(repeating: "word ", count: 60000)
+        let blob = String(repeating: "Ab1", count: 30000)
+        for raw in [
+            key + filler,
+            filler + key,
+            blob + " \(key) " + filler,
+            blob + filler,
+            "short \(key)",
+            ""
+        ] {
+            let whole = EventStore.cappedRawJSON(Redactor().redact(raw))
+            XCTAssertEqual(
+                Redactor().redactForIndex([event(.codex, raw: raw)])[0].rawJSON,
+                whole,
+                String(raw.prefix(20)))
+        }
+    }
+
+    func testTheRawRecordKeepsItsLimit() {
+        let limit = EventStore.rawJSONLimit
+        XCTAssertEqual(
+            EventStore.cappedRawJSON(String(repeating: "ş", count: limit)),
+            String(repeating: "ş", count: limit))
+        XCTAssertEqual(
+            EventStore.cappedRawJSON(String(repeating: "ş", count: limit + 1)),
+            String(repeating: "ş", count: limit) + "…[truncated]")
+        XCTAssertNil(EventStore.cappedRawJSON(nil))
+    }
+}

@@ -7,11 +7,14 @@ import Foundation
 extension RuleEngine {
     /// Folders whose files are secret by their place: a command that runs after
     /// `cd` into one of them reads files by relative name.
-    private static let secretDirectories: [NSRegularExpression] = [
+    static let secretDirectoryGlobs = [
         "**/.ssh", "**/.ssh/**", "**/.aws", "**/.aws/**", "**/.gnupg", "**/.gnupg/**",
         "**/.config/gh", "**/.config/gh/**", "**/.kube", "**/.kube/**",
         "**/.docker", "**/.docker/**"
-    ].compactMap { Glob.regex(for: normalizeGlob($0)) }
+    ]
+
+    private static let secretDirectories = secretDirectoryGlobs
+        .compactMap { Glob.regex(for: normalizeGlob($0)) }
 
     static func isSecretDirectory(_ directory: String) -> Bool {
         secretDirectories.contains { Glob.matches($0, directory) }

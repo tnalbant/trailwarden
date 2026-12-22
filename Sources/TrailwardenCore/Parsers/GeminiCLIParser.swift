@@ -65,7 +65,7 @@ public struct GeminiCLIParser: AgentParser {
         let sessionId = root["sessionId"] as? String
             ?? file.deletingPathExtension().lastPathComponent
         let fallbackDate = (root["startTime"] as? String)
-            .flatMap { formatter.date(from: $0) ?? plainFormatter.date(from: $0) }
+            .flatMap { ISOTimestamp.date($0) ?? formatter.date(from: $0) ?? plainFormatter.date(from: $0) }
             ?? (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
             ?? Date(timeIntervalSince1970: 0)
 
@@ -77,7 +77,8 @@ public struct GeminiCLIParser: AgentParser {
             guard let messageId = message["id"] as? String ?? Optional("m\(index)") else { continue }
             let type = message["type"] as? String ?? ""
             let date = (message["timestamp"] as? String)
-                .flatMap { formatter.date(from: $0) ?? plainFormatter.date(from: $0) }
+                .flatMap { ISOTimestamp.date($0) ?? formatter.date(from: $0) ?? plainFormatter.date(from: $0)
+                }
                 ?? fallbackDate
 
             switch type {

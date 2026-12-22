@@ -58,10 +58,9 @@ public enum SequenceRules {
         context: SideEffects.Context = SideEffects.Context()) -> [(eventID: String, hit: RiskHit)]
     {
         var found: [(ts: Date, id: String, hit: RiskHit)] = []
-        for events in Dictionary(grouping: sessionEvents, by: \.sessionId).values {
-            for (event, hit) in judge(events, context: context) {
-                found.append((event.ts, event.id, hit))
-            }
+        let sessions = Array(Dictionary(grouping: sessionEvents, by: \.sessionId).values)
+        for hits in ParallelMap.map(sessions, chunk: 1, { judge($0, context: context) }) {
+            found += hits.map { ($0.0.ts, $0.0.id, $0.1) }
         }
         return found
             .sorted { $0.ts == $1.ts ? ($0.id, $0.hit.ruleId) < ($1.id, $1.hit.ruleId) : $0.ts < $1.ts }
@@ -79,8 +78,10 @@ public enum SequenceRules {
         var installs: [(name: String, ts: Date)] = []
         var unwatched: AutoContinue.Mark?
 
-        for event in ordered {
-            let facts = SequenceFacts(event, seen: &seenPaths, context: context)
+        let read = ParallelMap.map(ordered, chunk: 256) { SequenceFacts($0, context: context) }
+        for (event, facts) in zip(ordered, read) {
+            var facts = facts
+            facts.settle(seen: &seenPaths)
             let ts = event.ts
 
             if event.kind == .message, event.role == .user {

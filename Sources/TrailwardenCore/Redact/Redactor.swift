@@ -225,6 +225,34 @@ public struct Redactor: Sendable {
             diff: event.diff.map(redact))
     }
 
+    /// `redact(_:)` of every event, in order, on all processor cores, on its way
+    /// into the index. The raw record is cut to what the index keeps, except for
+    /// the agents whose whole record R30 still has to read.
+    func redactForIndex(_ events: [Event]) -> [Event] {
+        ParallelMap.map(events, chunk: 64) { event in
+            guard !ProtectionCheck.agents.contains(event.agent),
+                  let raw = event.rawJSON else { return redact(event) }
+            return redact(event.withRawJSON(nil)).withRawJSON(redactStart(of: raw))
+        }
+    }
+
+    /// The start of a raw record, masked and cut to `EventStore.rawJSONLimit`. A
+    /// record can run to megabytes, so only its first part is masked, unless
+    /// masking shrank that part so much that the place it was cut would show: a
+    /// secret cut in two there is no longer recognised.
+    private func redactStart(of raw: String) -> String? {
+        let part = 64 << 10
+        if raw.utf8.count > 2 * part,
+           let end = raw.utf8.index(raw.startIndex, offsetBy: part).samePosition(in: raw.unicodeScalars)
+        {
+            let masked = redact(String(raw[..<end]))
+            if masked.utf8.count > part / 2 {
+                return EventStore.cappedRawJSON(masked)
+            }
+        }
+        return EventStore.cappedRawJSON(redact(raw))
+    }
+
     /// What leaves the machine: secrets masked *and* the user name in home paths
     /// shortened to `~`.
     public func redactForExport(_ event: Event) -> Event {

@@ -278,10 +278,12 @@ public final class EventStore {
     /// agent's own files (a 180 MB rollout produced a 121 MB index).
     static let rawJSONLimit = 2048
 
-    private static func cappedRawJSON(_ raw: String?) -> String? {
-        guard let raw else { return nil }
-        guard raw.count > rawJSONLimit else { return raw }
-        return String(raw.prefix(rawJSONLimit)) + "…[truncated]"
+    static func cappedRawJSON(_ raw: String?) -> String? {
+        // Counting the characters of a line of megabytes is slow; its bytes are known.
+        guard let raw, raw.utf8.count > rawJSONLimit else { return raw }
+        guard let end = raw.index(raw.startIndex, offsetBy: rawJSONLimit, limitedBy: raw.endIndex),
+              end < raw.endIndex else { return raw }
+        return String(raw[..<end]) + "…[truncated]"
     }
 
     /// The bound values of one `events` row, in `insertEventSQL` column order.

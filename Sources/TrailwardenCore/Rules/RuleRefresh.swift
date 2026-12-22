@@ -31,15 +31,11 @@ public extension RuleEngine {
 
         // Sequences are judged afresh from the new hits of every event (a rule that
         // is off no longer makes a secret read), not carried like R30.
-        var rejudged: [Event] = []
-        rejudged.reserveCapacity(events.count)
-        for (index, event) in events.enumerated() {
-            rejudged.append(event.withRisk(carryingProtectionHit(hits(for: event), for: event)))
-            if (index + 1) % 500 == 0 {
-                progress?(index + 1, events.count)
-            }
+        let total = events.count
+        let hits = hits(forEach: events) { progress?($0, total) }
+        let rejudged = zip(events, hits).map { event, hits in
+            event.withRisk(carryingProtectionHit(hits, for: event))
         }
-        progress?(events.count, events.count)
         let updated = applySequences(to: rejudged)
         for (event, new) in zip(events, updated) where !Self.sameHits(new.risk, event.risk) {
             changed[event.id] = new.risk

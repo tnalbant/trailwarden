@@ -432,7 +432,7 @@ public struct CodexParser: AgentParser {
 
     static func date(from value: Any?, formatter: ISO8601DateFormatter) -> Date? {
         guard let text = value as? String else { return nil }
-        if let date = formatter.date(from: text) {
+        if let date = ISOTimestamp.date(text) ?? formatter.date(from: text) {
             return date
         }
         return ISO8601DateFormatter().date(from: text)

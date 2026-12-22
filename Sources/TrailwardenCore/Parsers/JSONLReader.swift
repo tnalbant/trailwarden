@@ -43,9 +43,13 @@ enum JSONLReader {
 
         func deliver(_ slice: Data) throws {
             lineNumber += 1
-            try body(
-                lineNumber,
-                slice.count > maxLineBytes ? oversizedLine : String(decoding: slice, as: UTF8.self))
+            // What reading one line as JSON leaves behind is many times the line;
+            // it goes with the line, not with the file.
+            try autoreleasepool {
+                try body(
+                    lineNumber,
+                    slice.count > maxLineBytes ? oversizedLine : String(decoding: slice, as: UTF8.self))
+            }
         }
 
         func consume(_ incoming: Data) throws {

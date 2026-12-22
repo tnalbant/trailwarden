@@ -16,27 +16,41 @@ struct SequenceFacts {
     /// Apps the event starts: `open -a Name`, or a path into `Name.app` (R35).
     var launchedApps: [String] = []
 
-    /// `seen` holds the paths the session has touched so far; this event adds its own.
-    init(_ event: Event, seen: inout Set<String>, context: SideEffects.Context) {
+    /// What the event did to whole files: `settle(seen:)` turns it into deletes.
+    private var overwrites: [String] = []
+    private var removes: [String] = []
+    private var touches: [String] = []
+
+    /// Counts overwrites of files the session had touched before. `seen` holds the
+    /// paths touched so far, and this event adds its own; so the events of a
+    /// session are settled in order, while reading them needs no order.
+    mutating func settle(seen: inout Set<String>) {
+        deletes += overwrites.count { seen.contains($0) }
+        seen.subtract(removes)
+        seen.formUnion(touches)
+    }
+
+    init(_ event: Event, context: SideEffects.Context) {
         guard event.kind == .toolCall || event.kind == .fileChange else { return }
         let tool = RuleEngine.canonicalTool(event.tool)
         let paths = event.paths.map(RuleEngine.normalizePathToken).filter { !$0.isEmpty }
 
         readsSecret = event.risk.contains { SequenceRules.secretReadingRules.contains($0.ruleId) }
-            || SideEffects.classify(event, context: context).contains { $0.kind == .secretsFolder }
+            || (Self.mayNameSecretsFolder(event)
+                && SideEffects.classify(event, context: context).contains { $0.kind == .secretsFolder })
 
         let toolName = event.tool?.lowercased() ?? ""
         if Self.wholeFileWriteTools.contains(toolName) {
-            deletes += paths.filter { seen.contains($0) }.count
+            overwrites = paths
         } else if toolName == "apply_patch" {
             // A patch edits in place; only the files it deletes are gone.
             deletes += Self.patchDeletes(in: event.command ?? "")
         }
         if Self.deleteTools.contains(toolName) {
             deletes += max(paths.count, 1)
-            seen.subtract(paths)
+            removes = paths
         } else if tool == "Read" || tool == "Write" || tool == "Edit" {
-            seen.formUnion(paths)
+            touches = paths
         }
 
         guard tool == "Bash", let command = event.command, !command.isEmpty else { return }
@@ -62,6 +76,13 @@ struct SequenceFacts {
             {
                 talksToRemoteHost = true
             }
+        }
+    }
+
+    /// Classifying a command line is slow, and only these folders matter here.
+    private static func mayNameSecretsFolder(_ event: Event) -> Bool {
+        (event.paths + [event.command ?? ""]).contains { text in
+            ["ssh", "aws", "gnupg", "kube"].contains { ASCIIScan.containsBytes(text, $0) }
         }
     }
 
@@ -116,6 +137,9 @@ struct SequenceFacts {
     /// inside `Some App.app/Contents/MacOS/` run as the command. A command that
     /// only names the app (`codesign`, `spctl`, `ls`) does not start it.
     static func launchedApps(_ body: String) -> [String] {
+        // Each pattern needs one of the two words, and few commands have them.
+        guard ASCIIScan.containsBytes(body, "open") || ASCIIScan.containsBytes(body, ".app")
+        else { return [] }
         let range = NSRange(body.startIndex..., in: body)
         return [openApp, openBundle, appBinary].compactMap(\.self).flatMap { pattern in
             pattern.matches(in: body, range: range).compactMap { match in

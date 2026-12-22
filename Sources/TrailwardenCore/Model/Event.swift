@@ -197,6 +197,26 @@ public struct Event: Codable, Identifiable, Sendable, Hashable {
             diff: diff)
     }
 
+    func withRawJSON(_ rawJSON: String?) -> Event {
+        Event(
+            id: id,
+            ts: ts,
+            agent: agent,
+            sessionId: sessionId,
+            kind: kind,
+            cwd: cwd,
+            gitBranch: gitBranch,
+            tool: tool,
+            command: command,
+            paths: paths,
+            preview: preview,
+            risk: risk,
+            rawJSON: rawJSON,
+            usage: usage,
+            role: role,
+            diff: diff)
+    }
+
     /// Stable identity for an event: the same transcript parsed twice yields
     /// the same ids, and two events on the same line still differ (`index`).
     static func makeID(
