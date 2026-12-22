@@ -63,7 +63,7 @@ public final class EventStore {
     }
 
     /// The schema `migrate()` brings an index to; `doctor` compares against it.
-    public static let schemaVersion = 11
+    public static let schemaVersion = 12
 
     public convenience init(url: URL) throws {
         let fileManager = FileManager.default
@@ -85,9 +85,9 @@ public final class EventStore {
 
     private init(database: SQLiteDatabase) throws {
         self.database = database
-        // Re-reading a transcript replaces its rows (INSERT OR REPLACE). Without
-        // recursive triggers SQLite deletes the old row silently, the FTS delete
-        // trigger never runs, and the search index keeps the stale text forever.
+        // A REPLACE deletes the old row silently without recursive triggers: the
+        // FTS delete trigger never runs, and the search index keeps the stale text.
+        // Events are no longer written that way; older builds on this index are.
         try database.execute("PRAGMA recursive_triggers = ON")
         try migrate()
     }
@@ -240,6 +240,11 @@ public final class EventStore {
         if try userVersion() < 11 {
             try migrateToEleven()
         }
+        // v12: rows are updated in place and only when they changed, one-hour
+        // cache writes are counted apart (1.1).
+        if try userVersion() < 12 {
+            try migrateToTwelve()
+        }
     }
 
     /// Row statements for the query layer; keeps the database handle private.
@@ -264,12 +269,25 @@ public final class EventStore {
 
     // MARK: - Writing
 
-    private static let insertEventSQL = """
-    INSERT OR REPLACE INTO events
-        (id, session_id, agent, kind, ts, cwd, git_branch, tool, command, paths, preview, risk, severity, severity_rank,
-         raw_json, model, tok_input, tok_output, tok_cache_read, tok_cache_write, tok_reasoning, role, diff)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    """
+    private static let eventColumns = [
+        "id", "session_id", "agent", "kind", "ts", "cwd", "git_branch", "tool", "command", "paths", "preview",
+        "risk",
+        "severity", "severity_rank", "raw_json"
+    ] + usageColumnNames.map(\.name) + ["role", "diff"]
+
+    /// An event already stored is updated in place, and only when something in
+    /// it changed: a transcript that grew by a line is read again from its start,
+    /// and rewriting all its rows left the file full of holes.
+    private static let insertEventSQL: String = {
+        let names = eventColumns.joined(separator: ", ")
+        let others = eventColumns.dropFirst()
+        func list(_ prefix: String) -> String { others.map { prefix + $0 }.joined(separator: ", ") }
+        return """
+        INSERT INTO events (\(names)) VALUES (\(eventColumns.map { _ in "?" }.joined(separator: ",")))
+        ON CONFLICT(id) DO UPDATE SET \(others.map { "\($0) = excluded.\($0)" }.joined(separator: ", "))
+        WHERE (\(list("events."))) IS NOT (\(list("excluded.")))
+        """
+    }()
 
     /// Inserts or replaces events and refreshes the affected session rows.
     /// Re-inserting the same events leaves the store unchanged.
@@ -286,7 +304,7 @@ public final class EventStore {
         return String(raw[..<end]) + "…[truncated]"
     }
 
-    /// The bound values of one `events` row, in `insertEventSQL` column order.
+    /// The bound values of one `events` row, in `eventColumns` order.
     /// Kept out of `insert(events:)` so older compilers type-check it in time.
     private static func rowValues(for event: Event, encoder: JSONEncoder) throws -> [SQLValue] {
         let paths = try String(decoding: encoder.encode(event.paths), as: UTF8.self)
@@ -510,48 +528,6 @@ public final class EventStore {
             events: statement.int(4) ?? 0,
             skipped: statement.int(5) ?? 0,
             scannedAt: Date(timeIntervalSince1970: statement.double(6) ?? 0))
-    }
-
-    /// Full-text search over preview, command and tool name. The query is wrapped
-    /// as an FTS5 phrase, so user text can never inject FTS syntax.
-    public func search(_ query: String, limit: Int = 50) throws -> [Event] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
-        let phrase = "\"\(trimmed.replacingOccurrences(of: "\"", with: "\"\""))\""
-
-        let statement = try database.prepare("""
-        SELECT events.id
-        FROM events_fts JOIN events ON events.rowid = events_fts.rowid
-        WHERE events_fts MATCH ?
-        ORDER BY events.ts DESC
-        LIMIT ?
-        """)
-        try statement.bind([.text(phrase), .int(limit)])
-        var ids: [String] = []
-        while try statement.step() {
-            if let id = statement.text(0) {
-                ids.append(id)
-            }
-        }
-        return try events(ids: ids)
-    }
-
-    public func events(ids: [String]) throws -> [Event] {
-        guard !ids.isEmpty else { return [] }
-        let statement = try database.prepare("""
-        SELECT id, ts, agent, session_id, kind, cwd, git_branch, tool, command,
-               paths, preview, risk, raw_json, role, diff
-        FROM events WHERE id = ?
-        """)
-        var result: [Event] = []
-        for id in ids {
-            try statement.bind([.text(id)])
-            guard try statement.step() else { continue }
-            if let event = Self.event(from: statement) {
-                result.append(event)
-            }
-        }
-        return result.sorted { $0.ts > $1.ts }
     }
 
     static func event(from statement: SQLiteStatement) -> Event? {

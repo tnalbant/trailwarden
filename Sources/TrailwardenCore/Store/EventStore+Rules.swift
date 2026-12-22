@@ -51,6 +51,37 @@ public extension EventStore {
         return hitsByEventID.count
     }
 
+    /// Marks the stored hits of one rule as expected or not, by the allowances
+    /// stored now. An allowance changes nothing else, so the rules need not judge
+    /// the whole history again. Returns how many events changed.
+    @discardableResult
+    func reapplyAllowances(for ruleID: String) throws -> Int {
+        let engine = try RuleEngine.grading(self, rules: [])
+        let statement = try prepareRowStatement("""
+        SELECT \(Self.eventColumnsWithoutRaw) FROM events WHERE risk <> '[]'
+        """)
+        var changed: [String: [RiskHit]] = [:]
+        while try statement.step() {
+            guard let event = Self.event(from: statement),
+                  event.risk.contains(where: { $0.ruleId == ruleID }) else { continue }
+            let allowed = engine.isAllowed(
+                ruleID, target: RuleEngine.target(for: event), cwd: event.cwd, at: event.ts)
+            let hits = event.risk.map { hit in
+                hit.ruleId == ruleID
+                    ? RiskHit(
+                        ruleId: hit.ruleId,
+                        severity: hit.severity,
+                        message: hit.message,
+                        allowed: allowed)
+                    : hit
+            }
+            if !RuleEngine.sameHits(hits, event.risk) {
+                changed[event.id] = hits
+            }
+        }
+        return try replaceRisk(changed)
+    }
+
     // MARK: - Rule catalogue
 
     /// The `meta` key under which the fingerprint of the catalogue that last

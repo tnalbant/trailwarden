@@ -28,12 +28,16 @@ do {
 }
 
 // After an update that changed the built-in rules, the history is re-graded
-// once, so the answers use the rules this binary ships.
-do {
-    let engine = try RuleEngine.grading(store, rules: RulePreferences.effectiveRules())
-    try store.reapplyRulesIfCatalogueChanged(engine: engine)
-} catch {
-    FileHandle.standardError.write(Data("trailwarden-mcp: cannot re-apply the rules: \(error)\n".utf8))
+// once, so the answers use the rules this binary ships. On a connection of its
+// own: the agent that started this server waits for its first answer.
+Thread.detachNewThread {
+    do {
+        let own = try EventStore(url: URL(fileURLWithPath: databasePath))
+        let engine = try RuleEngine.grading(own, rules: RulePreferences.effectiveRules())
+        try own.reapplyRulesIfCatalogueChanged(engine: engine)
+    } catch {
+        FileHandle.standardError.write(Data("trailwarden-mcp: cannot re-apply the rules: \(error)\n".utf8))
+    }
 }
 
 let router = MCPRouter(store: store)

@@ -46,7 +46,7 @@ public enum UIString: String, CaseIterable, Sendable {
     case severityCritical, severityWarning, severityInfo
     // Event detail
     /// Plain verbs for what an event did
-    case verbRan, verbEdited, verbWrote, verbRead, verbSearched, verbSaid, verbThought, verbOther
+    case verbRan, verbResult, verbEdited, verbWrote, verbRead, verbSearched, verbSaid, verbThought, verbOther
     case labelCommand, labelText, labelDiff, labelPaths, labelRaw
     case resumeSession, copy, copied, whyFlagged, whatNow, copyCommandAccessibility
     // Allow sheet and allowance list

@@ -33,8 +33,8 @@ extension UITranslations {
         .inboxActivityHeading: "Activité du jour",
         .inboxEmpty: "Rien n’attend d’être examiné.",
         .inboxWaiting: "%d constats critiques à examiner →",
-        .inboxBacklogTitle: "Trailwarden a trouvé %d constats antérieurs à la mise à jour.",
-        .inboxBacklogTitleOne: "Trailwarden a trouvé 1 constat antérieur à la mise à jour.",
+        .inboxBacklogTitle: "Trailwarden a trouvé %d constats antérieurs au début de la surveillance.",
+        .inboxBacklogTitleOne: "Trailwarden a trouvé 1 constat antérieur au début de la surveillance.",
         .inboxMarkAllReviewed: "Tout marquer comme examiné",
         .inboxShowThem: "Les afficher dans la boîte",
         .inboxReviewed: "Examiné",
@@ -380,6 +380,7 @@ extension UITranslations {
         .updateNotificationTitle: "Trailwarden %@ est disponible",
 
         .verbRan: "Exécuté",
+        .verbResult: "Sortie",
         .verbEdited: "Modifié",
         .verbWrote: "Écrit",
         .verbRead: "Lu",

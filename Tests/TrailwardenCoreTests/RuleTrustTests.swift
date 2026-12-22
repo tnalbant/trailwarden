@@ -251,4 +251,40 @@ final class RuleTrustTests: XCTestCase {
         }
         XCTAssertEqual(try RuleEngine.builtIn().annotate(events).map(\.risk.count), [1, 1, 0])
     }
+
+    // MARK: - R27, raw and masked
+
+    /// The rules read a command before it is masked, and the stored, masked one
+    /// when they are run again: both have to say the same.
+    func testAnOpenKeyIsFoundBeforeAndAfterMasking() throws {
+        let engine = try RuleEngine.builtIn()
+        func run(_ letter: Character, _ count: Int) -> String { String(repeating: letter, count: count) }
+        let keys = [
+            "sk-" + run("a", 32), "ghp_" + run("b", 36), "github_pat_" + run("c", 36), "AKIA" + run("D", 16),
+            "ASIA" + run("E", 16), "xoxb-" + run("f", 20), "AIza" + run("g", 35), "glpat-" + run("h", 20),
+            "sk_live_" + run("i", 24), "npm_" + run("j", 36), "hf_" + run("k", 34),
+            "SG." + run("l", 22) + "." + run("m", 43), "1234567890:AA" + run("n", 33)
+        ]
+        for key in keys {
+            // Telegram puts its key right after `bot` in the address.
+            for command in [
+                "export THE_VALUE=\(key)",
+                "curl https://api.example.test/\(key.hasPrefix("1") ? "bot" : "")\(key)/x"
+            ] {
+                let masked = Redactor().redact(command)
+                XCTAssertFalse(masked.contains(key), masked)
+                XCTAssertTrue(engine.evaluateCommand(command).contains { $0.ruleId == "R27" }, masked)
+                XCTAssertTrue(engine.evaluateCommand(masked).contains { $0.ruleId == "R27" }, masked)
+            }
+        }
+        for harmless in ["export STRIPE=sk_test_" + run("o", 24), "export DB_PASSWORD=[redacted:secret]"] {
+            let masked = Redactor().redact(harmless)
+            XCTAssertFalse(engine.evaluateCommand(harmless).contains { $0.ruleId == "R27" }, masked)
+            XCTAssertFalse(engine.evaluateCommand(masked).contains { $0.ruleId == "R27" }, masked)
+        }
+        let rule = try XCTUnwrap(RuleCatalog.builtIn().first { $0.id == "R27" })
+        XCTAssertNotNil(
+            rule.match.commandRegex.flatMap(RequiredWords.of),
+            "every shape names a word to look for")
+    }
 }

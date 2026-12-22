@@ -50,8 +50,8 @@ final class SchemaElevenTests: XCTestCase {
         let url = try makeSchemaTenFile()
 
         let store = try EventStore(url: url)
-        XCTAssertEqual(try store.schemaVersion(), 11)
-        XCTAssertEqual(EventStore.schemaVersion, 11)
+        XCTAssertEqual(try store.schemaVersion(), 12)
+        XCTAssertEqual(EventStore.schemaVersion, 12)
         XCTAssertTrue(try store.columnExists("mode", in: "sessions"))
         XCTAssertTrue(try tableExists(store, "protection_snapshots"))
         for column in ["path", "agent", "captured_at", "digest", "snapshot", "confirmed_at"] {
@@ -122,7 +122,7 @@ final class SchemaElevenTests: XCTestCase {
         }
 
         let store = try EventStore(url: url)
-        XCTAssertEqual(try store.schemaVersion(), 11)
+        XCTAssertEqual(try store.schemaVersion(), 12)
         XCTAssertEqual(try store.reviewStates(for: ["event:e1:R1"]), ["event:e1:R1": .expected])
         XCTAssertEqual(try store.allowances().count, 1)
         XCTAssertEqual(
@@ -143,7 +143,7 @@ final class SchemaElevenTests: XCTestCase {
         XCTAssertEqual(try scanner.scan(roots: roots).filesParsed, 1, "the reread happens once")
 
         let reopened = try EventStore(url: url)
-        XCTAssertEqual(try reopened.schemaVersion(), 11)
+        XCTAssertEqual(try reopened.schemaVersion(), 12)
         let second = TranscriptScanner(store: reopened, redactor: Redactor(level: .normal))
         let report = try second.scan(roots: roots)
         XCTAssertEqual(report.filesParsed, 0, "a second launch does not read again")
@@ -169,7 +169,7 @@ final class SchemaElevenTests: XCTestCase {
         try clearRereads(first)
 
         let second = try EventStore(url: url)
-        XCTAssertEqual(try second.schemaVersion(), 11)
+        XCTAssertEqual(try second.schemaVersion(), 12)
         XCTAssertGreaterThan(try rereadCount(second), 0)
         XCTAssertNotNil(try second.metaValue("reread.claude-shapes-0.5"))
 

@@ -33,8 +33,8 @@ extension UITranslations {
         .inboxActivityHeading: "Attività di oggi",
         .inboxEmpty: "Niente in attesa di revisione.",
         .inboxWaiting: "%d rilevamenti critici in attesa di revisione →",
-        .inboxBacklogTitle: "Trailwarden ha trovato %d rilevamenti precedenti all’aggiornamento.",
-        .inboxBacklogTitleOne: "Trailwarden ha trovato 1 rilevamento precedente all’aggiornamento.",
+        .inboxBacklogTitle: "Trailwarden ha trovato %d rilevamenti precedenti all’inizio del monitoraggio.",
+        .inboxBacklogTitleOne: "Trailwarden ha trovato 1 rilevamento precedente all’inizio del monitoraggio.",
         .inboxMarkAllReviewed: "Segnali tutti come rivisti",
         .inboxShowThem: "Mostrali nella posta in arrivo",
         .inboxReviewed: "Rivisto",
@@ -380,6 +380,7 @@ extension UITranslations {
         .updateNotificationTitle: "Trailwarden %@ è disponibile",
 
         .verbRan: "Eseguito",
+        .verbResult: "Risultato",
         .verbEdited: "Modificato",
         .verbWrote: "Scritto",
         .verbRead: "Letto",

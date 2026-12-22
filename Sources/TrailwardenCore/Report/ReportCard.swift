@@ -90,6 +90,7 @@ public struct ReportCard: Sendable, Equatable {
     public var filesChanged = 0
     public var critical = 0
     public var warnings = 0
+    public var infos = 0
     public var agents: [AgentShare] = []
     public var hotFiles: [HotFile] = []
     public var rules: [RuleCount] = []
@@ -207,7 +208,7 @@ public struct ReportCard: Sendable, Equatable {
             switch worst {
             case .critical: card.critical += 1
             case .warn: card.warnings += 1
-            case .info: break
+            case .info: card.infos += 1
             }
             if worst >= .warn {
                 findings.append(event)

@@ -42,15 +42,11 @@ final class UsageBreakdownTests: XCTestCase {
         XCTAssertEqual(result.map(\.agent), Agent.allCases.filter { [.claudeCode, .gemini].contains($0) })
     }
 
-    func testSeverityTotalsSumPerSeverityAndSkipEmptyOnes() {
+    func testSeverityTotalsCountEventsLikeTheTilesAndSkipEmptyOnes() {
         var card = ReportCard(since: Date(timeIntervalSince1970: 0), until: Date(timeIntervalSince1970: 1))
-        card.rules = [
-            ReportCard.RuleCount(ruleId: "R1", severity: .warn, count: 3),
-            ReportCard.RuleCount(ruleId: "R2", severity: .warn, count: 2),
-            ReportCard.RuleCount(ruleId: "R3", severity: .critical, count: 1)
-        ]
-        let totals = card.severityTotals
-        XCTAssertEqual(totals.map(\.severity), [.critical, .warn])
-        XCTAssertEqual(totals.map(\.count), [1, 5])
+        card.critical = 1
+        card.infos = 5
+        XCTAssertEqual(card.severityTotals.map(\.severity), [.critical, .info])
+        XCTAssertEqual(card.severityTotals.map(\.count), [1, 5])
     }
 }

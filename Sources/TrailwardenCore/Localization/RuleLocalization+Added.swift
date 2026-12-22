@@ -40,7 +40,7 @@ extension RuleLocalization {
             .turkish: RuleText(
                 title: "Anahtarlıktan parola okuma",
                 message: "macOS Anahtarlığı'ndaki bir parola veya anahtar açığa okunuyor",
-                consequence: "Anahtarlığınızdaki kayıtlı bir parolayı okur"),
+                consequence: "Anahtarlığındaki kayıtlı bir parolayı okur"),
             .german: RuleText(
                 title: "Passwort aus dem Schlüsselbund lesen",
                 message: "Ein Passwort oder Schlüssel im macOS-Schlüsselbund wird ausgelesen",
@@ -226,7 +226,7 @@ extension RuleLocalization {
             .turkish: RuleText(
                 title: "Paket veya sürüm yayınlama",
                 message: "Herkese açık bir pakete veya sürüme yayın yapılıyor",
-                consequence: "Kodunuzu veya paketinizi herkese yayınlar"),
+                consequence: "Kodunu veya paketini herkese yayınlar"),
             .german: RuleText(
                 title: "Paket oder Release veröffentlichen",
                 message: "Etwas wird in einer öffentlichen Paketquelle oder als Release veröffentlicht",
@@ -445,7 +445,7 @@ extension RuleLocalization {
             .turkish: RuleText(
                 title: "Komutta açık anahtar",
                 message: "Bir API anahtarı komut satırına açıkça yazılmış; transkriptte ve kabuk geçmişinde kalır",
-                consequence: "Gizli bir anahtarı komut geçmişinizde bırakır"),
+                consequence: "Gizli bir anahtarı komut geçmişinde bırakır"),
             .german: RuleText(
                 title: "Schlüssel im Befehl",
                 message: "Ein API-Schlüssel steht im Klartext in der Befehlszeile; er bleibt im Transkript "

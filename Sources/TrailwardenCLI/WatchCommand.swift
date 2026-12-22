@@ -73,15 +73,10 @@ private final class WatchSession: @unchecked Sendable {
     }
 
     func start() throws {
-        let database = try EventStore(url: databaseURL)
-        let engine = try rules.engine(for: database)
-        self.database = database
-        // Bring the index up to date first, so the first live pass only reads
-        // what the agents write from now on.
-        _ = try TranscriptScanner(store: database, rules: engine, protection: protection)
-            .scan(roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
-        _ = try guardState.newFindings(in: database)
-
+        // Watching starts before the catch-up scan, so nothing written during it
+        // is missed; the passes wait for `lock`.
+        lock.lock()
+        defer { lock.unlock() }
         let watcher = TranscriptWatcher.standard { [weak self] urls in
             self?.pass(urls)
         }
@@ -89,6 +84,24 @@ private final class WatchSession: @unchecked Sendable {
             throw ValidationError("no transcript folder to watch (run `trailwarden doctor`)")
         }
         self.watcher = watcher
+        let database = try EventStore(url: databaseURL)
+        let engine = try rules.engine(for: database)
+        self.database = database
+        // Bring the index up to date first, so the first live pass only reads
+        // what the agents write from now on.
+        _ = try TranscriptScanner(store: database, rules: engine, protection: protection)
+            .scan(roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
+        try report(guardState.newFindings(in: database).filter { $0.ts >= guardState.startedAt })
+
+        // On its own connection: after an update it goes through the whole history.
+        let url = databaseURL
+        Thread.detachNewThread {
+            do {
+                _ = try EventStore.upkeep(at: url)
+            } catch {
+                Output.error("cannot check the stored history again: \(error)")
+            }
+        }
     }
 
     func stop() {
@@ -102,7 +115,10 @@ private final class WatchSession: @unchecked Sendable {
         try? guardState.settle(in: database)
         _ = TranscriptScanner(store: database, rules: engine, protection: protection)
             .scan(changed: urls, roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
-        guard let fresh = try? guardState.newFindings(in: database) else { return }
+        report((try? guardState.newFindings(in: database)) ?? [])
+    }
+
+    private func report(_ fresh: [Event]) {
         for event in fresh {
             Output.write(json ? Self.json(event) : Self.text(event))
         }

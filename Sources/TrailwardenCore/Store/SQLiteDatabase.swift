@@ -47,8 +47,9 @@ final class SQLiteDatabase {
     }
 
     /// How long a statement waits for another connection's write lock. A scan
-    /// or a review holds it for well under a second.
-    static let busyTimeoutMilliseconds: Int32 = 5000
+    /// or a review holds it for well under a second; giving the space of deleted
+    /// rows back (`compactIfWorthwhile`) for several on a large index.
+    static let busyTimeoutMilliseconds: Int32 = 15000
 
     /// `body` with a longer wait for the write lock, then back to the usual one.
     func waitingForLock<T>(upTo milliseconds: Int32, _ body: () throws -> T) rethrows -> T {

@@ -22,14 +22,11 @@ public extension PriceTable {
 }
 
 public extension ReportCard {
-    /// How many rule hits there were per severity (one event can hit several
-    /// rules, so this counts hits, not events like the report tiles do), most severe first; severities
-    /// with none are left out.
+    /// How many events have a finding of each severity, each event under its
+    /// worst one like the report's tiles, most severe first; severities with none
+    /// are left out.
     var severityTotals: [(severity: Severity, count: Int)] {
-        [Severity.critical, .warn, .info].compactMap { severity in
-            let count = rules.filter { $0.severity == severity }.reduce(0) { $0 + $1.count }
-            return count > 0 ? (severity, count) : nil
-        }
+        [(.critical, critical), (.warn, warnings), (.info, infos)].filter { $0.count >= 1 }
     }
 }
 

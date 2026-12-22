@@ -23,99 +23,6 @@ public struct Redactor: Sendable {
         self.level = level
     }
 
-    // MARK: - Rules
-
-    struct Rule {
-        let regex: NSRegularExpression
-        let template: String
-        /// Matches this returns `true` for are left alone.
-        var keep: (@Sendable (Substring) -> Bool)?
-        /// ASCII text every match must contain (lowercase; compared without
-        /// case). A text without it cannot match, so the regex is skipped:
-        /// raw transcript lines run to megabytes, and most hold no secret.
-        var hint: [UInt8]?
-    }
-
-    private static func compile(
-        _ pattern: String,
-        _ template: String,
-        hint: String? = nil,
-        options: NSRegularExpression.Options = []) -> Rule?
-    {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return nil }
-        return Rule(regex: regex, template: template, hint: hint.map { Array($0.lowercased().utf8) })
-    }
-
-    /// Whether `text` contains the ASCII `needle`, ignoring case. A byte scan,
-    /// far cheaper than a regex pass over a long line.
-    static func mayContain(_ text: String, _ needle: [UInt8]) -> Bool {
-        guard let first = needle.first else { return true }
-        var text = text
-        return text.withUTF8 { bytes in
-            let count = bytes.count, length = needle.count
-            guard length <= count else { return false }
-            var index = 0
-            while index <= count - length {
-                if bytes[index] | 0x20 == first | 0x20 {
-                    var matched = 1
-                    while matched < length, bytes[index + matched] | 0x20 == needle[matched] | 0x20 {
-                        matched += 1
-                    }
-                    if matched == length {
-                        return true
-                    }
-                }
-                index += 1
-            }
-            return false
-        }
-    }
-
-    /// Shared by both levels. Specific shapes first, so a known token is named
-    /// for what it is before the generic long-blob rule sees it.
-    static let baseRules: [Rule] = [
-        // PEM key material, header to footer — or to the end of the text when the
-        // footer is missing: previews are cut to a few hundred characters, and a
-        // key printed by `cat ~/.ssh/id_rsa` loses its footer in the cut.
-        compile(
-            "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\\z)",
-            "[redacted:private-key]",
-            hint: "-----BEGIN "),
-        compile("\\bsk-[A-Za-z0-9_-]{16,}", "[redacted:openai-key]", hint: "sk-"),
-        compile("\\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}", "[redacted:github-token]", hint: "gh"),
-        compile("\\bgithub_pat_[A-Za-z0-9_]{20,}", "[redacted:github-token]", hint: "github_pat_"),
-        compile("\\bglpat-[A-Za-z0-9_-]{20,}", "[redacted:gitlab-token]", hint: "glpat-"),
-        compile("\\bAKIA[0-9A-Z]{16}\\b", "[redacted:aws-key]", hint: "akia"),
-        compile("\\bAIza[0-9A-Za-z_-]{35}", "[redacted:google-key]", hint: "aiza"),
-        compile("\\bxox[baprs]-[A-Za-z0-9-]{10,}", "[redacted:slack-token]", hint: "xox"),
-        compile("\\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}", "[redacted:stripe-key]", hint: "k_"),
-        compile("\\bnpm_[A-Za-z0-9]{36}\\b", "[redacted:npm-token]", hint: "npm_"),
-        compile("\\bhf_[A-Za-z0-9]{30,}", "[redacted:huggingface-token]", hint: "hf_"),
-        // JSON Web Tokens: three base64url parts, the first always a JSON header.
-        compile(
-            "\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}",
-            "[redacted:jwt]",
-            hint: "eyj"),
-        // `Authorization: Bearer x` as a header line, a JSON field or a curl flag.
-        compile(
-            "(?i)(authorization[\"']?\\s*[:=]\\s*[\"']?\\s*bearer\\s+)[A-Za-z0-9._~+/=-]+",
-            "$1[redacted:bearer]",
-            hint: "bearer"),
-        // A password inside a URL: scheme://user:secret@host. The password may
-        // itself hold `@` or `/`, so it runs to the `@` that is followed by a
-        // host (and optional port) and then the end of the authority.
-        compile(
-            "(://[^/\\s:@'\"]+:)[^\\s'\"]{1,256}?@(?=[A-Za-z0-9.\\-\\[\\]:]+(?:[/?#\\s'\"]|$))",
-            "$1[redacted:password]@",
-            hint: "://"),
-        // Long base64-ish blobs: certificates, encoded credentials, dumps.
-        compile("\\b[A-Za-z0-9+/]{64,}={0,2}", "[redacted:blob]").map { rule in
-            var rule = rule
-            rule.keep = isPathLike
-            return rule
-        }
-    ].compactMap(\.self)
-
     /// Base64 and a long file path share an alphabet, so a deep path would be
     /// stored as `/[redacted:blob]` without this. A path has many short segments
     /// of mostly lower-case words; base64 has a slash only every 64 characters or
@@ -154,15 +61,19 @@ public struct Redactor: Sendable {
 
     public func redact(_ text: String) -> String {
         var result = text
+        // One pass finds the words of every rule; raw transcript lines run to
+        // megabytes, and most hold no secret.
+        let found = Self.hintScanner.scanASCII(text)
         for rule in activeRules {
-            if let hint = rule.hint, !Self.mayContain(result, hint) {
+            if !rule.hints.isEmpty, !rule.hints.contains(where: { found.contains($0) }) {
                 continue
             }
             let range = NSRange(result.startIndex..., in: result)
             if let keep = rule.keep {
                 // Replace from the end so earlier ranges stay valid.
                 for match in rule.regex.matches(in: result, range: range).reversed() {
-                    guard let found = Range(match.range, in: result), !keep(result[found]) else { continue }
+                    guard let found = Range(match.range(at: rule.valueGroup), in: result),
+                          !keep(result[found]) else { continue }
                     result.replaceSubrange(found, with: rule.template)
                 }
                 continue

@@ -6,7 +6,7 @@ import Foundation
 /// What an event did, in words a person uses. Seven agents name the same
 /// action seven ways; the interface shows one verb.
 public enum ActionVerb: String, CaseIterable, Sendable {
-    case ran, edited, wrote, read, searched, said, thought, other
+    case ran, result, edited, wrote, read, searched, said, thought, other
 
     public func label(_ localizer: Localizer) -> String {
         localizer.text(uiKey)
@@ -15,6 +15,7 @@ public enum ActionVerb: String, CaseIterable, Sendable {
     var uiKey: UIString {
         switch self {
         case .ran: .verbRan
+        case .result: .verbResult
         case .edited: .verbEdited
         case .wrote: .verbWrote
         case .read: .verbRead
@@ -29,6 +30,7 @@ public enum ActionVerb: String, CaseIterable, Sendable {
     public var symbolName: String {
         switch self {
         case .ran: "terminal"
+        case .result: "arrow.turn.down.right"
         case .edited: "pencil"
         case .wrote: "doc.badge.plus"
         case .read: "doc.text"
@@ -68,7 +70,9 @@ public enum EventPresentation {
         case .message: return .said
         case .reasoning: return .thought
         case .fileChange: return .edited
-        case .toolCall, .toolResult: break
+        // What came back: the agent did not run its output.
+        case .toolResult: return .result
+        case .toolCall: break
         case .sessionStart, .permission, .tokenUsage: return .other
         }
         guard let tool = event.tool else { return .other }
@@ -123,6 +127,8 @@ public enum EventPresentation {
         switch verb {
         case .said, .thought:
             object
+        case .result:
+            object.isEmpty ? verb.label(localizer) : "\(verb.label(localizer)): \(object)"
         default:
             object.isEmpty ? verb.label(localizer) : "\(verb.label(localizer)) \(object)"
         }
@@ -146,6 +152,8 @@ public enum EventPresentation {
         let object: String? = switch verb {
         case .said, .thought:
             event.preview ?? event.command
+        case .result:
+            event.preview ?? event.tool
         case .ran:
             event.command ?? event.paths.first ?? event.preview
         case .read, .edited, .wrote, .searched:

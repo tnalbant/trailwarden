@@ -117,7 +117,7 @@ extension MCPRouter {
 
         let activity = events.filter { ![.tokenUsage, .sessionStart, .permission].contains($0.kind) }
         var counts: [ActionVerb: Int] = [:]
-        for event in activity {
+        for event in activity where event.kind != .toolResult {
             counts[EventPresentation.verb(for: event), default: 0] += 1
         }
         let did = ActionVerb.allCases.compactMap { verb in

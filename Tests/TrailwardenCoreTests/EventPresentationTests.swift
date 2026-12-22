@@ -45,6 +45,24 @@ final class EventPresentationTests: XCTestCase {
         XCTAssertEqual(EventPresentation.verb(for: makeEvent(kind: .toolCall)), .other)
     }
 
+    func testAnOutputIsNotSomethingTheAgentRan() {
+        let result = Event(
+            id: "r", ts: Date(timeIntervalSince1970: 0), agent: .codex, sessionId: "s", kind: .toolResult,
+            tool: "Bash",
+            preview: "3 files changed", risk: [], rawJSON: nil)
+        XCTAssertEqual(EventPresentation.verb(for: result), .result)
+        XCTAssertEqual(
+            EventPresentation.summary(for: result, localizer: Localizer(language: .turkish)),
+            "Çıktı: 3 files changed")
+    }
+
+    func testCapitalsFollowTheLanguage() {
+        let turkish = Localizer(language: .turkish)
+        XCTAssertEqual(turkish.uppercased("Kural tetiklenmeleri"), "KURAL TETİKLENMELERİ")
+        XCTAssertEqual(turkish.capitalized("işlem"), "İşlem")
+        XCTAssertEqual(Localizer(language: .english).uppercased("findings"), "FINDINGS")
+    }
+
     func testDisplayPath() {
         let home = "/Users/demo"
         let inside = EventPresentation.displayPath(

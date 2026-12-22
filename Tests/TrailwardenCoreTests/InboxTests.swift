@@ -10,6 +10,7 @@ final class InboxTests: XCTestCase {
 
     override func setUpWithError() throws {
         store = try EventStore(inMemory: true)
+        try store.setMetaValue(String(launch.timeIntervalSince1970), for: Inbox.firstLaunchKey)
     }
 
     private func event(_ id: String, ago: TimeInterval, risk: [RiskHit]) -> Event {
@@ -61,6 +62,7 @@ final class InboxTests: XCTestCase {
             event("e3", ago: 30, risk: [hit("R2", .warn)])
         ])
         try store.setReview(.falsePositive, for: "event:e2:R1", at: launch)
+        try Inbox.resolveBacklog(store, markReviewed: false)
         let snapshot = try Inbox.load(from: store, now: launch, limit: 1)
         XCTAssertEqual(snapshot.unreviewedCritical, 1)
         XCTAssertEqual(snapshot.unreviewed.count, 1)
@@ -134,9 +136,15 @@ final class InboxTests: XCTestCase {
         VALUES ('file:~/a:R9:abc', '~/a', 'R9', 'critical', 1, 'x', \(launch.timeIntervalSince1970))
         """)
         try store.setReview(.reviewed, for: "event:c2:R1", at: launch)
-        let loaded = try Inbox.load(from: store, now: launch).unreviewedCritical
-        XCTAssertEqual(loaded, 3)
-        XCTAssertEqual(try Inbox.unreviewedCriticalCount(in: store), loaded)
+        // Until the reader has answered the question about them, findings from
+        // before the first launch raise no badge.
+        for (isResolved, expected) in [(false, 1), (true, 3)] {
+            if isResolved {
+                try Inbox.resolveBacklog(store, markReviewed: false)
+            }
+            XCTAssertEqual(try Inbox.load(from: store, now: launch).unreviewedCritical, expected)
+            XCTAssertEqual(try Inbox.unreviewedCriticalCount(in: store), expected)
+        }
     }
 
     /// The menu bar waits for these at launch; without the index on `severity`

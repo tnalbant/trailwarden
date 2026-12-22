@@ -149,6 +149,21 @@ public extension EventStore {
         return statement.int(0) ?? 0
     }
 
+    /// What the menu bar says about a day, counted in SQL over all of its events.
+    func dayCounts(since start: Date) throws -> (critical: Int, warnings: Int, messages: Int) {
+        func count(_ condition: String) throws -> Int {
+            let statement =
+                try prepareRowStatement("SELECT COUNT(*) FROM events WHERE ts >= ? AND \(condition)")
+            try statement.bind([.double(start.timeIntervalSince1970)])
+            return try statement.step() ? (statement.int(0) ?? 0) : 0
+        }
+        // `severity` is the worst hit no allowance covers.
+        return try (
+            count("severity = '\(Severity.critical.rawValue)'"),
+            count("severity = '\(Severity.warn.rawValue)'"),
+            count("kind = '\(EventKind.message.rawValue)'"))
+    }
+
     func sessions(agents: Set<Agent>?) throws -> [SessionSummary] {
         let all = try sessions()
         guard let agents, !agents.isEmpty else { return all }

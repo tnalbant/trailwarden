@@ -24,6 +24,16 @@ public struct Localizer: Sendable {
         Locale(identifier: language.rawValue)
     }
 
+    /// Capitals by the rules of the language: a Turkish "i" becomes "İ".
+    public func uppercased(_ text: String) -> String {
+        text.uppercased(with: locale)
+    }
+
+    /// The first letter as a capital, by the rules of the language.
+    public func capitalized(_ text: String) -> String {
+        uppercased(String(text.prefix(1))) + text.dropFirst()
+    }
+
     public func text(_ key: UIString) -> String {
         Self.table(for: language)[key] ?? UITranslations.english[key] ?? key.rawValue
     }

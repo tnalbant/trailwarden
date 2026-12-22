@@ -60,6 +60,16 @@ public extension EventStore {
     /// re-graded. A long-running watcher compares it to rebuild its engine.
     static let rulesGenerationKey = "rules_generation"
 
+    /// The `meta` key of a changed rule the history has not been judged by yet.
+    internal static let rulesPendingKey = "rules_pending"
+
+    /// A rule was turned on or off or re-graded: the watchers rebuild their
+    /// engine, and the history is owed a run even if the app quits before it ends.
+    func rulesChanged() throws {
+        try bumpRulesGeneration()
+        try setMetaValue("1", for: Self.rulesPendingKey)
+    }
+
     func rulesGeneration() throws -> Int {
         try metaValue(Self.rulesGenerationKey).flatMap { Int($0) } ?? 0
     }

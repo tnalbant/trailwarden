@@ -33,8 +33,8 @@ public extension UITranslations {
         .inboxActivityHeading: "Today’s activity",
         .inboxEmpty: "Nothing is waiting for review.",
         .inboxWaiting: "%d critical findings waiting for review →",
-        .inboxBacklogTitle: "Trailwarden found %d findings from before you updated.",
-        .inboxBacklogTitleOne: "Trailwarden found 1 finding from before you updated.",
+        .inboxBacklogTitle: "Trailwarden found %d findings from before it started watching.",
+        .inboxBacklogTitleOne: "Trailwarden found 1 finding from before it started watching.",
         .inboxMarkAllReviewed: "Mark them all reviewed",
         .inboxShowThem: "Show them in the inbox",
         .inboxReviewed: "Reviewed",
@@ -377,6 +377,7 @@ public extension UITranslations {
         .updateNotificationTitle: "Trailwarden %@ is available",
 
         .verbRan: "Ran",
+        .verbResult: "Output",
         .verbEdited: "Edited",
         .verbWrote: "Wrote",
         .verbRead: "Read",

@@ -57,6 +57,7 @@ public extension EventStore {
             let generation = try rulesGeneration()
             report = try RuleEngine.grading(self, rules: rules()).reapply(to: self, progress: progress)
             if try rulesGeneration() == generation {
+                try setMetaValue("0", for: Self.rulesPendingKey)
                 break
             }
         }

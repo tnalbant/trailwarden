@@ -387,6 +387,14 @@ struct LiteralScanner: Sendable {
         return found
     }
 
+    /// The words in one text, for expressions that match ASCII letters only.
+    func scanASCII(_ text: String) -> Found {
+        var found = Found(bits: [UInt64](repeating: 0, count: maskLength))
+        var text = text
+        _ = text.withUTF8 { scan($0, into: &found) }
+        return found
+    }
+
     /// Whether every byte was ASCII.
     private func scan(_ bytes: UnsafeBufferPointer<UInt8>, into found: inout Found) -> Bool {
         var seen: UInt8 = 0

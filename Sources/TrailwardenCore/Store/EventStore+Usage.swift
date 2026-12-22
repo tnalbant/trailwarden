@@ -45,7 +45,8 @@ extension EventStore {
 
     static let usageColumnNames: [(name: String, type: String)] = [
         ("model", "TEXT"), ("tok_input", "INTEGER"), ("tok_output", "INTEGER"),
-        ("tok_cache_read", "INTEGER"), ("tok_cache_write", "INTEGER"), ("tok_reasoning", "INTEGER")
+        ("tok_cache_read", "INTEGER"), ("tok_cache_write", "INTEGER"), ("tok_reasoning", "INTEGER"),
+        ("tok_cache_write_hour", "INTEGER")
     ]
 
     /// The token columns, in the order `event(from:)` reads them after `raw_json`, `role` and `diff`.
@@ -56,7 +57,7 @@ extension EventStore {
         return [
             usage.model.map { SQLValue.text($0) } ?? .null,
             .int(usage.input), .int(usage.output), .int(usage.cacheRead), .int(usage.cacheWrite),
-            .int(usage.reasoning)
+            .int(usage.reasoning), .int(usage.cacheWriteHour)
         ]
     }
 
@@ -69,7 +70,7 @@ extension EventStore {
 
     /// The token columns, when the query selected them and the row has any.
     static func usage(from statement: SQLiteStatement) -> TokenCount? {
-        guard statement.columnCount >= 21,
+        guard statement.columnCount >= 22,
               let input = statement.int(16), let output = statement.int(17) else { return nil }
         return TokenCount(
             model: statement.text(15),
@@ -77,6 +78,8 @@ extension EventStore {
             output: output,
             cacheRead: statement.int(18) ?? 0,
             cacheWrite: statement.int(19) ?? 0,
+            // Nil on rows read before schema 12.
+            cacheWriteHour: statement.int(21) ?? 0,
             reasoning: statement.int(20) ?? 0)
     }
 }

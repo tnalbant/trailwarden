@@ -20,9 +20,9 @@ final class RedactorTests: XCTestCase {
     func testEveryRuleCompiled() {
         // A pattern that fails to compile would silently disappear from the
         // masking pass, so the count is asserted, not assumed.
-        XCTAssertEqual(Redactor.baseRules.count, 15)
+        XCTAssertEqual(Redactor.baseRules.count, 29)
         XCTAssertEqual(Redactor.strictRules.count, 2)
-        XCTAssertEqual(Redactor.ruleCount, 17)
+        XCTAssertEqual(Redactor.ruleCount, 31)
     }
 
     func testOpenAIKey() {
@@ -83,12 +83,12 @@ final class RedactorTests: XCTestCase {
     }
 
     func testTheLiteralPrefilterNeverHidesAMatch() {
-        XCTAssertTrue(Redactor.mayContain("x AKIA y", Array("akia".utf8)))
-        XCTAssertTrue(Redactor.mayContain("Authorization: BEARER t", Array("bearer".utf8)))
-        XCTAssertTrue(Redactor.mayContain("sk-", Array("sk-".utf8)))
-        XCTAssertFalse(Redactor.mayContain("sk", Array("sk-".utf8)))
-        XCTAssertFalse(Redactor.mayContain("nothing secret here", Array("xox".utf8)))
-        XCTAssertTrue(Redactor.mayContain("ğüş xoxb", Array("xox".utf8)), "non-ASCII before the hint")
+        // The words a rule waits for are found whatever their case, and next to
+        // letters that are not ASCII.
+        XCTAssertEqual(normal.redact("ğüş İ " + slackKey), "ğüş İ [redacted:slack-token]")
+        XCTAssertEqual(
+            normal.redact("AUTHORIZATION: BEARER abc.def"),
+            "AUTHORIZATION: BEARER [redacted:bearer]")
         // Every base rule with a hint, on its own fixture, behind a long line.
         let filler = String(repeating: "ordinary text ", count: 2000)
         for secret in [openAIKey, gitHubKey, gitHubPat, awsKey, slackKey] {
@@ -121,6 +121,98 @@ final class RedactorTests: XCTestCase {
         ]
         for (secret, label) in cases {
             XCTAssertEqual(normal.redact("value \(secret) end"), "value \(label) end", label)
+        }
+    }
+
+    func testServiceKeysOfOtherShapes() {
+        func run(_ letter: String, _ count: Int) -> String { String(repeating: letter, count: count) }
+        let telegram = "1234567890:" + run("T", 35)
+        let cases: [(String, String)] = [
+            ("send \(telegram) now", "send [redacted:telegram-token] now"),
+            (
+                "https://api.telegram.org/bot\(telegram)/getMe",
+                "https://api.telegram.org/bot[redacted:telegram-token]/getMe"),
+            ("AS" + "IA" + run("D", 16), "[redacted:aws-key]"),
+            ("S" + "G." + run("a", 22) + "." + run("b", 43), "[redacted:sendgrid-key]"),
+            ("py" + "pi-" + run("p", 60), "[redacted:token]"),
+            ("wh" + "sec_" + run("w", 32), "[redacted:token]"),
+            ("GOC" + "SPX-" + run("g", 28), "[redacted:token]"),
+            ("ya" + "29." + run("y", 60), "[redacted:token]"),
+            ("AGE-SECRET-" + "KEY-1" + run("Q", 58), "[redacted:private-key]"),
+            (
+                "https://hooks.slack.com/services/" + "T0/B0/" + run("x", 24),
+                "https://hooks.slack.com/services/[redacted:webhook]"),
+            (
+                "https://discord.com/api/webhooks/" + "123456789/" + run("d", 60),
+                "https://discord.com/api/webhooks/[redacted:webhook]"),
+            (
+                "https://" + run("0", 32) + "@o1.ingest.example.test/2",
+                "https://[redacted:key]@o1.ingest.example.test/2"),
+            (
+                "redis://:" + "hunter22@cache.example.test:6379",
+                "redis://:[redacted:password]@cache.example.test:6379"),
+            (
+                "curl -u admin:" + "hunter22 https://example.test",
+                "curl -u admin:[redacted:password] https://example.test"),
+            ("mysql -u root -p" + "hunter22 app", "mysql -u root -p[redacted:password] app"),
+            ("sshpass -p '" + "hunter22' ssh host", "sshpass -p '[redacted:password]' ssh host")
+        ]
+        for (text, masked) in cases {
+            XCTAssertEqual(normal.redact(text), masked)
+        }
+    }
+
+    /// A secret of no known shape is known by the name it is given.
+    func testANamedSecretIsMasked() {
+        let value = "hunter" + "22xyz"
+        for (text, masked) in [
+            ("export API_TOKEN=\(value)", "export API_TOKEN=[redacted:secret]"),
+            ("DB_PASSWORD='\(value)' ./run", "DB_PASSWORD='[redacted:secret]' ./run"),
+            ("DB_PASSWORD=correcthorse ./run", "DB_PASSWORD=[redacted:secret] ./run"),
+            (
+                #"{"password": "\#(value)", "user": "demo"}"#,
+                #"{"password": "[redacted:secret]", "user": "demo"}"#),
+            (#"{\"clientSecret\":\"\#(value)\"}"#, #"{\"clientSecret\":\"[redacted:secret]\"}"#),
+            ("let apiKey = \"\(value)\"", "let apiKey = \"[redacted:secret]\""),
+            ("aws_secret_access_key = \(value)\(value)", "aws_secret_access_key = [redacted:secret]"),
+            ("password: \(value)\(value)", "password: [redacted:secret]"),
+            ("tool --password \(value) --user demo", "tool --password [redacted:secret] --user demo"),
+            ("tool --api-key=\(value)", "tool --api-key=[redacted:secret]")
+        ] {
+            XCTAssertEqual(normal.redact(text), masked)
+        }
+    }
+
+    func testANameThatHoldsNoSecretStaysReadable() {
+        for text in [
+            "TOKEN_COUNT=1234567890", "MAX_TOKENS=4096", "PASSWORD_FILE=/run/secrets/db",
+            "AUTH_MODE=password1",
+            "let tokenizer = Tokenizer2(vocabulary: file1)", "API_KEY=$OPENAI_KEY", "API_KEY=${KEY:-none}",
+            "TOKEN=$(gh auth token) make", "TOKEN=`cat file`", "SSH_PRIVATE_KEY=~/.ssh/deploy",
+            "SECRET=/etc/app/key1",
+            "API_KEY=your-key-here", "PASSWORD=changeme", "apiKey: process.env.API_KEY2", "password: String",
+            #""password": "settings.password.label""#, "var token: Token? = nil",
+            "let secret = makeSecret2(from: x)",
+            "use the --password option", "--token <token1>", "docker login --password-stdin",
+            "curl -u demo https://example.test",
+            "TOKEN=[redacted:github-token]", "mysql -p app", "the token: it is read once", "12345678:done",
+            "\"input_tokens\": 1234567890123456789", "TOKEN_URL=https://example.test/oauth2"
+        ] {
+            XCTAssertEqual(normal.redact(text), text)
+        }
+    }
+
+    /// Masking what is masked already changes nothing: old records are masked again
+    /// whenever the shapes grow.
+    func testMaskingTwiceIsMaskingOnce() {
+        let value = "hunter" + "22xyz"
+        for text in [
+            "API_TOKEN=\(value) curl -u a:\(value) https://x:\(value)@example.test", "--password \(value)",
+            #"{"secret":"\#(value)"}"#, "KEY=\(openAIKey) \(slackKey)", "Authorization: Bearer \(value)"
+        ] {
+            let once = normal.redact(text)
+            XCTAssertFalse(once.contains(value))
+            XCTAssertEqual(normal.redact(once), once)
         }
     }
 

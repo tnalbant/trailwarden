@@ -9,7 +9,12 @@ public struct ModelPrice: Codable, Sendable, Equatable {
     public var input: Double
     public var output: Double
     public var cacheRead: Double
+    /// For the usual five-minute write.
     public var cacheWrite: Double
+
+    /// What a write kept for an hour costs next to a five-minute one: Anthropic
+    /// charges 2 times the input price instead of 1.25 times, for every model.
+    static let hourWriteFactor = 2 / 1.25
 
     public init(input: Double, output: Double, cacheRead: Double, cacheWrite: Double) {
         self.input = input
@@ -26,10 +31,12 @@ public struct ModelPrice: Codable, Sendable, Equatable {
 
     /// The dollars a count would have cost at these rates.
     public func cost(of count: TokenCount) -> Double {
-        (Double(count.input) * input
+        let writes = Double(count.cacheWrite - count.cacheWriteHour)
+            + Double(count.cacheWriteHour) * Self.hourWriteFactor
+        return (Double(count.input) * input
             + Double(count.output) * output
             + Double(count.cacheRead) * cacheRead
-            + Double(count.cacheWrite) * cacheWrite) / 1_000_000
+            + writes * cacheWrite) / 1_000_000
     }
 }
 

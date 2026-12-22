@@ -91,6 +91,7 @@ public enum Inbox {
             return !fileAllowances.contains { $0.covers(ruleId: finding.ruleId, target: path, cwd: nil) }
         }
 
+        let isBacklogOpen = try store.metaValue(backlogResolvedKey) == nil
         let states = try store.reviewStates(for: candidates.map(\.id))
         let open = candidates
             .filter { (states[$0.id] ?? .new) == .new }
@@ -105,13 +106,15 @@ public enum Inbox {
             }
 
         var backlog: Int?
-        if try store.metaValue(backlogResolvedKey) == nil {
+        if isBacklogOpen {
             let older = open.filter { $0.at < firstLaunch }.count
             backlog = older > 0 ? older : nil
         }
         return InboxSnapshot(
             unreviewed: Array(open.prefix(limit)),
-            unreviewedCritical: open.filter { $0.severity == .critical }.count,
+            unreviewedCritical: open.filter {
+                $0.severity == .critical && (!isBacklogOpen || $0.at >= firstLaunch)
+            }.count,
             backlog: backlog,
             expiringClaudeSessions: claudeSettingsURL.map {
                 (try? ClaudeCleanup.expiringSoon(
@@ -121,7 +124,10 @@ public enum Inbox {
 
     /// How many unreviewed critical findings there are, counted in SQL: no
     /// event is decoded. Counts the same (event, hit) pairs and file findings
-    /// as `load`. `severity` is the worst active hit of the event, and indexed:
+    /// as `load`: until the reader has answered what to do with the findings from
+    /// before Trailwarden started watching, those are not counted, or a new
+    /// install would open with a badge full of months-old alarms. `severity` is the worst active hit of the
+    /// event, and indexed:
     /// looking for the word in `risk` read the whole index, half a minute on a
     /// large one, and the menu bar waits for this number.
     public static func unreviewedCriticalCount(in store: EventStore) throws -> Int {
@@ -132,15 +138,20 @@ public enum Inbox {
     static var unreviewedCriticalSQL: String {
         let decided = ReviewState.allCases.filter { $0 != .new }.map { "'\($0.rawValue)'" }
             .joined(separator: ",")
+        let cutoff = """
+        (SELECT CASE WHEN EXISTS (SELECT 1 FROM meta WHERE key = '\(backlogResolvedKey)') THEN 0.0
+            ELSE COALESCE((SELECT CAST(value AS REAL) FROM meta WHERE key = '\(firstLaunchKey)'), 0.0) END)
+        """
+        // `+events.ts` keeps SQLite on the index on `severity`.
         return """
         SELECT COUNT(*) FROM (
             SELECT 'event:' || events.id || ':' || json_extract(hit.value, '$.ruleId') AS finding_key
             FROM events, json_each(events.risk) AS hit
-            WHERE events.severity = 'critical'
+            WHERE events.severity = 'critical' AND +events.ts >= \(cutoff)
               AND json_extract(hit.value, '$.severity') = 'critical'
               AND COALESCE(json_extract(hit.value, '$.allowed'), 0) = 0
             UNION
-            SELECT finding_key FROM file_findings WHERE severity = 'critical'
+            SELECT finding_key FROM file_findings WHERE severity = 'critical' AND found_at >= \(cutoff)
         ) AS open
         WHERE NOT EXISTS (
             SELECT 1 FROM finding_reviews AS review

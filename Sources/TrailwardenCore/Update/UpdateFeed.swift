@@ -22,8 +22,12 @@ public struct UpdateFeed: Decodable, Equatable, Sendable {
 
     /// Unknown fields are ignored; a missing version is an error, because a feed
     /// without one cannot answer the only question it is asked.
+    /// The link is kept only when it leads to GitHub, where releases are
+    /// published: a click on it opens the browser.
     public static func decode(_ data: Data) throws -> UpdateFeed {
-        try JSONDecoder().decode(UpdateFeed.self, from: data)
+        let feed = try JSONDecoder().decode(UpdateFeed.self, from: data)
+        let isRelease = feed.url?.scheme?.lowercased() == "https" && feed.url?.host()?.lowercased() == "github.com"
+        return UpdateFeed(version: feed.version, notes: feed.notes, url: isRelease ? feed.url : nil)
     }
 
     /// Component-wise numeric comparison, so 0.10.0 is newer than 0.9.1 (a string

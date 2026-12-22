@@ -50,10 +50,12 @@ struct ScanCommand: ParsableCommand {
         let agents = agent.agents
         let database = try store.open()
         let engine = try RuleEngine.grading(database, rules: RuleCatalog.builtIn())
-        // After an update that changed the built-in rules, the history is
-        // re-graded once, with the reader's preferences, before the scan.
-        try database.reapplyRulesIfCatalogueChanged(
-            engine: RuleEngine.grading(database, rules: RulePreferences.effectiveRules()))
+        // Once after an update that brought other rules or more shapes of a
+        // secret, the history is masked and judged again before the scan.
+        if try database.isUpkeepDue(), isatty(STDERR_FILENO) == 1 {
+            Output.error("checking the stored history once after an update…")
+        }
+        try database.upkeep()
         let scanner = TranscriptScanner(store: database, rules: engine, protection: ProtectionJudge())
 
         // A progress line on a terminal only: scripts and CI read stdout and a

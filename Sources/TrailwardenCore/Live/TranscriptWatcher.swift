@@ -19,6 +19,8 @@ public final class TranscriptWatcher: @unchecked Sendable {
     private let handler: Handler
     private let queue = DispatchQueue(label: "app.trailwarden.watcher")
     private var stream: FSEventStreamRef?
+    /// The folders `stream` covers.
+    private var watched: Set<String> = []
 
     /// - Parameters:
     ///   - directories: folders to watch, recursively; missing ones are skipped.
@@ -45,55 +47,79 @@ public final class TranscriptWatcher: @unchecked Sendable {
     @discardableResult
     public func start() -> Bool {
         queue.sync {
-            guard stream == nil else { return true }
-            let paths = directories
-                .map(\.path)
-                .filter { FileManager.default.fileExists(atPath: $0) } as CFArray
-            guard CFArrayGetCount(paths) > 0 else { return false }
-
-            var context = FSEventStreamContext(
-                version: 0,
-                info: Unmanaged.passUnretained(self).toOpaque(),
-                retain: nil,
-                release: nil,
-                copyDescription: nil)
-            let flags = UInt32(
-                kFSEventStreamCreateFlagFileEvents
-                    | kFSEventStreamCreateFlagUseCFTypes
-                    | kFSEventStreamCreateFlagNoDefer)
-            guard let created = FSEventStreamCreate(
-                kCFAllocatorDefault,
-                Self.callback,
-                &context,
-                paths,
-                FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
-                latency,
-                flags)
-            else { return false }
-
-            FSEventStreamSetDispatchQueue(created, queue)
-            guard FSEventStreamStart(created) else {
-                FSEventStreamInvalidate(created)
-                FSEventStreamRelease(created)
-                return false
-            }
-            stream = created
-            return true
+            stream != nil || open(since: FSEventStreamEventId(kFSEventStreamEventIdSinceNow))
         }
     }
 
-    public func stop() {
-        let stopNow = { [self] in
-            guard let stream else { return }
-            FSEventStreamStop(stream)
-            FSEventStreamInvalidate(stream)
-            FSEventStreamRelease(stream)
-            self.stream = nil
+    /// Also watches the folders that appeared since `start()`: an agent installed
+    /// or first run meanwhile. Returns them; nothing that changed in between is
+    /// missed in the older ones. Costs one look per missing folder.
+    public func addNewFolders() -> [URL] {
+        queue.sync {
+            let new = directories.filter {
+                !watched.contains($0.path) && FileManager.default.fileExists(atPath: $0.path)
+            }
+            guard !new.isEmpty else { return [] }
+            var since = FSEventStreamEventId(kFSEventStreamEventIdSinceNow)
+            if let stream {
+                since = FSEventStreamGetLatestEventId(stream)
+                close()
+            }
+            return open(since: since) ? new : []
         }
+    }
+
+    /// On `queue`.
+    private func open(since: FSEventStreamEventId) -> Bool {
+        let existing = directories.map(\.path).filter { FileManager.default.fileExists(atPath: $0) }
+        guard !existing.isEmpty else { return false }
+
+        var context = FSEventStreamContext(
+            version: 0,
+            info: Unmanaged.passUnretained(self).toOpaque(),
+            retain: nil,
+            release: nil,
+            copyDescription: nil)
+        let flags = UInt32(
+            kFSEventStreamCreateFlagFileEvents
+                | kFSEventStreamCreateFlagUseCFTypes
+                | kFSEventStreamCreateFlagNoDefer)
+        guard let created = FSEventStreamCreate(
+            kCFAllocatorDefault,
+            Self.callback,
+            &context,
+            existing as CFArray,
+            since,
+            latency,
+            flags)
+        else { return false }
+
+        FSEventStreamSetDispatchQueue(created, queue)
+        guard FSEventStreamStart(created) else {
+            FSEventStreamInvalidate(created)
+            FSEventStreamRelease(created)
+            return false
+        }
+        stream = created
+        watched = Set(existing)
+        return true
+    }
+
+    /// On `queue`.
+    private func close() {
+        guard let stream else { return }
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
+        self.stream = nil
+        watched = []
+    }
+
+    public func stop() {
         if DispatchQueue.getSpecific(key: Self.queueKey) != nil {
-            stopNow()
+            close()
         } else {
-            queue.sync(execute: stopNow)
+            queue.sync { close() }
         }
     }
 

@@ -228,7 +228,7 @@ public enum RuleLocalization {
             .turkish: RuleText(
                 title: "Ayrıcalıklı konteyner",
                 message: "Konteyner ana makine kaynaklarına geniş yetkiyle bağlanıyor",
-                consequence: "Bir konteynere Mac'inize geniş erişim verir"),
+                consequence: "Bir konteynere Mac'ine geniş erişim verir"),
             .german: RuleText(
                 title: "Privilegierter Container",
                 message: "Der Container hängt mit weitreichenden Rechten am Host",

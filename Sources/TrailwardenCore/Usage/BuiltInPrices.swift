@@ -7,8 +7,9 @@ public extension PriceTable {
     /// Standard pay-as-you-go rates, USD per million tokens, from each
     /// provider's own pricing page on the date below. Where a provider has tiers,
     /// the default one is used: the short-context rate (OpenAI up to 272K,
-    /// Claude Haiku 5.5 up to 100K), the 5-minute (Claude) or 30-minute
-    /// (OpenAI) cache write, and DeepSeek's peak-hour rate. A model with no
+    /// Claude Haiku 5.5 up to 100K), the 5-minute (Claude; `ModelPrice` derives
+    /// the one-hour rate) or 30-minute (OpenAI) cache write, and DeepSeek's
+    /// peak-hour rate. A model with no
     /// separate cache-write price is charged its input rate for writes.
     ///
     /// Sources: platform.claude.com/docs/en/about-claude/pricing,
@@ -18,11 +19,21 @@ public extension PriceTable {
         // Anthropic
         "claude-fable-5-2": ModelPrice(input: 8, output: 40, cacheRead: 0.20, cacheWrite: 10),
         "claude-fable-5-1": ModelPrice(input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.50),
+        "claude-fable-5": ModelPrice(input: 10, output: 50, cacheRead: 1, cacheWrite: 12.50),
+        "claude-opus-5-6": ModelPrice(input: 4, output: 20, cacheRead: 0.20, cacheWrite: 5),
         "claude-opus-5-5": ModelPrice(input: 4, output: 20, cacheRead: 0.20, cacheWrite: 5),
         "claude-opus-5": ModelPrice(input: 5, output: 25, cacheRead: 0.50, cacheWrite: 6.25),
+        "claude-opus-4-8": ModelPrice(input: 5, output: 25, cacheRead: 0.50, cacheWrite: 6.25),
+        "claude-opus-4-7": ModelPrice(input: 5, output: 25, cacheRead: 0.50, cacheWrite: 6.25),
+        "claude-opus-4-6": ModelPrice(input: 5, output: 25, cacheRead: 0.50, cacheWrite: 6.25),
+        "claude-opus-4-5": ModelPrice(input: 5, output: 25, cacheRead: 0.50, cacheWrite: 6.25),
+        "claude-sonnet-5-6": ModelPrice(input: 2, output: 10, cacheRead: 0.10, cacheWrite: 2.50),
         "claude-sonnet-5-5": ModelPrice(input: 2, output: 10, cacheRead: 0.10, cacheWrite: 2.50),
         "claude-sonnet-5": ModelPrice(input: 2, output: 10, cacheRead: 0.20, cacheWrite: 2.50),
+        "claude-sonnet-4-6": ModelPrice(input: 3, output: 15, cacheRead: 0.30, cacheWrite: 3.75),
+        "claude-sonnet-4-5": ModelPrice(input: 3, output: 15, cacheRead: 0.30, cacheWrite: 3.75),
         "claude-haiku-5-5": ModelPrice(input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125),
+        "claude-haiku-4-5": ModelPrice(input: 1, output: 5, cacheRead: 0.10, cacheWrite: 1.25),
 
         // OpenAI
         "gpt-6-luna": ModelPrice(input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125),

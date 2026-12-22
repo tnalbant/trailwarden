@@ -17,13 +17,15 @@ import Foundation
 /// - `output` — generated tokens, reasoning included
 ///
 /// `reasoning` is the part of `output` the model spent thinking; it is shown,
-/// never added on top.
+/// never added on top. `cacheWriteHour` is likewise the part of `cacheWrite` kept
+/// for an hour instead of five minutes, which costs more.
 public struct TokenCount: Codable, Sendable, Hashable {
     public var model: String?
     public var input: Int
     public var output: Int
     public var cacheRead: Int
     public var cacheWrite: Int
+    public var cacheWriteHour: Int
     public var reasoning: Int
 
     public init(
@@ -32,6 +34,7 @@ public struct TokenCount: Codable, Sendable, Hashable {
         output: Int = 0,
         cacheRead: Int = 0,
         cacheWrite: Int = 0,
+        cacheWriteHour: Int = 0,
         reasoning: Int = 0)
     {
         let trimmed = model?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -41,6 +44,7 @@ public struct TokenCount: Codable, Sendable, Hashable {
         self.output = max(0, output)
         self.cacheRead = max(0, cacheRead)
         self.cacheWrite = max(0, cacheWrite)
+        self.cacheWriteHour = max(0, min(cacheWriteHour, self.cacheWrite))
         self.reasoning = max(0, min(reasoning, self.output))
     }
 
@@ -87,6 +91,7 @@ public struct TokenCount: Codable, Sendable, Hashable {
         output = Self.sum(output, other.output)
         cacheRead = Self.sum(cacheRead, other.cacheRead)
         cacheWrite = Self.sum(cacheWrite, other.cacheWrite)
+        cacheWriteHour = Self.sum(cacheWriteHour, other.cacheWriteHour)
         reasoning = Self.sum(reasoning, other.reasoning)
         if model != other.model {
             model = model ?? other.model
@@ -106,6 +111,7 @@ public struct TokenCount: Codable, Sendable, Hashable {
             output: delta(output, earlier.output),
             cacheRead: delta(cacheRead, earlier.cacheRead),
             cacheWrite: delta(cacheWrite, earlier.cacheWrite),
+            cacheWriteHour: delta(cacheWriteHour, earlier.cacheWriteHour),
             reasoning: delta(reasoning, earlier.reasoning))
     }
 

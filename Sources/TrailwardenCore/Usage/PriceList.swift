@@ -162,7 +162,7 @@ public extension PriceTable {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true)
-        try list.encoded().write(to: url, options: .atomic)
+        try writePrivately(list.encoded(), to: url)
     }
 
     enum PublishedOutcome: Equatable, Sendable {
@@ -186,8 +186,14 @@ public extension PriceTable {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
+        try writePrivately(data, to: url)
         return .updated(list.asOf)
+    }
+
+    /// Readable by this account only, like everything else in the folder.
+    private static func writePrivately(_ data: Data, to url: URL) throws {
+        try data.write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
     /// The built-in list in the published shape, for writing `prices.json`.

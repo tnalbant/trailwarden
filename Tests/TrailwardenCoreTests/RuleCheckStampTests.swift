@@ -5,11 +5,16 @@
 import XCTest
 
 final class RuleCheckStampTests: XCTestCase {
+    /// Kept in memory: a suite of its own leaves a file in the preferences folder
+    /// of whoever runs the tests, even after its domain is removed.
+    private final class MemoryDefaults: UserDefaults {
+        private var values: [String: Any] = [:]
+        override func data(forKey defaultName: String) -> Data? { values[defaultName] as? Data }
+        override func set(_ value: Any?, forKey defaultName: String) { values[defaultName] = value }
+    }
+
     private func defaults() throws -> UserDefaults {
-        let suite = "trailwarden-stamp-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
-        return defaults
+        try XCTUnwrap(MemoryDefaults(suiteName: "trailwarden-stamp-memory"))
     }
 
     func testNothingIsStoredBeforeTheFirstCheck() throws {

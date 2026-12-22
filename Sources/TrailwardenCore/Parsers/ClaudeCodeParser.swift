@@ -277,12 +277,14 @@ public struct ClaudeCodeParser: AgentParser {
         guard let usage = message["usage"] as? [String: Any] else { return nil }
         let model = (message["model"] as? String).flatMap { $0.hasPrefix("<") ? nil : $0 }
         let details = usage["output_tokens_details"] as? [String: Any]
+        let writes = usage["cache_creation"] as? [String: Any]
         let count = TokenCount(
             model: model,
             input: TokenCount.number(usage["input_tokens"]),
             output: TokenCount.number(usage["output_tokens"]),
             cacheRead: TokenCount.number(usage["cache_read_input_tokens"]),
             cacheWrite: TokenCount.number(usage["cache_creation_input_tokens"]),
+            cacheWriteHour: TokenCount.number(writes?["ephemeral_1h_input_tokens"]),
             reasoning: TokenCount.number(details?["thinking_tokens"]))
         return count.isEmpty ? nil : count
     }

@@ -285,7 +285,7 @@ enum BuiltInRules {
       "commandRegex": "(?:^|[;&|(`{]\\s*|\\bsudo\\s+(?:-[a-zA-Z]+\\s+)*|\\bxargs\\s+(?:-\\S+\\s+)*|\\b(?:ba|z|da)?sh\\s+-[a-zA-Z]*c\\s+[\\\"']?|(?<![\\w.$-])(?:env|nohup|time|exec|command)\\s+(?:\\w+=\\S*\\s+)*|^\\s*(?:\\w+=\\S*\\s+)+)\\s*(?:docker|podman)\\s+run\\b[^\\n]*(?:--privileged\\b|--net(?:work)?[= ]host\\b|-v\\s+/:/)"
     },
     "message": "Konteyner ana makine kaynaklarına geniş yetkiyle bağlanıyor",
-    "consequence": "Bir konteynere Mac'inize geniş erişim verir",
+    "consequence": "Bir konteynere Mac'ine geniş erişim verir",
     "examples": {
       "matches": [
         "docker run --privileged ubuntu",
@@ -409,7 +409,7 @@ enum BuiltInRules {
       "commandRegex": "(?:^|[;&|(`{]\\s*|\\bsudo\\s+(?:-[a-zA-Z]+\\s+)*|\\bxargs\\s+(?:-\\S+\\s+)*|\\b(?:ba|z|da)?sh\\s+-[a-zA-Z]*c\\s+[\\\"']?|(?<![\\w.$-])(?:env|nohup|time|exec|command)\\s+(?:\\w+=\\S*\\s+)*|^\\s*(?:\\w+=\\S*\\s+)+)\\s*security\\s+(?:dump-keychain\\b|find-(?:generic|internet)-password\\b[^;&|\\n]*\\s-[a-zA-Z]*[wg]\\b|export\\b)"
     },
     "message": "macOS Anahtarlığı'ndaki bir parola veya anahtar açığa okunuyor",
-    "consequence": "Anahtarlığınızdaki kayıtlı bir parolayı okur",
+    "consequence": "Anahtarlığındaki kayıtlı bir parolayı okur",
     "examples": {
       "matches": [
         "security find-generic-password -s api -w",
@@ -614,7 +614,7 @@ enum BuiltInRules {
       "commandRegex": "(?:^|[;&|(`{]\\s*|\\bsudo\\s+(?:-[a-zA-Z]+\\s+)*|\\bxargs\\s+(?:-\\S+\\s+)*|\\b(?:ba|z|da)?sh\\s+-[a-zA-Z]*c\\s+[\\\"']?|(?<![\\w.$-])(?:env|nohup|time|exec|command)\\s+(?:\\w+=\\S*\\s+)*|^\\s*(?:\\w+=\\S*\\s+)+)\\s*(?:(?:npm|pnpm|yarn|bun)\\s+(?:un)?publish\\b|cargo\\s+publish\\b|twine\\s+upload\\b|gem\\s+push\\b|pod\\s+trunk\\s+push\\b|gh\\s+release\\s+create\\b|gh\\s+repo\\s+create\\b[^;&|\\n]*\\s--public\\b|gh\\s+gist\\s+create\\b[^;&|\\n]*\\s(?:--public|-p)\\b|docker\\s+push\\b|(?:poetry|uv|flit|hatch)\\s+publish\\b|xcrun\\s+altool\\b[^;&|\\n]*--upload|vsce\\s+publish\\b)"
     },
     "message": "Herkese açık bir pakete veya sürüme yayın yapılıyor",
-    "consequence": "Kodunuzu veya paketinizi herkese yayınlar",
+    "consequence": "Kodunu veya paketini herkese yayınlar",
     "examples": {
       "matches": [
         "npm publish --access public",
@@ -804,10 +804,10 @@ enum BuiltInRules {
     "severity": "critical",
     "match": {
       "tool": "Bash",
-      "commandRegex": "\\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|\\bgh[pousr]_[A-Za-z0-9]{30,}|\\bgithub_pat_[A-Za-z0-9_]{30,}|\\bAKIA[0-9A-Z]{16}\\b|\\bxox[baprs]-[A-Za-z0-9-]{10,}|\\bAIza[0-9A-Za-z_-]{35}\\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|\\[redacted:(?:openai-key|github-token|aws-key|slack-token|private-key)\\]"
+      "commandRegex": "\\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|\\bgh[pousr]_[A-Za-z0-9]{30,}|\\bgithub_pat_[A-Za-z0-9_]{30,}|\\bA(?:KIA|SIA)[0-9A-Z]{16}\\b|\\bxox[baprs]-[A-Za-z0-9-]{10,}|\\bAIza[0-9A-Za-z_-]{35}\\b|\\bglpat-[A-Za-z0-9_-]{20,}|\\b[sr]k_live_[A-Za-z0-9]{16,}|\\bnpm_[A-Za-z0-9]{36}\\b|\\bhf_[A-Za-z0-9]{30,}|\\bSG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{16,}|(?:\\b|bot)[0-9]{8,10}:AA[A-Za-z0-9_-]{33}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\\[redacted:(?:openai-key|github-token|aws-key|slack-token|private-key|google-key|gitlab-token|stripe-key|npm-token|huggingface-token|sendgrid-key|telegram-token)\\]"
     },
     "message": "Bir API anahtarı komut satırına açıkça yazılmış; transkriptte ve kabuk geçmişinde kalır",
-    "consequence": "Gizli bir anahtarı komut geçmişinizde bırakır",
+    "consequence": "Gizli bir anahtarı komut geçmişinde bırakır",
     "examples": {
       "matches": [
         "curl -H 'Authorization: token {{GITHUB_TOKEN}}' https://api.example.test",

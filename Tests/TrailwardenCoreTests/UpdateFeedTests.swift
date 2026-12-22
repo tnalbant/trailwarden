@@ -6,12 +6,25 @@ import XCTest
 
 final class UpdateFeedTests: XCTestCase {
     func testDecodesAVersionWithNotesAndLink() throws {
-        let json = #"{"version":"0.2.0","notes":"Search starts at the beginning of a word.","url":"https://example.com/trailwarden-0.2.0.dmg"}"#
+        let json = #"{"version":"0.2.0","notes":"Search starts at the beginning of a word.","url":"https://github.com/tnalbant/trailwarden/releases/tag/v0.2.0"}"#
         let feed = try UpdateFeed.decode(Data(json.utf8))
 
         XCTAssertEqual(feed.version, "0.2.0")
         XCTAssertEqual(feed.notes, "Search starts at the beginning of a word.")
-        XCTAssertEqual(feed.url?.lastPathComponent, "trailwarden-0.2.0.dmg")
+        XCTAssertEqual(feed.url?.lastPathComponent, "v0.2.0")
+    }
+
+    func testALinkThatLeadsElsewhereIsDropped() throws {
+        for link in [
+            "https://example.com/x.dmg",
+            "http://github.com/x",
+            "file:///tmp/x",
+            "https://github.com.example.com/x"
+        ] {
+            let feed = try UpdateFeed.decode(Data(#"{"version":"0.2.0","url":"\#(link)"}"#.utf8))
+            XCTAssertNil(feed.url, link)
+            XCTAssertEqual(feed.version, "0.2.0")
+        }
     }
 
     func testNotesAndLinkAreOptional() throws {

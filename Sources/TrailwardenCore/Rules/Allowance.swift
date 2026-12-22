@@ -82,7 +82,8 @@ public struct Allowance: Codable, Sendable, Hashable, Identifiable {
         guard ruleId == self.ruleId else { return false }
         switch scope {
         case let .command(command):
-            return target == command
+            // A command that held a secret was stored masked; a live one is not.
+            return target == command || command.contains("[redacted:") && Redactor().redact(target) == command
         case let .projectRule(project):
             guard let cwd else { return false }
             return project == "/" || cwd == project || cwd.hasPrefix(project + "/")
