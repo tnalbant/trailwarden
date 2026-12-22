@@ -21,6 +21,8 @@ public final class TranscriptWatcher: @unchecked Sendable {
     private var stream: FSEventStreamRef?
     /// The folders `stream` covers.
     private var watched: Set<String> = []
+    /// After `stop()`: a look for new folders that was under way opens nothing.
+    private var isStopped = false
 
     /// - Parameters:
     ///   - directories: folders to watch, recursively; missing ones are skipped.
@@ -47,7 +49,8 @@ public final class TranscriptWatcher: @unchecked Sendable {
     @discardableResult
     public func start() -> Bool {
         queue.sync {
-            stream != nil || open(since: FSEventStreamEventId(kFSEventStreamEventIdSinceNow))
+            isStopped = false
+            return stream != nil || open(since: FSEventStreamEventId(kFSEventStreamEventIdSinceNow))
         }
     }
 
@@ -56,6 +59,7 @@ public final class TranscriptWatcher: @unchecked Sendable {
     /// missed in the older ones. Costs one look per missing folder.
     public func addNewFolders() -> [URL] {
         queue.sync {
+            guard !isStopped else { return [] }
             let new = directories.filter {
                 !watched.contains($0.path) && FileManager.default.fileExists(atPath: $0.path)
             }
@@ -105,6 +109,12 @@ public final class TranscriptWatcher: @unchecked Sendable {
         return true
     }
 
+    /// On `queue`, for good until the next `start()`.
+    private func end() {
+        isStopped = true
+        close()
+    }
+
     /// On `queue`.
     private func close() {
         guard let stream else { return }
@@ -117,9 +127,9 @@ public final class TranscriptWatcher: @unchecked Sendable {
 
     public func stop() {
         if DispatchQueue.getSpecific(key: Self.queueKey) != nil {
-            close()
+            end()
         } else {
-            queue.sync { close() }
+            queue.sync { end() }
         }
     }
 

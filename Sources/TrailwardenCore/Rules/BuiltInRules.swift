@@ -899,7 +899,7 @@ enum BuiltInRules {
     "title": "Bağlı hizmette işlem",
     "severity": "warn",
     "match": {
-      "toolRegex": "^mcp_{1,2}(?=[^_])(?!(?:ccd_\\w+?|codex_app|Claude_Browser|Claude_Preview|claude-in-chrome|computer-use|terminal|scheduled-tasks|claude-artifacts|claude-code-remote)__)(?!\\S*_(?:get|list|search|read|find|fetch|describe|query|count)_)\\S*_(?:send|reply|delete|destroy|purge|unpublish|publish|refund|charge|pay|transfer|cancel_(?:subscription|order)|merge|post_message|forward(?=_(?:message|e?mail)|(?<=__forward)$)|drop(?=_(?:table|database|schema|collection|index)))(?:$|[_-]|(?-i:(?<=[a-z])(?=[A-Z])))"
+      "toolRegex": "^mcp_{1,2}(?=[^_])(?!(?:ccd_\\w+?|codex_app|Claude_Browser|Claude_Preview|claude-in-chrome|computer-use|terminal|scheduled-tasks|claude-artifacts|claude-code-remote|memory)__)(?!\\S*_(?:get|list|search|read|find|fetch|describe|query|count)_)\\S*_(?:send|reply|delete|trash|destroy|purge|unpublish|publish|deploy|refund|charge|pay|transfer|cancel_(?:subscription|order)|merge|post_message|forward(?=_(?:message|e?mail)|(?<=__forward)$)|drop(?=_(?:table|database|schema|collection|index)))(?:$|[_-]|(?-i:(?<=[a-z])(?=[A-Z])))"
     },
     "message": "Bağlı bir araç (MCP) üzerinden bir şey gönderildi, silindi, yayınlandı veya ödeme işlemi yapıldı",
     "consequence": "Bağlı hizmette başkalarının görebileceği bir iş yapar",
@@ -907,10 +907,13 @@ enum BuiltInRules {
       "matches": [
         "mcp__gmail__send_email",
         "mcp__github__merge_pull_request",
+        "mcp__drive__trash_file",
         "mcp__stripe__create_refund"
       ],
       "ignores": [
         "mcp__gmail__search_threads",
+        "mcp__gmail__untrash_thread",
+        "mcp__memory__delete_observations",
         "mcp__stripe__list_refunds"
       ]
     }

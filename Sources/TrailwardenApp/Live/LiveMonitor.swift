@@ -122,6 +122,9 @@ final class LiveMonitor: ObservableObject {
         Task.detached(priority: .utility) {
             let started = worker.start()
             await MainActor.run { [weak self] in
+                // Switched off, or on again with another threshold, during the scan:
+                // the monitor no longer speaks for this worker.
+                guard self?.worker === worker else { return }
                 if !started {
                     self?.worker = nil
                     self?.isRunning = false
@@ -201,6 +204,8 @@ private final class LiveWorker: @unchecked Sendable {
     private var notifier: SessionEndedNotifier?
     private var stopRequested = false
     private let timerLock = NSLock()
+    /// Held by the one worker that is catching up. Taken after `lock`.
+    private static let catchUp = NSLock()
 
     init(databaseURL: URL, threshold: Severity, didPass: @escaping @Sendable () -> Void) {
         self.databaseURL = databaseURL
@@ -221,8 +226,18 @@ private final class LiveWorker: @unchecked Sendable {
         }
         watcher.start()
         timerLock.lock()
-        self.watcher = watcher
+        let cameTooLate = stopRequested
+        self.watcher = cameTooLate ? nil : watcher
         timerLock.unlock()
+        guard !cameTooLate else {
+            watcher.stop()
+            return false
+        }
+        // A guard switched off and on again: its first scan may still be running,
+        // and the same files are not read twice.
+        Self.catchUp.lock()
+        defer { Self.catchUp.unlock() }
+        guard !isStopped else { return false }
         do {
             let store = try EventStore(url: databaseURL)
             let engine = try rules.engine(for: store)
@@ -263,7 +278,7 @@ private final class LiveWorker: @unchecked Sendable {
         let missed = waiting ?? []
         waiting = nil
         timerLock.unlock()
-        if !missed.isEmpty {
+        if !missed.isEmpty, !isStopped {
             pass(Array(missed))
         }
         startSummaryTimer()
@@ -332,6 +347,13 @@ private final class LiveWorker: @unchecked Sendable {
         currentNotifier()?.check()
     }
 
+    /// Set by `stop()`, which does not wait for a scan or a pass under way.
+    private var isStopped: Bool {
+        timerLock.lock()
+        defer { timerLock.unlock() }
+        return stopRequested
+    }
+
     private func currentNotifier() -> SessionEndedNotifier? {
         timerLock.lock()
         defer { timerLock.unlock() }
@@ -354,7 +376,7 @@ private final class LiveWorker: @unchecked Sendable {
 
     /// With `lock` held. Reads the files that changed, or everything when nil.
     private func pass(_ urls: [URL]?) {
-        guard let store else { return }
+        guard let store, !isStopped else { return }
         let engine: RuleEngine
         do {
             engine = try rules.engine(for: store)
@@ -383,7 +405,9 @@ private final class LiveWorker: @unchecked Sendable {
         currentNotifier()?.check()
     }
 
+    /// Nothing once the guard is switched off, even when a scan was still running.
     private func report(_ fresh: [Event]) {
+        guard !isStopped else { return }
         for event in fresh.suffix(3) {
             Self.notify(event)
         }

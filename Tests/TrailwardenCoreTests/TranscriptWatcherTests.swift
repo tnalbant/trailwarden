@@ -45,4 +45,16 @@ final class TranscriptWatcherTests: XCTestCase {
         try Data("{}\n".utf8).write(to: later.appendingPathComponent("new.jsonl"))
         wait(for: [isRead], timeout: 20)
     }
+
+    /// The look for new folders runs on a timer and may come right after `stop()`.
+    func testAStoppedWatcherStaysStopped() {
+        let watcher = TranscriptWatcher(
+            directories: [root], latency: 0.1, accepts: { _ in true }, handler: { _ in })
+        XCTAssertTrue(watcher.start())
+        watcher.stop()
+        XCTAssertEqual(watcher.addNewFolders(), [])
+        XCTAssertFalse(watcher.isRunning)
+        XCTAssertTrue(watcher.start(), "until it is started again")
+        watcher.stop()
+    }
 }

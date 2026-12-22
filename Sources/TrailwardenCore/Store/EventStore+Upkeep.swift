@@ -49,9 +49,11 @@ public extension EventStore {
         return report
     }
 
-    /// Whether `upkeep` would go through the whole history.
+    /// Whether `upkeep` would go through the whole history; never for an index
+    /// that holds none yet.
     func isUpkeepDue() throws -> Bool {
-        try metaValue(Self.maskingKey) != Redactor.fingerprint || rulesAreDue()
+        guard try metaValue(Self.maskingKey) != Redactor.fingerprint || rulesAreDue() else { return false }
+        return try database.prepare("SELECT 1 FROM events LIMIT 1").step()
     }
 
     private func rulesAreDue() throws -> Bool {

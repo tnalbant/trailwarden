@@ -249,6 +249,7 @@ final class SchemaTwelveTests: XCTestCase {
 
     func testUpkeepJudgesTheHistoryOnceAndAfterAnInterruptedRuleChange() throws {
         let store = try EventStore(url: url)
+        XCTAssertFalse(try store.isUpkeepDue(), "nothing stored, nothing to go through")
         try store.insert(events: [event(command: "rm -rf ~/Documents")])
         let rules = try RuleCatalog.builtIn()
         XCTAssertTrue(try store.isUpkeepDue())
@@ -296,7 +297,11 @@ final class SchemaTwelveTests: XCTestCase {
         let before = try store.freeBytes()
         XCTAssertGreaterThan(before, 1 << 20)
         XCTAssertFalse(try store.compactIfWorthwhile(minimumFreeBytes: 1 << 30), "too little to be worth it")
+        let rowids = try number(store, "SELECT SUM(rowid) FROM events")
         XCTAssertTrue(try store.compactIfWorthwhile(minimumFreeBytes: 1 << 20))
+        // The search index knows a record by its row number alone.
+        XCTAssertEqual(try number(store, "SELECT SUM(rowid) FROM events"), rowids)
+        try run(store, "INSERT INTO events_fts(events_fts, rank) VALUES('integrity-check', 1)")
         XCTAssertLessThan(try store.freeBytes(), before / 10)
         XCTAssertEqual(try store.eventCount(), 500)
         XCTAssertEqual(try store.integrityCheck(), "ok")
