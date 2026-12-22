@@ -1,22 +1,45 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Trailwarden 1.1.0
 
-Your records are there the moment the app opens, and a warning about what Hermes did arrives when it happens, not days later.
+Warnings you can trust, keys that never stay readable, and an index that is quick and stops growing. Your records are there the moment the app opens, and a warning about what an agent did arrives when it happens, not days later.
+
+## New
+
+- **A repository made public (R37, critical).** `gh repo edit --visibility public` and the same through the API.
+- **Sent, deleted, published or paid through a connected tool (R38, warning).** Agents also act through MCP servers: an email sent, a repository deleted, a refund made. These calls run no command, so no rule saw them before.
+- **More shapes of a secret are masked.** Telegram, SendGrid and age keys, more service tokens, Slack and Discord webhooks, passwords given to `curl -u`, `mysql -p` and `sshpass`, and any value named like a secret (`API_TOKEN=…`, `"password": "…"`, `--api-key …`). R27 warns about the new keys as well.
+- **Old records are masked again.** After an update that knows more shapes, every stored record goes through the masks once more, and what they hid is removed from the search index and from the file itself.
+- **An agent installed while Trailwarden runs is watched** within a minute, without a restart.
 
 ## Changed
 
+- **Fewer false alarms.** An agent writing its own memory notes, a search for `.pem`, a signing command and text written into a file no longer raise a critical warning.
+- **Fewer missed dangers.** Other ways to write the same deletion (`rm -rf "$HOME"/*`, `/bin/rm`, `\rm`), a script downloaded and then run, `git -C … push -f`, database resets, emptied cloud storage and reads of `~/.npmrc` or browser cookies are now found.
+- **Much faster.** Checking the rules over 310,000 events takes about 17 seconds instead of 7 minutes, and a first scan of the same history about 3 and a half minutes instead of 14 (measured on an M1). "Expected in this project" answers in about a second.
+- **Watching starts first.** The live guard watches from the first second and reports what agents do during the first scan. The check of the history after an update runs behind it, and the MCP server answers right away.
+- **The index gives space back.** A record that did not change is not written again, and the space of deleted ones is returned to the disk.
+- **A new install starts with a quiet badge.** Findings from before the first launch wait in the inbox behind one question and are not counted as unread.
 - **The panel says when it is still reading.** Until the first read of the index is done, the menu bar panel shows "Reading your records…" instead of "No data yet — hit Scan.", in all six languages.
+- **Rules: 38.** 31 single-command rules in `rules.json` and 7 checks on sequences, files and sessions.
 
 ## Fixed
 
+- **Today counts the whole day.** The panel counted the critical findings, warnings and messages of the newest 500 events only.
+- **Claude costs.** Cache writes kept for an hour cost more than five-minute ones and are now counted apart; Claude Code's files are read once more for this. Claude Opus 5.6 and 5, Sonnet 5.6 and 5, Fable 5, Haiku 4.5 and the 4.x models have a price.
+- **An output is called an output.** What a command printed was listed as something the agent ran.
+- **Turkish capitals and wording.** Headings read METİN and not METIN, and the app addresses the reader one way.
+- **The chart of findings adds up to the boxes above it.** Both count each event once.
 - **The panel is filled right after launch.** Two of its numbers, the critical findings waiting for review and the sessions running now, read the whole index before anything was shown: over half a minute each on a 1.2 GB index after a cold start. Both now use an index, and the panel fills in about a second. The scan for new records runs behind it as before. The inbox uses the same faster lookup.
 - **Warnings made of several Hermes events are found live.** An install and the start of the installed app (R35), a secret read before a network command (R31), and many deletes or moves in a row (R32, R33) could be missed when Hermes wrote the steps at different moments, and turned up only when the rules were next run over the whole history.
 - **An old event no longer notifies as if it had just happened.** A finding that a rule check adds to an event from the past waits in the inbox without a notification, in the app and in `trailwarden watch`.
+- **The update link leads only to GitHub**, and the price file is readable by your account only.
 
 ## Before publishing, check on a Mac
 
 - **Launch with the live guard on.** Quit and reopen the app on a large index: the panel shows today's records within a few seconds while the catch-up scan runs.
-- **Rules tab.** Opening it after a launch sends no notification about old events.
+- **The first launch after the update.** Within about two minutes the index file is smaller, no notification about old events arrives, and a search for a key that used to be readable finds nothing.
+- **Rules tab.** Opening it after a launch shows the counts at once and sends no notification.
+- **Expected in this project.** The finding leaves the inbox within a second or two, and stays away after a restart.
 
 # Trailwarden 1.0.0
 

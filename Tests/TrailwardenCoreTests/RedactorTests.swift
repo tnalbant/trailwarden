@@ -96,6 +96,42 @@ final class RedactorTests: XCTestCase {
         }
     }
 
+    /// A shape is looked for before its expression runs: it may let too much
+    /// through, never hold a match back.
+    func testTheShapeCheckNeverHidesAMatch() {
+        let value = String(repeating: "a1B2", count: 5)
+        let names = SecretShape.names + SecretShape.names.map { $0.uppercased() } + ["Api_Key", "myToken"]
+        let signs = ["=", ":", " = ", "\": ", "\\\": ", "' => ", "\t:\n", "\u{00A0}=\u{2003}"]
+        var texts = names.flatMap { name in signs.map { "x \(name)\($0)\"\(value)\" y" } }
+        texts += names.map { "\($0)=\(value)" }
+        texts += [63, 64, 65, 200].flatMap { count in
+            ["", "=", "é", "/"].map { $0 + String(repeating: "aB3/", count: count).prefix(count) + "==" }
+        }
+        texts += [7, 8, 10, 11].flatMap { count in
+            [34, 35, 36].map { "bot" + String(repeating: "7", count: count) + ":"
+                + String(repeating: "A", count: $0) + "/send"
+            }
+        }
+        var matched: [SecretShape: Int] = [:]
+        for rule in Redactor.baseRules {
+            guard let shape = rule.shape else { continue }
+            for text in texts
+                where rule.regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+            {
+                matched[shape, default: 0] += 1
+                XCTAssertTrue(shape.mayBe(in: text), "\(shape) hides \(text)")
+            }
+        }
+        XCTAssertEqual(matched.count, 3, "every shape is tried on a text that holds it")
+    }
+
+    func testTheShapeCheckPassesOverOrdinaryRecords() {
+        let record = #"{"type":"token_count","info":{"total_token_usage":{"input_tokens":1200},"at":"10:15:00"}}"#
+        for shape in [SecretShape.longRun, .botToken, .namedValue] {
+            XCTAssertFalse(shape.mayBe(in: record), "\(shape)")
+        }
+    }
+
     func testAPrivateKeyCutBeforeItsFooterIsStillMasked() {
         // Previews are capped at 500 characters, so `cat ~/.ssh/id_rsa` keeps the
         // header and the first lines of the key, never the footer.

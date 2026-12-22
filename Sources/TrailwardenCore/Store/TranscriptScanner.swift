@@ -168,7 +168,8 @@ public struct TranscriptScanner {
     }
 
     /// Files in their order, as many at a time as fit in memory at once: a parsed
-    /// transcript takes many times its size on disk.
+    /// transcript takes many times its size on disk, and Codex packs the older
+    /// ones to a third or so.
     private static func batches(
         of files: [(url: URL, root: ScanRoot, size: Int64)]) -> [[(url: URL, root: ScanRoot, size: Int64)]]
     {
@@ -176,12 +177,13 @@ public struct TranscriptScanner {
         var result: [[(url: URL, root: ScanRoot, size: Int64)]] = []
         var bytes: Int64 = 0
         for file in files {
-            if let last = result.last, last.count < mostFiles, bytes + file.size <= mostBytes {
+            let size = file.url.pathExtension == "zst" ? file.size * 3 : file.size
+            if let last = result.last, last.count < mostFiles, bytes + size <= mostBytes {
                 result[result.count - 1].append(file)
-                bytes += file.size
+                bytes += size
             } else {
                 result.append([file])
-                bytes = file.size
+                bytes = size
             }
         }
         return result

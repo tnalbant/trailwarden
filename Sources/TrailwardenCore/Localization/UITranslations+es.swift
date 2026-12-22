@@ -469,7 +469,7 @@ extension UITranslations {
         .usageSummaryAll: "Todo el tiempo · %@ tokens · %@",
         .reportShareTitleAll: "Mis agentes de código, todo el tiempo",
         .mutedRulesHint: "Comandos que marcaste como esperados para un proyecto, con el botón «Esperado en este proyecto» de la Bandeja o con «Permitir…». No volverás a recibir avisos sobre ellos allí.",
-        .reapplyingHint: "Ocurre una vez tras cambiar las reglas y puede tardar unos minutos.",
+        .reapplyingHint: "Ocurre una vez cuando cambia una regla y puede tardar alrededor de medio minuto.",
         .ruleLastChecked: "Última comprobación: %@ · %@",
         .ruleCheckMore: "Más",
         .mutedSince: "añadido: %@",

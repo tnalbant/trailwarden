@@ -36,6 +36,8 @@ lets you export a redacted record.
 - **Secrets in exports.** Known token shapes are masked before storage and
   again on export; the raw line is masked too. A test asserts every documented
   pattern is caught, and an export test asserts a token never reaches the file.
+  An update that knows more shapes masks the stored records once more and
+  rewrites the index file, so the old text does not stay in its free space.
 - **Accidental disclosure in a shared file.** Home paths become `~`, exports
   are 0600, and the JSON contract carries no raw transcript line.
 - **Losing the record when an agent cleans up.** Off by default, the archive

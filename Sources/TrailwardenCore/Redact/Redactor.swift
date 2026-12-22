@@ -68,6 +68,9 @@ public struct Redactor: Sendable {
             if !rule.hints.isEmpty, !rule.hints.contains(where: { found.contains($0) }) {
                 continue
             }
+            if let shape = rule.shape, !shape.mayBe(in: result) {
+                continue
+            }
             let range = NSRange(result.startIndex..., in: result)
             if let keep = rule.keep {
                 // Replace from the end so earlier ranges stay valid.

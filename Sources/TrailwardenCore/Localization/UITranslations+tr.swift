@@ -469,7 +469,7 @@ extension UITranslations {
         .usageSummaryAll: "Tüm zamanlar · %@ token · %@",
         .reportShareTitleAll: "Kodlama ajanlarım, tüm zamanlar",
         .mutedRulesHint: "Bir proje için ‘beklenen’ dediğin komutlar (Gelen kutusundaki ‘Bu projede beklenen’ düğmesi ya da ‘İzin ver…’ penceresiyle). O projede bunlar için bir daha uyarı almazsın.",
-        .reapplyingHint: "Kurallar değişince bir kez olur, birkaç dakika sürebilir.",
+        .reapplyingHint: "Bir kural değişince bir kez olur, yarım dakika kadar sürebilir.",
         .ruleLastChecked: "Son kontrol: %@ · %@",
         .ruleCheckMore: "Daha fazla",
         .mutedSince: "eklendi: %@",

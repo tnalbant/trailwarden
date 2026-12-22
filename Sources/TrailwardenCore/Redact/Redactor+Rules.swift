@@ -13,6 +13,8 @@ extension Redactor {
         /// Words of which a match holds at least one, as indexes into `hintWords`.
         /// A text without any cannot match, so the expression is skipped.
         let hints: [Int]
+        /// What else a text must hold, for expressions no word gives away.
+        var shape: SecretShape?
         /// With `keep`: the group that holds the secret; `template` replaces it alone.
         var valueGroup = 0
         /// Matches this returns `true` for are left alone.
@@ -25,11 +27,8 @@ extension Redactor {
         "aiza",
         "xox", "k_live_", "k_test_", "npm_", "hf_", "eyj", "bearer", "basic", "://", "sg.",
         "age-secret-key-1",
-        "hooks.slack.com/", "/api/webhooks/", "curl", "mysql", "mariadb", "sshpass", "token", "secret",
-        "passw",
-        "passphrase", "api_key", "api-key", "apikey", "access_key", "access-key", "accesskey", "private_key",
-        "private-key", "privatekey", "credential"
-    ] + serviceTokenPrefixes.map { $0.lowercased() }
+        "hooks.slack.com/", "/api/webhooks/", "curl", "mysql", "mariadb", "sshpass"
+    ] + SecretShape.names + serviceTokenPrefixes.map { $0.lowercased() }
 
     /// Tokens told by their first letters alone.
     private static let serviceTokenPrefixes = [
@@ -44,19 +43,31 @@ extension Redactor {
         _ pattern: String,
         _ template: String,
         hints: [String] = [],
+        shape: SecretShape? = nil,
         valueGroup: Int = 0,
         keep: (@Sendable (Substring) -> Bool)? = nil) -> Rule?
     {
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         let indexes = hints.compactMap { hintWords.firstIndex(of: $0.lowercased()) }
         assert(indexes.count == hints.count, "a hint of \(template) is not in hintWords")
-        return Rule(regex: regex, template: template, hints: indexes, valueGroup: valueGroup, keep: keep)
+        return Rule(
+            regex: regex,
+            template: template,
+            hints: indexes,
+            shape: shape,
+            valueGroup: valueGroup,
+            keep: keep)
     }
 
     /// Shared by both levels.
     static let baseRules: [Rule] = (knownShapes + byPlace + byName + [
         // Long base64-ish blobs: certificates, encoded credentials, dumps.
-        compile("\\b([A-Za-z0-9+/]{64,}={0,2})", "[redacted:blob]", valueGroup: 1, keep: isPathLike)
+        compile(
+            "\\b([A-Za-z0-9+/]{64,}={0,2})",
+            "[redacted:blob]",
+            shape: .longRun,
+            valueGroup: 1,
+            keep: isPathLike)
     ]).compactMap(\.self)
 
     /// Differs whenever a shape or its mask does; an index remembers the one its
@@ -94,7 +105,8 @@ extension Redactor {
         // `<bot id>:<35 letters>`, also right after `bot` in an address.
         compile(
             "(?<![0-9])[0-9]{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])",
-            "[redacted:telegram-token]"),
+            "[redacted:telegram-token]",
+            shape: .botToken),
         compile("\\bSG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{16,}", "[redacted:sendgrid-key]", hints: ["sg."]),
         compile(
             "\\b(?:\(serviceTokenPrefixes.map(NSRegularExpression.escapedPattern).joined(separator: "|")))"
@@ -144,10 +156,6 @@ extension Redactor {
             hints: ["sshpass"])
     ]
 
-    private static let nameHints = [
-        "token", "secret", "passw", "passphrase", "api_key", "api-key", "apikey", "access_key", "access-key",
-        "accesskey", "private_key", "private-key", "privatekey", "credential"
-    ]
     /// The end of a name that says its value is a secret: `API_TOKEN` is one,
     /// `TOKEN_COUNT` and `PASSWORD_FILE` are not.
     private static let secretName =
@@ -160,28 +168,31 @@ extension Redactor {
             "(?<![A-Za-z0-9])[A-Z0-9_]*(?:TOKEN|SECRET|PASSWD|PASSWORD|PASSPHRASE|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY"
                 + "|CREDENTIALS?)=\\\\?[\"']?([^\\s\"'`;&|)\\\\$(<{\\[%*][^\\s\"'`;&|)\\\\]{5,})",
             "[redacted:secret]",
-            hints: nameHints,
+            hints: SecretShape.names,
+            shape: .namedValue,
             valueGroup: 1,
             keep: isPlainValue),
         // "name": "value" and name = "value": a value that is more than words.
         compile(
             "(?i)\(secretName)\\\\*[\"']?\\s*(?:[:=]|=>)\\s*\\\\*[\"']([^\\s\"'`\\\\$(<{\\[%*][^\\s\"'`\\\\]{7,})\\\\*[\"']",
             "[redacted:secret]",
-            hints: nameHints,
+            hints: SecretShape.names,
+            shape: .namedValue,
             valueGroup: 1,
             keep: { isPlainValue($0) || isWords($0) }),
         // name: value without quotes: long, with letters and digits.
         compile(
             "(?i)\(secretName)\\\\*[\"']?\\s*[:=]\\s*([A-Za-z0-9_+/=~-]{16,})(?=[\\s,;&)}\\]\\\\]|$)",
             "[redacted:secret]",
-            hints: nameHints,
+            hints: SecretShape.names,
+            shape: .namedValue,
             valueGroup: 1,
             keep: { isPlainValue($0) || !hasLettersAndDigits($0) || isPathLike($0) }),
         // --password value, --api-key=value.
         compile(
             "(?i)(?<!\\S)--?[a-z-]*\(secretName)[=\\s]\\s*\\\\?[\"']?([^\\s\"'`;&|)\\\\$(<{\\[%*-][^\\s\"'`;&|)\\\\]{5,})",
             "[redacted:secret]",
-            hints: nameHints,
+            hints: SecretShape.names,
             valueGroup: 1,
             keep: { isPlainValue($0) || isWords($0) })
     ]

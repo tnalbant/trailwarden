@@ -469,7 +469,7 @@ extension UITranslations {
         .usageSummaryAll: "Gesamte Zeit · %@ Tokens · %@",
         .reportShareTitleAll: "Meine Coding-Agenten, die ganze Zeit",
         .mutedRulesHint: "Befehle, die du für ein Projekt als erwartet markiert hast, mit der Schaltfläche „In diesem Projekt erwartet“ im Eingang oder über „Erlauben…“. Dort wirst du dazu nicht noch einmal gewarnt.",
-        .reapplyingHint: "Das passiert einmal nach einer Regeländerung und kann einige Minuten dauern.",
+        .reapplyingHint: "Das geschieht einmal nach einer Regeländerung und kann etwa eine halbe Minute dauern.",
         .ruleLastChecked: "Zuletzt geprüft: %@ · %@",
         .ruleCheckMore: "Mehr",
         .mutedSince: "hinzugefügt: %@",

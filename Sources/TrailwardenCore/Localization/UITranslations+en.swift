@@ -466,7 +466,7 @@ public extension UITranslations {
         .usageSummaryAll: "All time · %@ tokens · %@",
         .reportShareTitleAll: "My coding agents, all time",
         .mutedRulesHint: "Commands you marked as expected for a project, with the Inbox button ‘Expected in this project’ or the ‘Allow…’ sheet. You won't be warned about them there again.",
-        .reapplyingHint: "This happens once after the rules change and can take a few minutes.",
+        .reapplyingHint: "This happens once after a rule changes and can take about half a minute.",
         .ruleLastChecked: "Last checked: %@ · %@",
         .ruleCheckMore: "More",
         .mutedSince: "added %@",

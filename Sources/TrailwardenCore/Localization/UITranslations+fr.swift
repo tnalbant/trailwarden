@@ -469,7 +469,7 @@ extension UITranslations {
         .usageSummaryAll: "Depuis toujours · %@ tokens · %@",
         .reportShareTitleAll: "Mes agents de code, depuis toujours",
         .mutedRulesHint: "Commandes que vous avez marquées comme attendues pour un projet, avec le bouton « Attendu dans ce projet » de la Boîte de réception ou avec « Autoriser… ». Vous ne serez plus averti à leur sujet dans ce projet.",
-        .reapplyingHint: "Cela se produit une fois après un changement de règles et peut prendre quelques minutes.",
+        .reapplyingHint: "Cela se produit une fois après un changement de règle et peut prendre environ une demi-minute.",
         .ruleLastChecked: "Dernière vérification : %@ · %@",
         .ruleCheckMore: "Plus",
         .mutedSince: "ajouté : %@",
