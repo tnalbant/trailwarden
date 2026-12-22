@@ -31,204 +31,8 @@ public struct CodexParser: AgentParser {
         file.pathExtension == "zst" ? file.deletingPathExtension().path : file.path
     }
 
-    // A switch over the transcript's event types: every case is one shape the
-    // agent writes, and counting them as branches says nothing useful.
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
     public func parse(file: URL) throws -> ParseResult {
-        var events: [Event] = []
-        var skippedLines = 0
-        var sessionId = Self.sessionID(from: file)
-        var cwd: String?
-        var gitBranch: String?
-        var lastTimestamp: Date?
-        var toolNamesByCallId: [String: String] = [:]
-        var indexInLine = 0
-        var tokens = TokenTracker()
-        var collector = TitleCollector()
-        var quota: [QuotaSample] = []
-        var modes: [SessionModeSample] = []
-
-        let source = Self.logicalPath(of: file)
-        let fallbackTimestamp = Self.modificationDate(of: file) ?? Date(timeIntervalSince1970: 0)
-        let formatter = Self.fractionalFormatter()
-
-        try JSONLReader.forEachLine(at: file) { lineNumber, rawLine in
-            indexInLine = 0
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty else { return }
-
-            guard
-                let data = line.data(using: .utf8),
-                let json = try? JSONSerialization.jsonObject(with: data),
-                let object = json as? [String: Any],
-                let type = object["type"] as? String
-            else {
-                skippedLines += 1
-                return
-            }
-
-            if let timestamp = Self.date(from: object["timestamp"], formatter: formatter) {
-                lastTimestamp = timestamp
-            }
-
-            guard Self.knownTypes.contains(type) else {
-                skippedLines += 1
-                return
-            }
-
-            let payload = object["payload"] as? [String: Any] ?? [:]
-            let payloadType = payload["type"] as? String
-            if let value = payload["cwd"] as? String {
-                cwd = value
-            }
-            if let branch = Self.gitBranch(from: payload["git"]) {
-                gitBranch = branch
-            }
-
-            let timestamp = lastTimestamp ?? fallbackTimestamp
-
-            func add(
-                _ kind: EventKind,
-                tool: String? = nil,
-                command: String? = nil,
-                paths: [String] = [],
-                preview: String? = nil,
-                usage: TokenCount? = nil,
-                role: MessageRole? = nil,
-                diff: String? = nil)
-            {
-                indexInLine += 1
-                events.append(
-                    Event(
-                        id: Event.makeID(
-                            agent: agent,
-                            sessionId: sessionId,
-                            source: source,
-                            line: lineNumber,
-                            index: indexInLine),
-                        ts: timestamp,
-                        agent: agent,
-                        sessionId: sessionId,
-                        kind: kind,
-                        cwd: cwd,
-                        gitBranch: gitBranch,
-                        tool: tool,
-                        command: command,
-                        paths: paths,
-                        preview: preview.map(Self.cap),
-                        risk: [],
-                        rawJSON: line,
-                        usage: usage,
-                        role: role,
-                        diff: diff))
-            }
-
-            switch type {
-            case "session_meta":
-                if sessionId.isEmpty,
-                   let id = payload["id"] as? String ?? payload["session_id"] as? String
-                {
-                    sessionId = id
-                }
-                add(.sessionStart, preview: "session start")
-
-            case "response_item":
-                switch payloadType {
-                case "message":
-                    // "developer" messages are the agent's standing instructions,
-                    // not part of the session's story.
-                    let role = payload["role"] as? String ?? "assistant"
-                    if role != "developer", let text = Self.text(from: payload["content"]) {
-                        if role == "user" {
-                            collector.firstMessage(text, session: sessionId)
-                        }
-                        // A missing role is an assistant message; "system", "tool"
-                        // and the like are neither side of the conversation, and
-                        // neither is the environment or AGENTS.md text Codex
-                        // sends as a user message.
-                        let messageRole: MessageRole? = switch role {
-                        case "user": SessionTitle.isHarnessText(text) ? nil : .user
-                        case "assistant": .assistant
-                        default: nil
-                        }
-                        add(.message, preview: text, role: messageRole)
-                    }
-
-                case "reasoning":
-                    if let text = Self.text(from: payload["summary"]) {
-                        add(.reasoning, preview: text)
-                    }
-
-                case "custom_tool_call":
-                    let name = payload["name"] as? String
-                    if let callId = payload["call_id"] as? String, let name {
-                        toolNamesByCallId[callId] = name
-                    }
-                    let input = Self.codeModeInput(payload["input"]) ?? Self.toolInput(payload["input"])
-                    add(
-                        .toolCall,
-                        tool: input.tool ?? name,
-                        command: input.command,
-                        paths: input.paths,
-                        preview: input.preview,
-                        diff: Self.patchDiff(input.command))
-
-                case "custom_tool_call_output", "function_call_output":
-                    let callId = payload["call_id"] as? String
-                    add(
-                        .toolResult,
-                        tool: callId.flatMap { toolNamesByCallId[$0] },
-                        preview: Self.text(from: payload["output"]))
-
-                case "function_call":
-                    let name = payload["name"] as? String
-                    if let callId = payload["call_id"] as? String, let name {
-                        toolNamesByCallId[callId] = name
-                    }
-                    let input = Self.toolInput(Self.arguments(payload["arguments"]))
-                    add(
-                        .toolCall,
-                        tool: name,
-                        command: input.command,
-                        paths: input.paths,
-                        preview: input.preview,
-                        diff: Self.patchDiff(input.command))
-
-                default:
-                    break
-                }
-
-            case "turn_context", "event_msg", "token_usage_record":
-                if type == "turn_context", let mode = Self.sessionMode(payload) {
-                    modes.append(SessionModeSample(sessionID: sessionId, mode: mode))
-                }
-                if type == "event_msg", payloadType == "token_count" {
-                    quota += CodexRateLimits.samples(payload: payload, ts: timestamp, sessionID: sessionId)
-                }
-                if let count = tokens.handle(type, payload) {
-                    add(.tokenUsage, preview: count.preview, usage: count)
-                    if type == "token_usage_record", let id = events.last?.id {
-                        tokens.recordIDs.insert(id)
-                    }
-                }
-
-            default:
-                // world_state / compacted carry no event of their own.
-                break
-            }
-        }
-
-        // A rollout that has running totals also has per-response records for
-        // the same calls; counting both would double the session.
-        if tokens.sawRunningTotal, !tokens.recordIDs.isEmpty {
-            events.removeAll { tokens.recordIDs.contains($0.id) }
-        }
-        return ParseResult(
-            events: events,
-            skippedLines: skippedLines,
-            titles: collector.titles,
-            quota: quota,
-            modes: modes)
+        try parseLines(of: file)
     }
 
     /// The mode a `turn_context` names. Codex 0.60 writes `approval_policy` and
@@ -454,5 +258,237 @@ public struct CodexParser: AgentParser {
             }
         }
         return nil
+    }
+}
+
+extension CodexParser: LineParser {
+    func reading(of file: URL) -> Reading {
+        Reading(
+            sessionId: Self.sessionID(from: file),
+            source: Self.logicalPath(of: file),
+            fallbackTimestamp: Self.modificationDate(of: file) ?? Date(timeIntervalSince1970: 0))
+    }
+
+    struct Reading: TranscriptReading {
+        let agent: Agent = .codex
+        let source: String
+        let fallbackTimestamp: Date
+        /// Safe on any thread by its documentation, which its type does not say.
+        private nonisolated(unsafe) let formatter = CodexParser.fractionalFormatter()
+
+        // What the lines so far said that a later line builds on.
+        private var sessionId: String
+        private var cwd: String?
+        private var gitBranch: String?
+        private var lastTimestamp: Date?
+        private var toolNamesByCallId: [String: String] = [:]
+        private var tokens = TokenTracker()
+        private var collector = TitleCollector()
+
+        // What the lines since the last `take()` gave.
+        private var events: [Event] = []
+        private var skippedLines = 0
+        private var quota: [QuotaSample] = []
+        private var modes: [SessionModeSample] = []
+
+        init(sessionId: String, source: String, fallbackTimestamp: Date) {
+            self.sessionId = sessionId
+            self.source = source
+            self.fallbackTimestamp = fallbackTimestamp
+        }
+
+        // A switch over the transcript's event types: every case is one shape the
+        // agent writes, and counting them as branches says nothing useful.
+        // swiftlint:disable:next cyclomatic_complexity function_body_length
+        mutating func read(_ rawLine: String, number: Int) {
+            var indexInLine = 0
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { return }
+
+            guard
+                let data = line.data(using: .utf8),
+                let json = try? JSONSerialization.jsonObject(with: data),
+                let object = json as? [String: Any],
+                let type = object["type"] as? String
+            else {
+                skippedLines += 1
+                return
+            }
+
+            if let timestamp = CodexParser.date(from: object["timestamp"], formatter: formatter) {
+                lastTimestamp = timestamp
+            }
+
+            guard CodexParser.knownTypes.contains(type) else {
+                skippedLines += 1
+                return
+            }
+
+            let payload = object["payload"] as? [String: Any] ?? [:]
+            let payloadType = payload["type"] as? String
+            if let value = payload["cwd"] as? String {
+                cwd = value
+            }
+            if let branch = CodexParser.gitBranch(from: payload["git"]) {
+                gitBranch = branch
+            }
+
+            let timestamp = lastTimestamp ?? fallbackTimestamp
+
+            func add(
+                _ kind: EventKind,
+                tool: String? = nil,
+                command: String? = nil,
+                paths: [String] = [],
+                preview: String? = nil,
+                usage: TokenCount? = nil,
+                role: MessageRole? = nil,
+                diff: String? = nil)
+            {
+                indexInLine += 1
+                events.append(
+                    Event(
+                        id: Event.makeID(
+                            agent: agent,
+                            sessionId: sessionId,
+                            source: source,
+                            line: number,
+                            index: indexInLine),
+                        ts: timestamp,
+                        agent: agent,
+                        sessionId: sessionId,
+                        kind: kind,
+                        cwd: cwd,
+                        gitBranch: gitBranch,
+                        tool: tool,
+                        command: command,
+                        paths: paths,
+                        preview: preview.map(CodexParser.cap),
+                        risk: [],
+                        rawJSON: line,
+                        usage: usage,
+                        role: role,
+                        diff: diff))
+            }
+
+            switch type {
+            case "session_meta":
+                if sessionId.isEmpty,
+                   let id = payload["id"] as? String ?? payload["session_id"] as? String
+                {
+                    sessionId = id
+                }
+                add(.sessionStart, preview: "session start")
+
+            case "response_item":
+                switch payloadType {
+                case "message":
+                    // "developer" messages are the agent's standing instructions,
+                    // not part of the session's story.
+                    let role = payload["role"] as? String ?? "assistant"
+                    if role != "developer", let text = CodexParser.text(from: payload["content"]) {
+                        if role == "user" {
+                            collector.firstMessage(text, session: sessionId)
+                        }
+                        // A missing role is an assistant message; "system", "tool"
+                        // and the like are neither side of the conversation, and
+                        // neither is the environment or AGENTS.md text Codex
+                        // sends as a user message.
+                        let messageRole: MessageRole? = switch role {
+                        case "user": SessionTitle.isHarnessText(text) ? nil : .user
+                        case "assistant": .assistant
+                        default: nil
+                        }
+                        add(.message, preview: text, role: messageRole)
+                    }
+
+                case "reasoning":
+                    if let text = CodexParser.text(from: payload["summary"]) {
+                        add(.reasoning, preview: text)
+                    }
+
+                case "custom_tool_call":
+                    let name = payload["name"] as? String
+                    if let callId = payload["call_id"] as? String, let name {
+                        toolNamesByCallId[callId] = name
+                    }
+                    let input = CodexParser.codeModeInput(payload["input"]) ?? CodexParser
+                        .toolInput(payload["input"])
+                    add(
+                        .toolCall,
+                        tool: input.tool ?? name,
+                        command: input.command,
+                        paths: input.paths,
+                        preview: input.preview,
+                        diff: CodexParser.patchDiff(input.command))
+
+                case "custom_tool_call_output", "function_call_output":
+                    let callId = payload["call_id"] as? String
+                    add(
+                        .toolResult,
+                        tool: callId.flatMap { toolNamesByCallId[$0] },
+                        preview: CodexParser.text(from: payload["output"]))
+
+                case "function_call":
+                    let name = payload["name"] as? String
+                    if let callId = payload["call_id"] as? String, let name {
+                        toolNamesByCallId[callId] = name
+                    }
+                    let input = CodexParser.toolInput(CodexParser.arguments(payload["arguments"]))
+                    add(
+                        .toolCall,
+                        tool: name,
+                        command: input.command,
+                        paths: input.paths,
+                        preview: input.preview,
+                        diff: CodexParser.patchDiff(input.command))
+
+                default:
+                    break
+                }
+
+            case "turn_context", "event_msg", "token_usage_record":
+                if type == "turn_context", let mode = CodexParser.sessionMode(payload) {
+                    modes.append(SessionModeSample(sessionID: sessionId, mode: mode))
+                }
+                if type == "event_msg", payloadType == "token_count" {
+                    quota += CodexRateLimits.samples(payload: payload, ts: timestamp, sessionID: sessionId)
+                }
+                if let count = tokens.handle(type, payload) {
+                    add(.tokenUsage, preview: count.preview, usage: count)
+                    if type == "token_usage_record", let id = events.last?.id {
+                        tokens.recordIDs.insert(id)
+                    }
+                }
+
+            default:
+                // world_state / compacted carry no event of their own.
+                break
+            }
+        }
+
+        mutating func take() -> ParseResult {
+            // A rollout that has running totals also has per-response records for
+            // the same calls; counting both would double the session.
+            var superseded: [String] = []
+            if tokens.sawRunningTotal, !tokens.recordIDs.isEmpty {
+                let records = tokens.recordIDs
+                events.removeAll { records.contains($0.id) }
+                superseded = records.sorted()
+                tokens.recordIDs = []
+            }
+            let result = ParseResult(
+                events: events,
+                skippedLines: skippedLines,
+                titles: collector.titles,
+                quota: quota,
+                modes: modes,
+                superseded: superseded)
+            events = []
+            skippedLines = 0
+            quota = []
+            modes = []
+            return result
+        }
     }
 }

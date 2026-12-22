@@ -42,6 +42,11 @@ public struct ParseResult: Sendable, Equatable {
     /// Records the source says hold tool calls that the parser could not read:
     /// a format it does not know yet. Empty when everything was read.
     public let gaps: [CoverageGap]
+    /// Ids an earlier read of the same file may have stored and these events
+    /// replace: the token count of a response that has gone on since.
+    public let superseded: [String]
+    /// Tool calls, by event id, whose result is not in the file yet.
+    public let unanswered: Set<String>
 
     public init(
         events: [Event],
@@ -49,7 +54,9 @@ public struct ParseResult: Sendable, Equatable {
         titles: [String: SessionTitle] = [:],
         quota: [QuotaSample] = [],
         modes: [SessionModeSample] = [],
-        gaps: [CoverageGap] = [])
+        gaps: [CoverageGap] = [],
+        superseded: [String] = [],
+        unanswered: Set<String> = [])
     {
         self.events = events
         self.skippedLines = skippedLines
@@ -57,6 +64,15 @@ public struct ParseResult: Sendable, Equatable {
         self.quota = quota
         self.modes = modes
         self.gaps = gaps
+        self.superseded = superseded
+        self.unanswered = unanswered
+    }
+
+    /// Events as a parser makes them hold unmasked text; the rest does not.
+    var withoutEvents: ParseResult {
+        ParseResult(
+            events: [], skippedLines: skippedLines, titles: titles, quota: quota, modes: modes,
+            gaps: gaps, superseded: superseded, unanswered: unanswered)
     }
 }
 

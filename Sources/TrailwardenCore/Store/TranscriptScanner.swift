@@ -100,19 +100,24 @@ public struct TranscriptScanner {
     private let rules: RuleEngine?
     private let archive: TranscriptArchive?
     private let protection: ProtectionJudge?
+    private let bookmarks: TranscriptBookmarks?
 
+    /// `bookmarks` is for a watcher that comes back to the same transcripts: with
+    /// it a pass reads what a file has gained since the last one.
     public init(
         store: EventStore,
         redactor: Redactor = Redactor(),
         rules: RuleEngine? = nil,
         archive: TranscriptArchive? = nil,
-        protection: ProtectionJudge? = nil)
+        protection: ProtectionJudge? = nil,
+        bookmarks: TranscriptBookmarks? = nil)
     {
         self.store = store
         self.redactor = redactor
         self.rules = rules
         self.archive = archive
         self.protection = protection
+        self.bookmarks = bookmarks
     }
 
     public func scan(
@@ -145,6 +150,10 @@ public struct TranscriptScanner {
             for (file, ready) in zip(batch, prepared) {
                 if let ready {
                     autoreleasepool { save(ready, into: &report) }
+                    // A first scan reads thousands of files, and few of them go on.
+                    if Date().timeIntervalSince1970 - ready.file.mtime > Self.recentlyWritten {
+                        _ = bookmarks?.take(file.url.path)
+                    }
                 }
                 state.filesDone += 1
                 state.bytesDone += file.size
@@ -237,9 +246,10 @@ public struct TranscriptScanner {
         }
     }
 
-    /// Re-reads only the files that changed, for the live watcher: no folder walk,
-    /// so a pass costs one parse per file the agent just wrote. A path outside
-    /// every root is ignored; a database path re-reads that database.
+    /// Reads only the files that changed, for the live watcher: no folder walk, so
+    /// a pass costs what the agent just wrote (with `bookmarks`, else one parse of
+    /// each file). A path outside every root is ignored; a database path re-reads
+    /// that database.
     public func scan(
         changed urls: [URL],
         roots: [ScanRoot],
@@ -288,6 +298,8 @@ public struct TranscriptScanner {
         let root: ScanRoot
         let size: Int
         let mtime: Double
+        /// Where an earlier pass stopped in it.
+        let bookmark: TranscriptBookmarks.Bookmark?
     }
 
     /// The same file read, judged and masked, or why it could not be.
@@ -299,8 +311,18 @@ public struct TranscriptScanner {
             /// The parser's result without its events: they hold unmasked text.
             let parsed: ParseResult
             let masked: [Event]
+            /// Where this read stopped; nil for a document that has no lines.
+            var bookmark: TranscriptBookmarks.Bookmark?
+            /// The last line is all there but its newline is not. It was read, and
+            /// will be again, so the bookmark is no place to go on from.
+            var isEndOpen = false
+            /// The last line is only partly written.
+            var isLastLineCut = false
         }
     }
+
+    /// A file that has been quiet for longer gets no bookmark from a full scan.
+    private static let recentlyWritten: TimeInterval = 3600
 
     /// `nil` when the file is unchanged or no longer there.
     private func pending(_ url: URL, root: ScanRoot, report: inout ScanReport) -> PendingFile? {
@@ -311,10 +333,8 @@ public struct TranscriptScanner {
         let size = values?.fileSize ?? 0
         let mtime = values?.contentModificationDate?.timeIntervalSince1970 ?? 0
 
-        if let known = try? store.fileSignature(path: url.path),
-           known.size == size,
-           abs(known.mtime - mtime) < 0.5
-        {
+        let known = try? store.fileSignature(path: url.path)
+        if let known, known.size == size, abs(known.mtime - mtime) < 0.5 {
             report.filesUnchanged += 1
             // Back-fill: a file scanned before the archive was switched on, or
             // whose copy failed last time, gets its copy now.
@@ -323,56 +343,129 @@ public struct TranscriptScanner {
             }
             return nil
         }
-        return PendingFile(url: url, root: root, size: size, mtime: mtime)
+        // A file the index has forgotten is owed a full read.
+        let bookmark = bookmarks?.take(url.path)
+        return PendingFile(
+            url: url, root: root, size: size, mtime: mtime, bookmark: known == nil ? nil : bookmark)
     }
 
     /// The part of a scan that does not touch the index.
     private static func prepare(_ file: PendingFile, rules: RuleEngine?, redactor: Redactor) -> PreparedFile {
         PreparedFile(file: file, content: Result {
+            if let parser = file.root.parser as? any LineParser, !JSONLReader.isCompressed(file.url) {
+                return try readLines(of: file, parser: parser, rules: rules, redactor: redactor)
+            }
             let result = try file.root.parser.parse(file: file.url)
             // Rules run on the raw text, then the store only ever sees the
             // masked copy: a hit carries its message, never the secret.
             let annotated = rules?.annotate(result.events) ?? result.events
             return PreparedFile.Content(
-                parsed: ParseResult(
-                    events: [],
-                    skippedLines: result.skippedLines,
-                    titles: result.titles,
-                    quota: result.quota,
-                    modes: result.modes),
-                masked: redactor.redactForIndex(annotated))
+                parsed: result.withoutEvents, masked: redactor.redactForIndex(annotated))
         })
+    }
+
+    /// The lines after the bookmark, or all of them when there is none that holds.
+    private static func readLines(
+        of file: PendingFile,
+        parser: any LineParser,
+        rules: RuleEngine?,
+        redactor: Redactor) throws -> PreparedFile.Content
+    {
+        let handle = try FileHandle(forReadingFrom: file.url)
+        defer { try? handle.close() }
+        var bookmark = if let known = file.bookmark, known.holds(in: handle, rules: rules?.buildID) {
+            known
+        } else {
+            TranscriptBookmarks.Bookmark(reading: parser.reading(of: file.url), rules: rules?.buildID)
+        }
+        let end = try JSONLReader.forEachCompleteLine(in: handle, from: bookmark.place) { number, line in
+            bookmark.reading.read(line, number: number)
+        }
+        let lastLine = end.unfinished?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let isEndOpen = !lastLine.isEmpty
+            && (try? JSONSerialization.jsonObject(with: Data(lastLine.utf8))) != nil
+        if isEndOpen {
+            bookmark.reading.read(lastLine, number: end.place.lines + 1)
+        }
+        let result = bookmark.reading.take()
+        try bookmark.move(to: end.place, in: handle)
+        // Raw text for the rules, a masked copy for the store: see `prepare`.
+        let annotated = rules?.annotate(result.events, seen: &bookmark.seen) ?? result.events
+        return PreparedFile.Content(
+            parsed: result.withoutEvents,
+            masked: redactor.redactForIndex(annotated),
+            bookmark: bookmark,
+            isEndOpen: isEndOpen,
+            isLastLineCut: !lastLine.isEmpty && !isEndOpen)
     }
 
     private func save(_ prepared: PreparedFile, into report: inout ScanReport) {
         let url = prepared.file.url, agent = prepared.file.root.agent
         do {
             let content = try prepared.content.get()
-            let masked = content.masked
-            // After the rules and the masking: R30 reads the snapshots, not the secrets.
-            let guarded = try protection?.annotate(masked, store: store, rules: rules) ?? masked
-            // Last: a sequence reads the hits the rules and R30 have settled.
-            let events = try rules?.annotateSequences(guarded, store: store) ?? guarded
-            let stored = try store.insert(events: events)
-            try store.setSessionTitles(content.parsed.titles)
-            try store.insertQuota(content.parsed.quota)
-            try store.recordSessionModes(content.parsed.modes)
+            let parsed = content.parsed
+            var bookmark = content.bookmark
+            let judged = try judge(content.masked, unanswered: parsed.unanswered, bookmark: &bookmark)
+            let removed = try store.insert(
+                events: judged.answered + judged.events, superseding: parsed.superseded)
+            try store.setSessionTitles(parsed.titles)
+            try store.insertQuota(parsed.quota)
+            try store.recordSessionModes(parsed.modes)
+
+            // What the file has given in all: a bookmark knows of the reads before.
+            let sessionID = bookmark?.sessionID ?? judged.events.first?.sessionId
+            let events = max(0, (bookmark?.events ?? 0) - removed) + judged.events.count
+            let skipped = (bookmark?.skippedLines ?? 0) + parsed.skippedLines
+            let cut = content.isLastLineCut ? 1 : 0
             // Before the signature is saved: a failed copy is retried next pass.
-            archiveCopy(url, agent: agent, sessionID: events.first?.sessionId, report: &report)
+            archiveCopy(url, agent: agent, sessionID: sessionID, report: &report)
             try store.recordScan(
                 path: url.path,
                 agent: agent,
                 size: prepared.file.size,
                 mtime: prepared.file.mtime,
-                sessionId: events.first?.sessionId,
-                events: stored,
-                skipped: content.parsed.skippedLines)
+                sessionId: sessionID,
+                events: events,
+                skipped: skipped + cut)
             report.filesParsed += 1
-            report.eventsStored += stored
-            report.skippedLines += content.parsed.skippedLines
+            report.eventsStored += judged.events.count
+            report.skippedLines += parsed.skippedLines + cut
+
+            bookmark?.sessionID = sessionID
+            bookmark?.events = events
+            bookmark?.skippedLines = skipped
+            if let bookmark, judged.isFinal, !content.isEndOpen {
+                bookmarks?.keep(bookmark, for: url.path)
+            }
         } catch {
             report.failures.append("\(url.lastPathComponent): \(error)")
         }
+    }
+
+    /// The checks that need the index: R30, then the sequences, which read the
+    /// hits the rules and R30 have settled. `answered` are calls stored by an
+    /// earlier pass whose finding changed now that their result is known.
+    private func judge(
+        _ masked: [Event],
+        unanswered: Set<String>,
+        bookmark: inout TranscriptBookmarks.Bookmark?) throws
+        -> (answered: [Event], events: [Event], isFinal: Bool)
+    {
+        guard !masked.isEmpty else { return ([], [], true) }
+        let open = bookmark?.openCalls ?? []
+        // After the masking: R30 reads the snapshots, not the secrets.
+        let judged = try protection?.judged(open + masked, store: store, rules: rules)
+            ?? (events: open + masked, isFinal: true)
+        let known = judged.events.prefix(open.count)
+        let new = Array(judged.events.dropFirst(open.count))
+        var sequences = bookmark?.sequences ?? [:]
+        let events = try rules?.annotateSequences(new, store: store, progress: &sequences) ?? new
+        bookmark?.sequences = sequences
+        if protection != nil {
+            bookmark?.openCalls = (known + events).filter { unanswered.contains($0.id) }
+        }
+        let answered = zip(open, known).filter { $0.risk != $1.risk }.map(\.1)
+        return (answered, events, judged.isFinal)
     }
 
     private func archiveCopy(_ url: URL, agent: Agent, sessionID: String?, report: inout ScanReport) {

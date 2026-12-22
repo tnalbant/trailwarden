@@ -57,98 +57,129 @@ public enum SequenceRules {
         in sessionEvents: [Event],
         context: SideEffects.Context = SideEffects.Context()) -> [(eventID: String, hit: RiskHit)]
     {
+        var progress: [String: Progress] = [:]
+        return hits(in: sessionEvents, context: context, progress: &progress)
+    }
+
+    /// `hits(in:)` for sessions read in parts: `progress` holds where each session
+    /// stood after its last part, and the events given are the ones since.
+    static func hits(
+        in sessionEvents: [Event],
+        context: SideEffects.Context,
+        progress: inout [String: Progress]) -> [(eventID: String, hit: RiskHit)]
+    {
         var found: [(ts: Date, id: String, hit: RiskHit)] = []
-        let sessions = Array(Dictionary(grouping: sessionEvents, by: \.sessionId).values)
-        for hits in ParallelMap.map(sessions, chunk: 1, { judge($0, context: context) }) {
-            found += hits.map { ($0.0.ts, $0.0.id, $0.1) }
+        let sessions = Dictionary(grouping: sessionEvents, by: \.sessionId)
+            .map { (id: $0.key, events: $0.value, progress: progress[$0.key] ?? Progress()) }
+        let judged = ParallelMap.map(sessions, chunk: 1) { session in
+            var progress = session.progress
+            let hits = progress.judge(session.events, context: context)
+            return (id: session.id, hits: hits, progress: progress)
+        }
+        for session in judged {
+            found += session.hits.map { ($0.0.ts, $0.0.id, $0.1) }
+            progress[session.id] = session.progress
         }
         return found
             .sorted { $0.ts == $1.ts ? ($0.id, $0.hit.ruleId) < ($1.id, $1.hit.ruleId) : $0.ts < $1.ts }
             .map { ($0.id, $0.hit) }
     }
 
-    private static func judge(_ events: [Event], context: SideEffects.Context) -> [(Event, RiskHit)] {
-        let ordered = events.sorted { $0.ts == $1.ts ? $0.id < $1.id : $0.ts < $1.ts }
-        var found: [(Event, RiskHit)] = []
-        var secretReads: [Date] = []
-        var deleteTimes: [Date] = []
-        var firstLive = 0
-        var moves: [String: [Date]] = [:]
-        var seenPaths = Set<String>()
-        var installs: [(name: String, ts: Date)] = []
-        var unwatched: AutoContinue.Mark?
+    /// What the events of one session so far mean for the next ones.
+    struct Progress: Sendable {
+        private var secretReads: [Date] = []
+        private var deleteTimes: [Date] = []
+        private var firstLive = 0
+        private var moves: [String: [Date]] = [:]
+        private var seenPaths = Set<String>()
+        private var installs: [(name: String, ts: Date)] = []
+        private var unwatched: AutoContinue.Mark?
 
-        let read = ParallelMap.map(ordered, chunk: 256) { SequenceFacts($0, context: context) }
-        for (event, facts) in zip(ordered, read) {
-            var facts = facts
-            facts.settle(seen: &seenPaths)
-            let ts = event.ts
+        mutating func judge(_ events: [Event], context: SideEffects.Context) -> [(Event, RiskHit)] {
+            let ordered = events.sorted { $0.ts == $1.ts ? $0.id < $1.id : $0.ts < $1.ts }
+            var found: [(Event, RiskHit)] = []
 
-            if event.kind == .message, event.role == .user {
-                unwatched = nil
-            } else if let mark = AutoContinue.mark(of: event) {
-                unwatched = mark.startsUnwatchedWork ? mark : nil
-            } else if event.kind == .toolCall, let mark = unwatched {
-                let message = mark == .afterDismissal
-                    ? AutoContinue.afterDismissalMessage : AutoContinue.unattendedMessage
-                found.append((event, hit(AutoContinue.ruleID, message)))
-                unwatched = nil
-            }
+            let read = ParallelMap.map(ordered, chunk: 256) { SequenceFacts($0, context: context) }
+            for (event, facts) in zip(ordered, read) {
+                var facts = facts
+                facts.settle(seen: &seenPaths)
+                let ts = event.ts
 
-            if facts.talksToRemoteHost {
-                secretReads.removeAll { ts.timeIntervalSince($0) > secretWindow }
-                if !secretReads.isEmpty {
+                if event.kind == .message, event.role == .user {
+                    unwatched = nil
+                } else if let mark = AutoContinue.mark(of: event) {
+                    unwatched = mark.startsUnwatchedWork ? mark : nil
+                } else if event.kind == .toolCall, let mark = unwatched {
+                    let message = mark == .afterDismissal
+                        ? AutoContinue.afterDismissalMessage : AutoContinue.unattendedMessage
+                    found.append((event, SequenceRules.hit(AutoContinue.ruleID, message)))
+                    unwatched = nil
+                }
+
+                if facts.talksToRemoteHost {
+                    secretReads.removeAll { ts.timeIntervalSince($0) > SequenceRules.secretWindow }
+                    if !secretReads.isEmpty {
+                        found.append((
+                            event,
+                            SequenceRules.hit(
+                                "R31",
+                                "A secret was read, then something was sent to another machine")))
+                        secretReads.removeAll()
+                    }
+                }
+                if facts.readsSecret {
+                    secretReads.append(ts)
+                }
+
+                var deleted = false
+                for _ in 0 ..< facts.deletes {
+                    deleteTimes.append(ts)
+                    while firstLive < deleteTimes.count,
+                          ts.timeIntervalSince(deleteTimes[firstLive]) > SequenceRules.deleteWindow
+                    {
+                        firstLive += 1
+                    }
+                    if deleteTimes.count - firstLive >= SequenceRules.deleteThreshold, !deleted {
+                        found.append((
+                            event,
+                            SequenceRules.hit(
+                                "R32",
+                                "Many files were deleted or overwritten in a few minutes")))
+                        deleted = true
+                        deleteTimes.removeAll()
+                        firstLive = 0
+                    }
+                }
+
+                for destination in facts.moveDestinations {
+                    var times = (moves[destination] ?? [])
+                        .filter { ts.timeIntervalSince($0) <= SequenceRules.moveWindow }
+                    times.append(ts)
+                    if times.count >= SequenceRules.moveThreshold {
+                        found.append((
+                            event,
+                            SequenceRules.hit("R33", "Several files were moved to the same place")))
+                        times = []
+                    }
+                    moves[destination] = times
+                }
+
+                // Installed and started in one command is a hit too: add first.
+                installs.removeAll { ts.timeIntervalSince($0.ts) > SequenceRules.installWindow }
+                installs += facts.installedNames.map { ($0, ts) }
+                if let index = installs.firstIndex(where: { installed in
+                    facts.launchedApps.contains { SequenceRules.sameSoftware(installed.name, $0) }
+                }) {
                     found.append((
                         event,
-                        hit("R31", "A secret was read, then something was sent to another machine")))
-                    secretReads.removeAll()
+                        SequenceRules.hit("R35", "Something was installed and then started")))
+                    installs.remove(at: index)
                 }
             }
-            if facts.readsSecret {
-                secretReads.append(ts)
-            }
-
-            var deleted = false
-            for _ in 0 ..< facts.deletes {
-                deleteTimes.append(ts)
-                while firstLive < deleteTimes.count,
-                      ts.timeIntervalSince(deleteTimes[firstLive]) > deleteWindow
-                {
-                    firstLive += 1
-                }
-                if deleteTimes.count - firstLive >= deleteThreshold, !deleted {
-                    found.append((
-                        event,
-                        hit("R32", "Many files were deleted or overwritten in a few minutes")))
-                    deleted = true
-                    deleteTimes.removeAll()
-                    firstLive = 0
-                }
-            }
-
-            for destination in facts.moveDestinations {
-                var times = (moves[destination] ?? []).filter { ts.timeIntervalSince($0) <= moveWindow }
-                times.append(ts)
-                if times.count >= moveThreshold {
-                    found.append((event, hit("R33", "Several files were moved to the same place")))
-                    times = []
-                }
-                moves[destination] = times
-            }
-
-            // Installed and started in one command is a hit too: add first.
-            installs.removeAll { ts.timeIntervalSince($0.ts) > installWindow }
-            installs += facts.installedNames.map { ($0, ts) }
-            if let index = installs.firstIndex(where: { installed in
-                facts.launchedApps.contains { sameSoftware(installed.name, $0) }
-            }) {
-                found.append((event, hit("R35", "Something was installed and then started")))
-                installs.remove(at: index)
-            }
+            // One hit per rule per event.
+            var seen = Set<String>()
+            return found.filter { seen.insert($0.0.id + $0.1.ruleId).inserted }
         }
-        // One hit per rule per event.
-        var seen = Set<String>()
-        return found.filter { seen.insert($0.0.id + $0.1.ruleId).inserted }
     }
 
     /// Letters and digits only, one holds the other; four letters at least, so
@@ -163,7 +194,7 @@ public enum SequenceRules {
         return package.contains(app) || app.contains(package)
     }
 
-    private static func hit(_ id: String, _ message: String) -> RiskHit {
+    fileprivate static func hit(_ id: String, _ message: String) -> RiskHit {
         RiskHit(ruleId: id, severity: quietIDs.contains(id) ? .warn : .critical, message: message)
     }
 }

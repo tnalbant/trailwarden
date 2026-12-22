@@ -30,9 +30,28 @@ public final class ProtectionJudge: @unchecked Sendable {
     /// was in force and the command ran anyway. The settings are read first: a
     /// snapshot holds only up to the last time Trailwarden saw the file unchanged.
     public func annotate(_ events: [Event], store: EventStore, rules: RuleEngine?) throws -> [Event] {
+        try judged(events, store: store, rules: rules).events
+    }
+
+    /// `annotate`, and whether that is the last word: false while a settings file
+    /// waits to be opened, for these events have to be judged again after it.
+    func judged(
+        _ events: [Event],
+        store: EventStore,
+        rules: RuleEngine?) throws -> (events: [Event], isFinal: Bool)
+    {
         let candidates = events.filter(ProtectionCheck.isCandidate)
-        guard !candidates.isEmpty else { return events }
-        try refresh(for: candidates, store: store)
+        guard !candidates.isEmpty else { return (events, true) }
+        let isFinal = try refresh(for: candidates, store: store)
+        return try (hitsAdded(to: events, candidates: candidates, store: store, rules: rules), isFinal)
+    }
+
+    private func hitsAdded(
+        to events: [Event],
+        candidates: [Event],
+        store: EventStore,
+        rules: RuleEngine?) throws -> [Event]
+    {
         // No deny entry was ever seen for these projects: nothing to judge and,
         // since snapshots are never deleted, no earlier R30 hit to keep.
         guard try anyDenyEntry(for: candidates, store: store) else { return events }
@@ -78,19 +97,21 @@ public final class ProtectionJudge: @unchecked Sendable {
         }
     }
 
-    private func refresh(for events: [Event], store: EventStore) throws {
+    /// False when a settings file could not be opened yet.
+    private func refresh(for events: [Event], store: EventStore) throws -> Bool {
         let cwds = Set(events.compactMap(\.cwd))
         let newest = events.map(\.ts).max() ?? .distantPast
         lock.lock()
         defer { lock.unlock() }
         if let last = lastRefresh, cwds.isSubset(of: refreshedCwds), newest <= last {
-            return
+            return true
         }
         let now = clock()
         let outcome = try ProtectionReader.refreshed(
             store: store, home: home, sessionCwds: Array(cwds), now: now, reader: reader)
-        guard !outcome.isWaiting else { return }
+        guard !outcome.isWaiting else { return false }
         lastRefresh = now
         refreshedCwds.formUnion(cwds)
+        return true
     }
 }

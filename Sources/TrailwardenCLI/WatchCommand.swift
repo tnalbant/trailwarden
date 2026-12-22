@@ -60,6 +60,7 @@ private final class WatchSession: @unchecked Sendable {
     private let json: Bool
     private var guardState: LiveGuard
     private let protection = ProtectionJudge()
+    private let bookmarks = TranscriptBookmarks()
     private var database: EventStore?
     /// Rebuilt when an allowance or a rule changes in the app while this runs.
     private let rules = CurrentRules()
@@ -89,7 +90,8 @@ private final class WatchSession: @unchecked Sendable {
         self.database = database
         // Bring the index up to date first, so the first live pass only reads
         // what the agents write from now on.
-        _ = try TranscriptScanner(store: database, rules: engine, protection: protection)
+        _ = try TranscriptScanner(
+            store: database, rules: engine, protection: protection, bookmarks: bookmarks)
             .scan(roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
         try report(guardState.newFindings(in: database).filter { $0.ts >= guardState.startedAt })
 
@@ -113,7 +115,8 @@ private final class WatchSession: @unchecked Sendable {
         defer { lock.unlock() }
         guard let database, let engine = try? rules.engine(for: database) else { return }
         try? guardState.settle(in: database)
-        _ = TranscriptScanner(store: database, rules: engine, protection: protection)
+        _ = TranscriptScanner(
+            store: database, rules: engine, protection: protection, bookmarks: bookmarks)
             .scan(changed: urls, roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
         report((try? guardState.newFindings(in: database)) ?? [])
     }

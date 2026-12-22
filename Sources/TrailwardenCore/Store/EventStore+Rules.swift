@@ -12,6 +12,7 @@ public extension EventStore {
     func replaceRisk(_ hitsByEventID: [String: [RiskHit]]) throws -> Int {
         guard !hitsByEventID.isEmpty else { return 0 }
         let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys // as `insert(events:)` writes them
         let ids = Array(hitsByEventID.keys)
 
         // In chunks: SQLite caps the number of `?` in one statement (999 on

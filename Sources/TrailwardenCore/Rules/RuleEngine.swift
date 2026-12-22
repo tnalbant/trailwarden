@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 tnalbant
 
+import CryptoKit
 import Foundation
 
 /// Applies the rule set to events.
@@ -56,6 +57,9 @@ public struct RuleEngine: Sendable {
     /// Looks for every rule's words in one pass, so that an expression only runs
     /// on the few commands it could match.
     private let scanner: LiteralScanner
+    /// Names this build of the engine; its copies share it. What was judged under
+    /// another name was judged by other rules or allowances.
+    let buildID = UUID()
 
     public init(rules: [Rule], allowances: [Allowance] = []) throws {
         try self.init(rules: rules, allowances: allowances, skipsHopelessRules: true)
@@ -295,13 +299,30 @@ public struct RuleEngine: Sendable {
 
     /// Returns the events with `risk` filled in, one hit per situation.
     public func annotate(_ events: [Event]) -> [Event] {
-        var seen = Set<String>()
-        return zip(events, hits(forEach: events)).map { event, hits in
+        var seen = SeenSituations()
+        return annotate(events, seen: &seen)
+    }
+
+    /// `annotate` for a transcript read in parts: a situation in `seen` was marked
+    /// on an earlier event and is not marked again.
+    func annotate(_ events: [Event], seen: inout SeenSituations) -> [Event] {
+        zip(events, hits(forEach: events)).map { event, hits in
             guard !hits.isEmpty else { return event.withRisk([]) }
             let target = Self.target(for: event)
             return event.withRisk(hits.filter { hit in
-                seen.insert("\(hit.ruleId)|\(event.sessionId)|\(target)|\(hit.allowed)").inserted
+                seen.insert("\(hit.ruleId)|\(event.sessionId)|\(target)|\(hit.allowed)")
             })
+        }
+    }
+
+    /// The situations already marked, as digests: a target is a command as the
+    /// agent wrote it, and what it may hold is not kept in memory for hours.
+    struct SeenSituations: Sendable {
+        private var digests: Set<SHA256.Digest> = []
+
+        /// False when it was there already.
+        mutating func insert(_ situation: String) -> Bool {
+            digests.insert(SHA256.hash(data: Data(situation.utf8))).inserted
         }
     }
 

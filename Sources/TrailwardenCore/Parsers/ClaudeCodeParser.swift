@@ -18,217 +18,8 @@ public struct ClaudeCodeParser: AgentParser {
     /// The tools whose input is a file edit; their diff is stored on the call.
     static let editTools: Set<String> = ["Edit", "MultiEdit", "Write"]
 
-    // A switch over the transcript's event types: every case is one shape the
-    // agent writes, and counting them as branches says nothing useful.
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
     public func parse(file: URL) throws -> ParseResult {
-        var events: [Event] = []
-        var skippedLines = 0
-        var sessionId = ""
-        var toolNamesByUseId: [String: String] = [:]
-        var lastTimestamp: Date?
-        var cwd: String?
-        var gitBranch: String?
-        var indexInLine = 0
-        // One API response is written as several lines (one per content block),
-        // each repeating the same usage; the last copy of each is kept.
-        var usageByRequest: [String: PendingUsage] = [:]
-        var requestOrder: [String] = []
-        var collector = TitleCollector()
-        var quota: [QuotaSample] = []
-        var modes: [SessionModeSample] = []
-        // Title records often come before the first line that names the session.
-        var agentTitle: (text: String, session: String?)?
-
-        let source = file.path
-        let fallbackTimestamp = Self.modificationDate(of: file) ?? Date(timeIntervalSince1970: 0)
-        let formatter = Self.fractionalFormatter()
-
-        try JSONLReader.forEachLine(at: file) { lineNumber, rawLine in
-            indexInLine = 0
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty else { return }
-
-            guard
-                let data = line.data(using: .utf8),
-                let json = try? JSONSerialization.jsonObject(with: data),
-                let object = json as? [String: Any],
-                let type = object["type"] as? String
-            else {
-                skippedLines += 1
-                return
-            }
-
-            if let id = object["sessionId"] as? String ?? object["session_id"] as? String {
-                sessionId = id
-            }
-            if let timestamp = Self.date(from: object["timestamp"], formatter: formatter) {
-                lastTimestamp = timestamp
-            }
-            if let value = object["cwd"] as? String {
-                cwd = value
-            }
-            if let value = object["gitBranch"] as? String {
-                gitBranch = value
-            }
-
-            guard Self.knownTypes.contains(type) else {
-                skippedLines += 1
-                return
-            }
-
-            let timestamp = lastTimestamp ?? fallbackTimestamp
-            if let hit = ClaudeLimitMessage.sample(
-                object: object, type: type, ts: timestamp, sessionID: sessionId)
-            {
-                quota.append(hit)
-            }
-
-            func add(
-                _ kind: EventKind,
-                tool: String? = nil,
-                command: String? = nil,
-                paths: [String] = [],
-                preview: String? = nil,
-                role: MessageRole? = nil,
-                diff: String? = nil)
-            {
-                indexInLine += 1
-                events.append(
-                    Event(
-                        id: Event.makeID(
-                            agent: agent,
-                            sessionId: sessionId,
-                            source: source,
-                            line: lineNumber,
-                            index: indexInLine),
-                        ts: timestamp,
-                        agent: agent,
-                        sessionId: sessionId,
-                        kind: kind,
-                        cwd: cwd,
-                        gitBranch: gitBranch,
-                        tool: tool,
-                        command: command,
-                        paths: paths,
-                        preview: preview.map(Self.cap),
-                        risk: [],
-                        rawJSON: line,
-                        role: role,
-                        diff: diff))
-            }
-
-            // A session's mode, noted when it changes: Claude Code 2.1.x writes
-            // `permissionMode` on `user` records, older builds on `permission-mode`.
-            func noteMode(_ value: String) {
-                guard !sessionId.isEmpty, let known = SessionMode.from(claude: value),
-                      modes.last?.sessionID != sessionId || modes.last?.mode != known else { return }
-                modes.append(SessionModeSample(sessionID: sessionId, mode: known))
-            }
-            if let value = object["permissionMode"] as? String {
-                noteMode(value)
-            }
-
-            switch type {
-            case "user", "assistant":
-                guard let message = object["message"] as? [String: Any] else { return }
-                // Meta user lines (slash-command caveats, local command output,
-                // injected skill text) are the harness talking, not a prompt.
-                let isMeta = type == "user" && object["isMeta"] as? Bool == true
-                let role: MessageRole? = type == "assistant" ? .assistant : (isMeta ? nil : .user)
-                if type == "user", object["isMeta"] as? Bool != true {
-                    collector.firstMessage(Self.userText(message["content"]), session: sessionId)
-                }
-                if type == "assistant", let usage = Self.usage(message),
-                   let request = object["requestId"] as? String ?? message["id"] as? String
-                {
-                    if usageByRequest[request] == nil {
-                        requestOrder.append(request)
-                    }
-                    usageByRequest[request] = PendingUsage(
-                        usage: usage, line: lineNumber, ts: timestamp,
-                        sessionId: sessionId, cwd: cwd, gitBranch: gitBranch)
-                }
-                func textRole(_ text: String?) -> MessageRole? {
-                    role == .user && SessionTitle.isHarnessText(text) ? nil : role
-                }
-                if let text = message["content"] as? String {
-                    add(.message, preview: text, role: textRole(text))
-                } else if let blocks = message["content"] as? [[String: Any]] {
-                    for block in blocks {
-                        switch block["type"] as? String {
-                        case "text":
-                            let text = block["text"] as? String
-                            add(.message, preview: text, role: textRole(text))
-                        case "thinking":
-                            add(.reasoning, preview: block["thinking"] as? String)
-                        case "tool_use":
-                            let name = block["name"] as? String
-                            if let useId = block["id"] as? String, let name {
-                                toolNamesByUseId[useId] = name
-                            }
-                            let input = block["input"] as? [String: Any] ?? [:]
-                            add(
-                                .toolCall,
-                                tool: name,
-                                command: input["command"] as? String,
-                                paths: Self.paths(in: input),
-                                preview: Self.toolCallPreview(input),
-                                diff: Self.editTools.contains(name ?? "")
-                                    ? EditDiff
-                                    .fromToolInput(input, path: input["file_path"] as? String) : nil)
-                        case "tool_result":
-                            let useId = block["tool_use_id"] as? String
-                            let result = object["toolUseResult"] as? [String: Any] ?? [:]
-                            let paths = (result["file"] as? String).map { [$0] } ?? []
-                            add(
-                                .toolResult,
-                                tool: useId.flatMap { toolNamesByUseId[$0] },
-                                paths: paths,
-                                preview: Self.toolResultPreview(block: block, result: result))
-                        default:
-                            break
-                        }
-                    }
-                }
-
-            case "summary", "ai-title", "custom-title":
-                // Claude Code 2.x writes `custom-title` (`customTitle`); older
-                // transcripts carry `summary` or `ai-title`.
-                let keys = ["customTitle", "summary", "title", "aiTitle"]
-                if let text = keys.lazy.compactMap({ object[$0] as? String }).first {
-                    agentTitle = (text, object["sessionId"] as? String)
-                }
-
-            case "permission-mode":
-                if let mode = object["permissionMode"] as? String {
-                    add(.permission, preview: "permission mode: \(mode)")
-                }
-
-            case "mode":
-                // `mode: "normal"` is an editor mode, not a permission mode.
-                if let mode = object["mode"] as? String, SessionMode.from(claude: mode) != nil {
-                    add(.permission, preview: "mode: \(mode)")
-                    noteMode(mode)
-                }
-
-            default:
-                // Known but carries no event of its own: system metadata,
-                // attachments, file-history snapshots, session title, last prompt.
-                break
-            }
-        }
-
-        events += requestOrder.compactMap { usageByRequest[$0] }.map { usageEvent($0, source: source) }
-        if let agentTitle {
-            collector.summary(agentTitle.text, session: agentTitle.session ?? sessionId)
-        }
-        return ParseResult(
-            events: events,
-            skippedLines: skippedLines,
-            titles: collector.titles,
-            quota: quota,
-            modes: modes)
+        try parseLines(of: file)
     }
 
     /// The typed text of a user line: a string, or its text blocks. Tool
@@ -242,31 +33,6 @@ public struct ClaudeCodeParser: AgentParser {
         return blocks.filter { $0["type"] as? String == "text" }
             .compactMap { $0["text"] as? String }
             .first { SessionTitle.fromFirstMessage($0) != nil }
-    }
-
-    private func usageEvent(_ pending: PendingUsage, source: String) -> Event {
-        Event(
-            // Content blocks use small indexes; this one never collides.
-            id: Event.makeID(
-                agent: agent, sessionId: pending.sessionId, source: source,
-                line: pending.line, index: Self.usageIndex),
-            ts: pending.ts,
-            agent: agent,
-            sessionId: pending.sessionId,
-            kind: .tokenUsage,
-            cwd: pending.cwd,
-            gitBranch: pending.gitBranch,
-            preview: pending.usage.preview,
-            usage: pending.usage)
-    }
-
-    private struct PendingUsage {
-        let usage: TokenCount
-        let line: Int
-        let ts: Date
-        let sessionId: String
-        let cwd: String?
-        let gitBranch: String?
     }
 
     static let usageIndex = 10000
@@ -360,5 +126,295 @@ public struct ClaudeCodeParser: AgentParser {
 
     static func modificationDate(of url: URL) -> Date? {
         (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+}
+
+extension ClaudeCodeParser: LineParser {
+    func reading(of file: URL) -> Reading {
+        Reading(
+            source: file.path,
+            fallbackTimestamp: Self.modificationDate(of: file) ?? Date(timeIntervalSince1970: 0))
+    }
+
+    struct Reading: TranscriptReading {
+        let agent: Agent = .claudeCode
+        let source: String
+        let fallbackTimestamp: Date
+        /// Safe on any thread by its documentation, which its type does not say.
+        private nonisolated(unsafe) let formatter = ClaudeCodeParser.fractionalFormatter()
+
+        // What the lines so far said that a later line builds on.
+        private var sessionId = ""
+        private var toolNamesByUseId: [String: String] = [:]
+        private var lastTimestamp: Date?
+        private var cwd: String?
+        private var gitBranch: String?
+        /// One API response is written as several lines (one per content block),
+        /// each repeating the same usage; the last copy of each is kept.
+        private var usageByRequest: [String: PendingUsage] = [:]
+        private var collector = TitleCollector()
+        /// Title records often come before the first line that names the session.
+        private var agentTitle: (text: String, session: String?)?
+        private var lastMode: SessionModeSample?
+        /// The event of each `tool_use` that has no `tool_result` yet.
+        private var openCalls: [String: String] = [:]
+
+        // What the lines since the last `take()` gave.
+        private var events: [Event] = []
+        private var skippedLines = 0
+        private var quota: [QuotaSample] = []
+        private var modes: [SessionModeSample] = []
+        private var changedRequests: Set<String> = []
+        private var superseded: [String] = []
+
+        init(source: String, fallbackTimestamp: Date) {
+            self.source = source
+            self.fallbackTimestamp = fallbackTimestamp
+        }
+
+        // A switch over the transcript's event types: every case is one shape the
+        // agent writes, and counting them as branches says nothing useful.
+        // swiftlint:disable:next cyclomatic_complexity function_body_length
+        mutating func read(_ rawLine: String, number: Int) {
+            var indexInLine = 0
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { return }
+
+            guard
+                let data = line.data(using: .utf8),
+                let json = try? JSONSerialization.jsonObject(with: data),
+                let object = json as? [String: Any],
+                let type = object["type"] as? String
+            else {
+                skippedLines += 1
+                return
+            }
+
+            if let id = object["sessionId"] as? String ?? object["session_id"] as? String {
+                sessionId = id
+            }
+            if let timestamp = ClaudeCodeParser.date(from: object["timestamp"], formatter: formatter) {
+                lastTimestamp = timestamp
+            }
+            if let value = object["cwd"] as? String {
+                cwd = value
+            }
+            if let value = object["gitBranch"] as? String {
+                gitBranch = value
+            }
+
+            guard ClaudeCodeParser.knownTypes.contains(type) else {
+                skippedLines += 1
+                return
+            }
+
+            let timestamp = lastTimestamp ?? fallbackTimestamp
+            if let hit = ClaudeLimitMessage.sample(
+                object: object, type: type, ts: timestamp, sessionID: sessionId)
+            {
+                quota.append(hit)
+            }
+
+            func add(
+                _ kind: EventKind,
+                tool: String? = nil,
+                command: String? = nil,
+                paths: [String] = [],
+                preview: String? = nil,
+                role: MessageRole? = nil,
+                diff: String? = nil)
+            {
+                indexInLine += 1
+                events.append(
+                    Event(
+                        id: Event.makeID(
+                            agent: agent,
+                            sessionId: sessionId,
+                            source: source,
+                            line: number,
+                            index: indexInLine),
+                        ts: timestamp,
+                        agent: agent,
+                        sessionId: sessionId,
+                        kind: kind,
+                        cwd: cwd,
+                        gitBranch: gitBranch,
+                        tool: tool,
+                        command: command,
+                        paths: paths,
+                        preview: preview.map(ClaudeCodeParser.cap),
+                        risk: [],
+                        rawJSON: line,
+                        role: role,
+                        diff: diff))
+            }
+
+            // A session's mode, noted when it changes: Claude Code 2.1.x writes
+            // `permissionMode` on `user` records, older builds on `permission-mode`.
+            func noteMode(_ value: String) {
+                guard !sessionId.isEmpty, let known = SessionMode.from(claude: value),
+                      lastMode?.sessionID != sessionId || lastMode?.mode != known else { return }
+                let sample = SessionModeSample(sessionID: sessionId, mode: known)
+                modes.append(sample)
+                lastMode = sample
+            }
+            if let value = object["permissionMode"] as? String {
+                noteMode(value)
+            }
+
+            switch type {
+            case "user", "assistant":
+                guard let message = object["message"] as? [String: Any] else { return }
+                // Meta user lines (slash-command caveats, local command output,
+                // injected skill text) are the harness talking, not a prompt.
+                let isMeta = type == "user" && object["isMeta"] as? Bool == true
+                let role: MessageRole? = type == "assistant" ? .assistant : (isMeta ? nil : .user)
+                if type == "user", object["isMeta"] as? Bool != true {
+                    collector.firstMessage(ClaudeCodeParser.userText(message["content"]), session: sessionId)
+                }
+                if type == "assistant", let usage = ClaudeCodeParser.usage(message),
+                   let request = object["requestId"] as? String ?? message["id"] as? String
+                {
+                    note(PendingUsage(
+                        usage: usage, line: number, ts: timestamp,
+                        sessionId: sessionId, cwd: cwd, gitBranch: gitBranch), of: request)
+                }
+                func textRole(_ text: String?) -> MessageRole? {
+                    role == .user && SessionTitle.isHarnessText(text) ? nil : role
+                }
+                if let text = message["content"] as? String {
+                    add(.message, preview: text, role: textRole(text))
+                } else if let blocks = message["content"] as? [[String: Any]] {
+                    for block in blocks {
+                        switch block["type"] as? String {
+                        case "text":
+                            let text = block["text"] as? String
+                            add(.message, preview: text, role: textRole(text))
+                        case "thinking":
+                            add(.reasoning, preview: block["thinking"] as? String)
+                        case "tool_use":
+                            let name = block["name"] as? String
+                            if let useId = block["id"] as? String, let name {
+                                toolNamesByUseId[useId] = name
+                            }
+                            let input = block["input"] as? [String: Any] ?? [:]
+                            add(
+                                .toolCall,
+                                tool: name,
+                                command: input["command"] as? String,
+                                paths: ClaudeCodeParser.paths(in: input),
+                                preview: ClaudeCodeParser.toolCallPreview(input),
+                                diff: ClaudeCodeParser.editTools.contains(name ?? "")
+                                    ? EditDiff
+                                    .fromToolInput(input, path: input["file_path"] as? String) : nil)
+                            if let useId = block["id"] as? String {
+                                openCalls[useId] = events.last?.id
+                            }
+                        case "tool_result":
+                            let useId = block["tool_use_id"] as? String
+                            if let useId {
+                                openCalls[useId] = nil
+                            }
+                            let result = object["toolUseResult"] as? [String: Any] ?? [:]
+                            let paths = (result["file"] as? String).map { [$0] } ?? []
+                            add(
+                                .toolResult,
+                                tool: useId.flatMap { toolNamesByUseId[$0] },
+                                paths: paths,
+                                preview: ClaudeCodeParser.toolResultPreview(block: block, result: result))
+                        default:
+                            break
+                        }
+                    }
+                }
+
+            case "summary", "ai-title", "custom-title":
+                // Claude Code 2.x writes `custom-title` (`customTitle`); older
+                // transcripts carry `summary` or `ai-title`.
+                let keys = ["customTitle", "summary", "title", "aiTitle"]
+                if let text = keys.lazy.compactMap({ object[$0] as? String }).first {
+                    agentTitle = (text, object["sessionId"] as? String)
+                }
+
+            case "permission-mode":
+                if let mode = object["permissionMode"] as? String {
+                    add(.permission, preview: "permission mode: \(mode)")
+                }
+
+            case "mode":
+                // `mode: "normal"` is an editor mode, not a permission mode.
+                if let mode = object["mode"] as? String, SessionMode.from(claude: mode) != nil {
+                    add(.permission, preview: "mode: \(mode)")
+                    noteMode(mode)
+                }
+
+            default:
+                // Known but carries no event of its own: system metadata,
+                // attachments, file-history snapshots, session title, last prompt.
+                break
+            }
+        }
+
+        /// The usage of a response, once more or for the first time. Its event is
+        /// named after the last line that carried it, so the one named after the
+        /// line before goes.
+        private mutating func note(_ usage: PendingUsage, of request: String) {
+            if let last = usageByRequest.updateValue(usage, forKey: request) {
+                superseded.append(id(of: last))
+            }
+            changedRequests.insert(request)
+        }
+
+        mutating func take() -> ParseResult {
+            var titles = collector
+            if let agentTitle {
+                titles.summary(agentTitle.text, session: agentTitle.session ?? sessionId)
+            }
+            let usage = changedRequests.compactMap { usageByRequest[$0] }.sorted { $0.line < $1.line }
+            let result = ParseResult(
+                events: events + usage.map(usageEvent),
+                skippedLines: skippedLines,
+                titles: titles.titles,
+                quota: quota,
+                modes: modes,
+                superseded: superseded,
+                unanswered: Set(openCalls.values))
+            events = []
+            skippedLines = 0
+            quota = []
+            modes = []
+            changedRequests = []
+            superseded = []
+            return result
+        }
+
+        private func id(of pending: PendingUsage) -> String {
+            // Content blocks use small indexes; this one never collides.
+            Event.makeID(
+                agent: agent, sessionId: pending.sessionId, source: source,
+                line: pending.line, index: ClaudeCodeParser.usageIndex)
+        }
+
+        private func usageEvent(_ pending: PendingUsage) -> Event {
+            Event(
+                id: id(of: pending),
+                ts: pending.ts,
+                agent: agent,
+                sessionId: pending.sessionId,
+                kind: .tokenUsage,
+                cwd: pending.cwd,
+                gitBranch: pending.gitBranch,
+                preview: pending.usage.preview,
+                usage: pending.usage)
+        }
+    }
+
+    private struct PendingUsage {
+        let usage: TokenCount
+        let line: Int
+        let ts: Date
+        let sessionId: String
+        let cwd: String?
+        let gitBranch: String?
     }
 }

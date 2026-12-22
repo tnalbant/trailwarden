@@ -181,7 +181,7 @@ final class LiveMonitor: ObservableObject {
 /// grades with and the guard's memory of what it already reported, all
 /// touched under `lock` only.
 ///
-/// Locking: `lock` guards `store`, `guardState` and every use of the
+/// Locking: `lock` guards `store`, `guardState`, `bookmarks` and every use of the
 /// database; helpers never take it, only entry points (`start`, `pass`, the
 /// timer handler) do, and none calls another entry point while holding it.
 private final class LiveWorker: @unchecked Sendable {
@@ -195,6 +195,7 @@ private final class LiveWorker: @unchecked Sendable {
     private let rules = CurrentRules()
     private let lock = NSLock()
     private let protection = ProtectionJudge()
+    private let bookmarks = TranscriptBookmarks()
     /// These are guarded by `timerLock`, a leaf lock: nothing else is taken or
     /// run while it is held.
     private var watcher: TranscriptWatcher?
@@ -245,7 +246,8 @@ private final class LiveWorker: @unchecked Sendable {
                 store: store,
                 rules: engine,
                 archive: TranscriptArchive.ifEnabled(databaseURL: databaseURL, store: store),
-                protection: protection)
+                protection: protection,
+                bookmarks: bookmarks)
                 .scan(roots: ScanRoot.standard(), databases: ScanRoot.standardDatabases())
             // Settings files are checked once per full scan, never on the per-pass path.
             do {
@@ -389,7 +391,8 @@ private final class LiveWorker: @unchecked Sendable {
             store: store,
             rules: engine,
             archive: TranscriptArchive.ifEnabled(databaseURL: databaseURL, store: store),
-            protection: protection)
+            protection: protection,
+            bookmarks: bookmarks)
         let roots = ScanRoot.standard()
         let databases = ScanRoot.standardDatabases()
         let stored = if let urls {

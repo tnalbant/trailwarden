@@ -344,9 +344,31 @@ public final class EventStore {
 
     @discardableResult
     public func insert(events: [Event]) throws -> Int {
-        guard !events.isEmpty else { return 0 }
+        try insert(events: events, superseding: [])
+        return events.count
+    }
+
+    /// `insert(events:)`, and the events with the ids in `superseded` go: the new
+    /// ones say the same with more in it. Returns how many went.
+    @discardableResult
+    func insert(events: [Event], superseding superseded: [String]) throws -> Int {
+        guard !events.isEmpty || !superseded.isEmpty else { return 0 }
         let encoder = JSONEncoder()
+        // Keys come in any order otherwise, and the same findings look changed.
+        encoder.outputFormatting = .sortedKeys
+        var sessions = Set(events.map(\.sessionId))
+        var removed = 0
         try database.transaction {
+            let delete = try database.prepare("DELETE FROM events WHERE id = ? RETURNING session_id")
+            for id in superseded {
+                try delete.bind([.text(id)])
+                while try delete.step() {
+                    removed += 1
+                    if let session = delete.text(0) {
+                        sessions.insert(session)
+                    }
+                }
+            }
             let insert = try database.prepare(Self.insertEventSQL)
             for event in events {
                 let values = try Self.rowValues(for: event, encoder: encoder)
@@ -357,10 +379,10 @@ public final class EventStore {
             }
         }
 
-        for sessionID in Set(events.map(\.sessionId)) {
+        for sessionID in sessions {
             try refreshSession(sessionID)
         }
-        return events.count
+        return removed
     }
 
     /// Recomputes a session row from its events, so reprocessing a file can never
