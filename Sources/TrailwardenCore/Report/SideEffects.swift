@@ -249,7 +249,8 @@ public enum SideEffects {
     private static let deleteCommands: Set<String> = ["rm", "rmdir", "unlink", "trash", "shred", "srm"]
     private static let deleteTools: Set<String> = ["delete", "delete_file", "remove_file", "deletefile"]
     private static let shellFiles: Set<String> = [
-        "~/.zshrc", "~/.zprofile", "~/.bashrc", "~/.bash_profile", "~/.profile", "~/.config/fish/config.fish"
+        "~/.zshrc", "~/.zshenv", "~/.zprofile", "~/.zlogin", "~/.bashrc", "~/.bash_profile", "~/.profile",
+        "~/.config/fish/config.fish"
     ]
     private static let launchPrefixes = [
         "~/Library/LaunchAgents/", "/Library/LaunchAgents/", "/Library/LaunchDaemons/"

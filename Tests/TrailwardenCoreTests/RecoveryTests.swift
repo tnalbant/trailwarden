@@ -124,6 +124,20 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(plain.filled(for: spaced), plain)
     }
 
+    func testAStartupFileNamedInACommandFillsTheStep() {
+        let localizer = Localizer(language: .english)
+        for (command, expected) in [
+            ("echo 'export PATH=$PATH:~/bin' >> ~/.zshrc", "less ~/.zshrc"),
+            ("sed -i '' 's/a/b/' $HOME/.zshenv", "less ~/.zshenv"),
+            ("cat ~/.zshrc", "less <path>")
+        ] {
+            let steps = RuleRecovery.steps(
+                for: event(risk: ["R14"], command: command, cwd: "/Users/demo/dev/app"),
+                localizer: localizer)
+            XCTAssertTrue(steps.contains { $0.command == expected }, command)
+        }
+    }
+
     func testEventStepsAreMergedOnce() {
         let both = event(risk: ["R9", "R10"], paths: ["a.txt"], cwd: "/Users/demo/dev/app")
         let steps = RuleRecovery.steps(for: both, localizer: Localizer(language: .english))

@@ -54,16 +54,18 @@ struct InsightsView: View {
                     ProgressView()
                         .controlSize(.small)
                 }
-                QuotaCard(
-                    databaseURL: model.databaseURL,
-                    version: model.indexVersion,
-                    snapshot: $insights.quota)
-                UsageView(
-                    model: model,
-                    days: insights.period.rawValue,
-                    isAllTime: insights.period == .all,
-                    dailyByAgent: $insights.dailyByAgent,
-                    projectCosts: $insights.projectCosts)
+                VStack(alignment: .leading, spacing: 0) {
+                    QuotaCard(
+                        databaseURL: model.databaseURL,
+                        version: model.indexVersion,
+                        snapshot: $insights.quota)
+                    UsageView(
+                        model: model,
+                        days: insights.period.rawValue,
+                        isAllTime: insights.period == .all,
+                        dailyByAgent: $insights.dailyByAgent,
+                        projectCosts: $insights.projectCosts)
+                }
                 if let card, !card.isEmpty {
                     if !card.rules.isEmpty {
                         Hairline()

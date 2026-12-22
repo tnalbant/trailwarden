@@ -294,7 +294,7 @@ extension UITranslations {
         .onboardingNotifications: "Canlı uyarılar için bildirim izni gerekir.",
 
         .onboardingTitle: "Ne okuyorum?",
-        .onboardingPrivacy: "Ajanlarına dair hiçbir şey bu Mac'ten çıkmaz. Dosyaların yerinde kalır, yalnızca okunur; tek ağ isteği isteğe bağlı güncelleme denetimidir.",
+        .onboardingPrivacy: "Ajanlarına dair hiçbir şey bu Mac'ten çıkmaz. Dosyaların yerinde kalır, yalnızca okunur. İnternete yalnız sen istersen çıkar: güncelleme denetimi ve herkese açık fiyat listesi için.",
 
         .axisDay: "Gün",
         .quit: "Çık",
@@ -305,7 +305,6 @@ extension UITranslations {
         .liveGuard: "Canlı bekçi",
         .liveGuardHint: "Bir ajan transkriptine yazdığı anda dosyayı yeniden okur ve riskli komutları bildirir. Hiçbir şey Mac'ten çıkmaz.",
         .liveOn: "Canlı",
-        .liveOff: "Canlı bekçi kapalı",
         .liveNotifyFor: "Bildir",
         .liveCriticalOnly: "Yalnız kritik",
         .liveWarnAndCritical: "Uyarılar da",
@@ -318,7 +317,7 @@ extension UITranslations {
         .loginItemNeedsApproval: "Girişte açılması için Sistem Ayarları'nda Trailwarden'a izin ver.",
         .loginItemOpenSettings: "Giriş Öğelerini Aç",
         .loginItemFailed: "Giriş öğesi değiştirilemedi.",
-        .guardOffBanner: "Canlı koruma kapalı",
+        .guardOffBanner: "Canlı bekçi kapalı",
         .guardOffAction: "Aç",
         .liveOpenNotificationSettings: "Bildirim Ayarları'nı aç",
         .liveMoreFindings: "%d bulgu daha — görmek için Trailwarden'ı aç",

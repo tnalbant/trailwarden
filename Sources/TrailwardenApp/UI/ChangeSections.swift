@@ -29,8 +29,15 @@ struct EventChangeView: View {
         return loaded
     }
 
+    /// The space between the parts of the detail pane.
+    static let spacing: CGFloat = 16
+
+    private var isEmpty: Bool {
+        current?.lines == nil && current?.context.prompt == nil && current?.context.explanation == nil
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Self.spacing) {
             if let context = current?.context, context.prompt != nil || context.explanation != nil {
                 whySection(context)
             }
@@ -38,6 +45,8 @@ struct EventChangeView: View {
                 diffSection(lines)
             }
         }
+        // It stays in place to load; the gap above it comes with the content.
+        .padding(.top, isEmpty ? 0 : Self.spacing)
         .task(id: event.id) {
             loaded = nil
             let target = event
@@ -158,7 +167,9 @@ struct ChangedFilesView: View {
     private static let shown = 8
 
     var body: some View {
-        Group {
+        // A stack, not a `Group`: SwiftUI never starts the `.task` of an empty
+        // `Group`, and this is empty until the task has run.
+        VStack(alignment: .leading, spacing: 5) {
             if let files, !files.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     SectionLabel(text: L(.changedFiles))
@@ -183,15 +194,21 @@ struct ChangedFilesView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(.top, EventChangeView.spacing)
             }
         }
         .task(id: sessionID) {
+            files = nil
             let url = databaseURL
             let session = sessionID
-            files = await Task.detached(priority: .userInitiated) { () -> [ChangedFile] in
+            let found = await Task.detached(priority: .userInitiated) { () -> [ChangedFile] in
                 guard let store = try? EventStore(url: url) else { return [] }
                 return (try? ChangeContext.changedFiles(sessionID: session, in: store)) ?? []
             }.value
+            // Another session was selected meanwhile; its own task answers.
+            if !Task.isCancelled {
+                files = found
+            }
         }
     }
 

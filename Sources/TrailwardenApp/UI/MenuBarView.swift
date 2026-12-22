@@ -92,18 +92,19 @@ struct MenuBarView: View {
             Text("Trailwarden")
                 .font(Tokens.Typography.font(.subtitle, weight: .semibold))
             Spacer()
-            if model.onboardingDone {
-                // Is anyone watching right now? Click to open the switch.
+            // Is anyone watching right now? Click to open the switch. When nobody
+            // is, the strip below says so, once.
+            if model.onboardingDone, live.isRunning {
                 Button {
                     openMain(.settings)
                 } label: {
                     HStack(spacing: 4) {
                         Circle()
-                            .fill(live.isRunning ? Tokens.Palette.accent : Tokens.Palette.tertiary)
+                            .fill(Tokens.Palette.accent)
                             .frame(width: 6, height: 6)
-                        Text(live.isRunning ? L(.liveOn) : L(.liveOff))
+                        Text(L(.liveOn))
                             .font(Tokens.Typography.font(.caption, weight: .medium))
-                            .foregroundStyle(live.isRunning ? Tokens.Palette.ink : Tokens.Palette.secondary)
+                            .foregroundStyle(Tokens.Palette.ink)
                     }
                 }
                 .buttonStyle(.plain)
@@ -279,10 +280,8 @@ struct MenuBarView: View {
                     .foregroundStyle(Tokens.Palette.tertiary)
                     .fixedSize()
                     .frame(minWidth: Tokens.Metrics.scaled(80), alignment: .leading)
-                Image(systemName: item.verb.symbolName)
-                    .font(Tokens.Typography.font(.caption))
+                ActionSymbol(verb: item.verb)
                     .foregroundStyle(item.isMessage ? Tokens.Palette.secondary : Tokens.Palette.ink)
-                    .accessibilityHidden(true)
                 if technical {
                     Text(item.label)
                         .font(Tokens.Typography.font(.codeSmall, weight: .medium))

@@ -294,7 +294,7 @@ extension UITranslations {
         .onboardingNotifications: "Live-Warnungen brauchen die Erlaubnis für Benachrichtigungen.",
 
         .onboardingTitle: "Was lese ich hier?",
-        .onboardingPrivacy: "Nichts über deine Agenten verlässt diesen Mac. Die Transkripte bleiben, wo sie sind, und werden nur gelesen; die einzige Netzwerkanfrage ist die optionale Update-Prüfung.",
+        .onboardingPrivacy: "Nichts über deine Agenten verlässt diesen Mac. Die Transkripte bleiben, wo sie sind, und werden nur gelesen. Online geht die App nur, wenn du es willst: für die Update-Prüfung und die öffentliche Preisliste.",
 
         .axisDay: "Tag",
         .quit: "Beenden",
@@ -305,7 +305,6 @@ extension UITranslations {
         .liveGuard: "Live-Wächter",
         .liveGuardHint: "Liest Transkripte sofort neu und meldet riskante Befehle. Nichts verlässt den Mac.",
         .liveOn: "Live",
-        .liveOff: "Live-Wächter aus",
         .liveNotifyFor: "Melden bei",
         .liveCriticalOnly: "Nur kritische",
         .liveWarnAndCritical: "Auch Warnungen",

@@ -15,7 +15,9 @@ struct SideEffectsView: View {
     private static let shown = 8
 
     var body: some View {
-        Group {
+        // A stack, not a `Group`: SwiftUI never starts the `.task` of an empty
+        // `Group`, and this is empty until the task has run.
+        VStack(alignment: .leading, spacing: 5) {
             if let effects, !effects.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     SectionLabel(text: L(.sideEffectsTitle))
@@ -38,15 +40,21 @@ struct SideEffectsView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(.top, EventChangeView.spacing)
             }
         }
         .task(id: sessionID) {
+            effects = nil
             let url = databaseURL
             let session = sessionID
-            effects = await Task.detached(priority: .userInitiated) { () -> [SideEffect] in
+            let found = await Task.detached(priority: .userInitiated) { () -> [SideEffect] in
                 guard let store = try? EventStore(url: url) else { return [] }
                 return (try? SideEffects.forSession(session, in: store)) ?? []
             }.value
+            // Another session was selected meanwhile; its own task answers.
+            if !Task.isCancelled {
+                effects = found
+            }
         }
     }
 

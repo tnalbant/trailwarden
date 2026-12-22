@@ -109,7 +109,7 @@ public enum UIString: String, CaseIterable, Sendable {
     case axisDay, quit, missingFolder
     // Live guard
     case sections
-    case liveGuard, liveGuardHint, liveOn, liveOff, liveNotifyFor, liveCriticalOnly, liveWarnAndCritical
+    case liveGuard, liveGuardHint, liveOn, liveNotifyFor, liveCriticalOnly, liveWarnAndCritical
     case liveNotificationsDenied, liveMoreFindings, liveAllowNotifications, liveOpenNotificationSettings
     case liveNotificationsAllowed
     // Launch at login

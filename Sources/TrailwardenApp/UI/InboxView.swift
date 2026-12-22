@@ -152,12 +152,20 @@ struct InboxView: View {
     private func familyChip(_ chip: RuleFamily?, count: Int) -> some View {
         let name = chip.map { $0.name(LocalizationStore.current) } ?? L(.familyAll)
         let selected = activeFamily == chip
-        return Button("\(name) \(count)") {
+        return Button {
             family = selected ? nil : chip
+        } label: {
+            Text("\(name) \(count)")
+                .font(Tokens.Typography.font(.callout, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Tokens.Palette.accentText : Tokens.Palette.ink)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(selected ? Tokens.Palette.accent.opacity(0.09) : Tokens.Palette.surface)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Tokens.Palette.accent.opacity(selected ? 0.45 : 0)))
+                .contentShape(Capsule())
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .tint(selected ? Tokens.Palette.accentText : nil)
+        .buttonStyle(.plain)
         .help(L(.familyFilterHint))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

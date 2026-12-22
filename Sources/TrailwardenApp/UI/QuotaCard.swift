@@ -37,8 +37,14 @@ struct QuotaCard: View {
     /// Kept by the Insights model, so a view rebuild shows the last reading.
     @Binding var snapshot: QuotaSnapshot
 
+    /// The space between the sections of the Insights tab. A section that loads
+    /// itself brings the one below it, so an empty one leaves none.
+    static let gap: CGFloat = 18
+
     var body: some View {
-        Group {
+        // A stack, not a `Group`: SwiftUI never starts the `.task` of an empty
+        // `Group`, and this is empty until the task has run.
+        VStack(alignment: .leading, spacing: Self.gap) {
             if !snapshot.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(text: L(.quotaTitle), trailing: L(.quotaFromTranscripts))
@@ -55,6 +61,7 @@ struct QuotaCard: View {
                 Hairline()
             }
         }
+        .padding(.bottom, snapshot.isEmpty ? 0 : Self.gap)
         .task(id: version) {
             let url = databaseURL
             snapshot = await Task.detached(priority: .utility) { QuotaSnapshot.load(databaseURL: url) }.value
@@ -110,7 +117,11 @@ enum QuotaFormat {
         case .primary, .secondary:
             let name = L(sample.window == .primary ? .quotaPrimary : .quotaSecondary)
             guard let minutes = sample.windowMinutes, minutes > 0 else { return name }
+            // Without a calendar the unit is written in the Mac's language.
+            var calendar = Calendar.current
+            calendar.locale = LocalizationStore.current.locale
             let formatter = DateComponentsFormatter()
+            formatter.calendar = calendar
             formatter.allowedUnits = [.day, .hour, .minute]
             formatter.unitsStyle = .abbreviated
             formatter.maximumUnitCount = 1
@@ -136,7 +147,9 @@ struct QuotaPanelLine: View {
     @State private var snapshot = QuotaSnapshot()
 
     var body: some View {
-        Group {
+        // A stack, not a `Group`: SwiftUI never starts the `.task` of an empty
+        // `Group`, and this is empty until the task has run.
+        VStack(spacing: 0) {
             if let sample = snapshot.samples.current().max(by: {
                 ($0.usedPercent ?? 0) < ($1.usedPercent ?? 0)
             }), let percent = sample.usedPercent {
@@ -169,18 +182,24 @@ struct SessionCostLabel: View {
     @State private var dollars: Double?
 
     var body: some View {
-        Group {
+        // A stack, not a `Group`: SwiftUI never starts the `.task` of an empty
+        // `Group`, and this is empty until the task has run.
+        HStack(spacing: 0) {
             if let dollars {
                 Text(Lf(.estimatedCost, [UsageView.dollars(dollars)]))
                     .font(Tokens.Typography.font(.caption))
                     .foregroundStyle(Tokens.Palette.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.leading, 12)
                     .help(L(.apiEquivalent))
             }
         }
         .task(id: sessionID) {
+            dollars = nil
             let url = databaseURL
             let id = sessionID
-            dollars = await Task.detached(priority: .utility) { () -> Double? in
+            let estimate = await Task.detached(priority: .utility) { () -> Double? in
                 guard let store = try? EventStore(url: url),
                       let cost = try? SessionCost.estimate(
                           sessionID: id,
@@ -189,6 +208,10 @@ struct SessionCostLabel: View {
                       cost.pricedTokens > 0 else { return nil }
                 return cost.dollars
             }.value
+            // Another session was selected meanwhile; its own task answers.
+            if !Task.isCancelled {
+                dollars = estimate
+            }
         }
     }
 }
@@ -210,9 +233,16 @@ struct ProjectCostSection: View {
     let token: String
     /// Kept by the Insights model, so a view rebuild shows the last costs.
     @Binding var rows: [Row]
+    @State private var loaded: (days: Int, at: Date)?
+
+    /// Adding up a month of a long history takes about a second, and a working
+    /// agent changes the index every few seconds.
+    private static let minimumInterval: TimeInterval = 30
 
     var body: some View {
-        Group {
+        // A stack, not a `Group`: SwiftUI never starts the `.task` of an empty
+        // `Group`, and this is empty until the task has run.
+        VStack(alignment: .leading, spacing: QuotaCard.gap) {
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     SectionLabel(text: L(.costByProject), trailing: L(.apiEquivalent))
@@ -231,10 +261,18 @@ struct ProjectCostSection: View {
                 Hairline()
             }
         }
+        .padding(.bottom, rows.isEmpty ? 0 : QuotaCard.gap)
         .task(id: "\(days)|\(token)") {
+            if let loaded, loaded.days == days {
+                let wait = Self.minimumInterval - Date().timeIntervalSince(loaded.at)
+                if wait > 0 {
+                    try? await Task.sleep(for: .seconds(wait))
+                }
+                guard !Task.isCancelled else { return }
+            }
             let url = databaseURL
             let since = Date().addingTimeInterval(-Double(days) * 86400)
-            rows = await Task.detached(priority: .utility) { () -> [Row] in
+            let costs = await Task.detached(priority: .utility) { () -> [Row] in
                 guard let store = try? EventStore(url: url),
                       let found = try? SessionCost.byProject(
                           since: since,
@@ -245,6 +283,11 @@ struct ProjectCostSection: View {
                     project: $0.project,
                     dollars: $0.cost.dollars) }
             }.value
+            // A newer period or index asked meanwhile; its own task answers.
+            if !Task.isCancelled {
+                rows = costs
+                loaded = (days, Date())
+            }
         }
     }
 }

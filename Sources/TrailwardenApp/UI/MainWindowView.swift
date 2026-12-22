@@ -145,9 +145,11 @@ struct MainWindowView: View {
             tabBar
 
             if router.tab == .sessions {
-                selectionLabel
-                if case let .session(id) = timeline.selection {
-                    SessionCostLabel(databaseURL: model.databaseURL, sessionID: id)
+                HStack(spacing: 0) {
+                    selectionLabel
+                    if case let .session(id) = timeline.selection {
+                        SessionCostLabel(databaseURL: model.databaseURL, sessionID: id)
+                    }
                 }
                 searchField
             }

@@ -32,23 +32,14 @@ struct EventDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
-                    if !event.risk.isEmpty {
-                        riskSection
-                        RecoveryCardView(steps: RuleRecovery.steps(
-                            for: event,
-                            localizer: LocalizationStore.current))
-                    }
-                    if let command = event.command {
-                        textSection(L(.labelCommand), command, field: "command")
-                    }
-                    if let preview = event.preview, event.command == nil {
-                        textSection(L(.labelText), preview, field: "preview")
-                    }
+                // Every part brings the gap above it: the ones that load
+                // themselves stay in place while they have nothing to show.
+                VStack(alignment: .leading, spacing: 0) {
+                    whatHappened
                     EventChangeView(event: event, databaseURL: databaseURL)
                     if !event.paths.isEmpty {
                         pathsSection
+                            .padding(.top, EventChangeView.spacing)
                     }
                     if let databaseURL, ChangeContext.isEdit(event) {
                         ChangedFilesView(sessionID: event.sessionId, databaseURL: databaseURL, onOpen: onOpen)
@@ -59,9 +50,11 @@ struct EventDetailView: View {
                     if let databaseURL, let path = event.paths.first {
                         FileNeighborsView(event: event, path: path, databaseURL: databaseURL, onOpen: onOpen)
                             .id(event.id)
+                            .padding(.top, EventChangeView.spacing)
                     }
                     if technical, let raw = event.rawJSON {
                         rawSection(raw)
+                            .padding(.top, EventChangeView.spacing)
                     }
                 }
                 .padding(18)
@@ -81,6 +74,25 @@ struct EventDetailView: View {
         }
         .background(Tokens.Palette.paper)
         .foregroundStyle(Tokens.Palette.ink)
+    }
+
+    private var whatHappened: some View {
+        VStack(alignment: .leading, spacing: EventChangeView.spacing) {
+            header
+            if !event.risk.isEmpty {
+                riskSection
+                RecoveryCardView(steps: RuleRecovery.steps(
+                    for: event,
+                    localizer: LocalizationStore.current))
+            }
+            if let command = event.command {
+                textSection(L(.labelCommand), command, field: "command")
+            }
+            // A path is listed below; it is not said twice.
+            if let preview = event.preview, event.command == nil, !event.paths.contains(preview) {
+                textSection(L(.labelText), preview, field: "preview")
+            }
+        }
     }
 
     // MARK: - Header
@@ -233,15 +245,17 @@ struct EventDetailView: View {
             }
             ForEach(event.risk, id: \.ruleId) { hit in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(TechnicalDetails.badge(
-                        title: EventPresentation.ruleTitle(hit, localizer: LocalizationStore.current),
-                        ruleId: hit.ruleId,
-                        technical: technical))
-                        .font(Tokens.Typography.font(.callout, weight: .medium))
-                        .foregroundStyle(hit.allowed ? Tokens.Palette.secondary : hit.severity.textTint)
-                    Text(hit.localizedMessage(LocalizationStore.current))
-                        .font(Tokens.Typography.font(.callout))
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(TechnicalDetails.badge(
+                            title: EventPresentation.ruleTitle(hit, localizer: LocalizationStore.current),
+                            ruleId: hit.ruleId,
+                            technical: technical))
+                            .font(Tokens.Typography.font(.callout, weight: .medium))
+                            .foregroundStyle(hit.allowed ? Tokens.Palette.secondary : hit.severity.textTint)
+                        Text(hit.localizedMessage(LocalizationStore.current))
+                            .font(Tokens.Typography.font(.callout))
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     if hit.allowed {
                         Text(L(.allowedBadge))

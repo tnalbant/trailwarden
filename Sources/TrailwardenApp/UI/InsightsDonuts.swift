@@ -38,8 +38,8 @@ struct InsightsDonuts: View {
         let rules = DonutCard(
             title: L(.chartRulesBySeverity),
             slices: ruleSlices,
-            total: { Int($0).formatted() },
-            value: { Int($0).formatted() },
+            total: { EventFormatting.count(Int($0)) },
+            value: { EventFormatting.count(Int($0)) },
             empty: L(.reportNoFindings),
             isLoading: card == nil)
         Group {

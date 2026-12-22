@@ -292,7 +292,7 @@ public extension UITranslations {
 
         .onboardingNotifications: "Live alerts need notification permission.",
         .onboardingTitle: "What am I reading?",
-        .onboardingPrivacy: "Nothing about your agents leaves this Mac. Your transcripts stay where they are and are only ever read; the one network request is the optional update check.",
+        .onboardingPrivacy: "Nothing about your agents leaves this Mac. Your transcripts stay where they are and are only ever read. It goes online only if you want it to: for the update check and the public price list.",
 
         .axisDay: "Day",
         .quit: "Quit",
@@ -302,7 +302,6 @@ public extension UITranslations {
         .liveGuard: "Live guard",
         .liveGuardHint: "Re-reads a transcript the moment an agent writes to it and notifies you about risky commands. Nothing leaves the Mac.",
         .liveOn: "Live",
-        .liveOff: "Live guard off",
         .liveNotifyFor: "Notify for",
         .liveCriticalOnly: "Critical only",
         .liveWarnAndCritical: "Warnings too",

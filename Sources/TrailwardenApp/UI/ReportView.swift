@@ -76,7 +76,7 @@ struct ReportSummarySection: View {
                         Text(share.agent.displayName)
                             .font(Tokens.Typography.font(.body, weight: .medium))
                         Spacer()
-                        Text("\(share.toolCalls.formatted()) · \(share.sessions) \(L(.sessions))")
+                        Text("\(EventFormatting.count(share.toolCalls)) · \(share.sessions) \(L(.sessions))")
                             .font(Tokens.Typography.font(.code))
                             .foregroundStyle(Tokens.Palette.secondary)
                     }
@@ -192,7 +192,7 @@ private struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value.formatted())
+            Text(EventFormatting.count(value))
                 .font(Tokens.Typography.font(.display, weight: .semibold))
                 .foregroundStyle(tint ?? Tokens.Palette.ink)
                 .monospacedDigit()
@@ -228,7 +228,7 @@ private struct LinkTile: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .accessibilityLabel("\(label), \(value.formatted())")
+        .accessibilityLabel("\(label), \(EventFormatting.count(value))")
         .accessibilityHint(L(.tileOpenHint))
     }
 }

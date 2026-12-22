@@ -29,6 +29,19 @@ enum RowAccessibility {
     }
 }
 
+/// The sign of what an event did, in a column of one width: the symbols differ
+/// in width, and the texts after them should still line up.
+struct ActionSymbol: View {
+    let verb: ActionVerb
+
+    var body: some View {
+        Image(systemName: verb.symbolName)
+            .font(Tokens.Typography.font(.caption))
+            .frame(width: Tokens.Metrics.scaled(16))
+            .accessibilityHidden(true)
+    }
+}
+
 /// One line of the event stream: time, agent, tool, the command or text, and the
 /// worst rule hit as a coloured strip on the left.
 struct EventRowView: View {
@@ -48,7 +61,7 @@ struct EventRowView: View {
                 .frame(width: 2.5)
                 .accessibilityHidden(true)
 
-            HStack(alignment: .top, spacing: 9) {
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
                 Text(EventFormatting.stamp(event.ts))
                     .font(Tokens.Typography.font(.codeSmall))
                     .foregroundStyle(Tokens.Palette.secondary)
@@ -59,36 +72,17 @@ struct EventRowView: View {
                     .font(Tokens.Typography.font(.codeSmall))
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
-                    .background(Tokens.Palette.surface)
+                    .background(selected ? Tokens.Palette.paper : Tokens.Palette.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 3))
+                    .fixedSize()
+                    .frame(minWidth: Tokens.Metrics.scaled(62), alignment: .leading)
+
+                ActionSymbol(verb: EventPresentation.verb(for: event))
+                    .foregroundStyle(Tokens.Palette.secondary)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Image(systemName: EventPresentation.verb(for: event).symbolName)
-                            .font(Tokens.Typography.font(.caption))
-                            .foregroundStyle(Tokens.Palette.secondary)
-                            .accessibilityHidden(true)
-                        if technical {
-                            Text(event.tool ?? event.kind.rawValue)
-                                .font(Tokens.Typography.font(.codeSmall, weight: .medium))
-                        }
-                        ForEach(event.risk, id: \.ruleId) { hit in
-                            if hit.allowed {
-                                Text("\(badge(for: hit)) · \(L(.allowedBadge))")
-                                    .font(Tokens.Typography.font(.caption))
-                                    .foregroundStyle(Tokens.Palette.secondary)
-                                    .accessibilityLabel(Lf(.allowedAccessibility, [badge(for: hit)]))
-                            } else {
-                                Text(badge(for: hit))
-                                    .font(Tokens.Typography.font(.caption, weight: .medium))
-                                    .foregroundStyle(hit.severity.textTint)
-                            }
-                        }
-                        if EventPresentation.touchesOutsideProject(event) {
-                            Text(L(.outsideProject))
-                                .font(Tokens.Typography.font(.caption))
-                                .foregroundStyle(Tokens.Palette.secondary)
-                        }
+                    if hasBadges {
+                        badges
                     }
                     Text(EventPresentation.summary(for: event, localizer: LocalizationStore.current))
                         .font(Tokens.Typography.font(.body))
@@ -112,6 +106,45 @@ struct EventRowView: View {
             summary: EventPresentation.summary(for: event, localizer: LocalizationStore.current),
             agent: EventFormatting.agentLabel(event.agent),
             time: EventFormatting.stamp(event.ts)))
+    }
+
+    /// Without one the text stands on the first line, next to its sign.
+    private var hasBadges: Bool {
+        technical || !event.risk.isEmpty || EventPresentation.touchesOutsideProject(event)
+    }
+
+    /// Side by side when they fit, else one under the other: squeezed next to
+    /// each other they broke in the middle of a word.
+    private var badges: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) { badgeTexts }
+            VStack(alignment: .leading, spacing: 1) { badgeTexts }
+        }
+    }
+
+    @ViewBuilder
+    private var badgeTexts: some View {
+        if technical {
+            Text(event.tool ?? event.kind.rawValue)
+                .font(Tokens.Typography.font(.codeSmall, weight: .medium))
+        }
+        ForEach(event.risk, id: \.ruleId) { hit in
+            if hit.allowed {
+                Text("\(badge(for: hit)) · \(L(.allowedBadge))")
+                    .font(Tokens.Typography.font(.caption))
+                    .foregroundStyle(Tokens.Palette.secondary)
+                    .accessibilityLabel(Lf(.allowedAccessibility, [badge(for: hit)]))
+            } else {
+                Text(badge(for: hit))
+                    .font(Tokens.Typography.font(.caption, weight: .medium))
+                    .foregroundStyle(hit.severity.textTint)
+            }
+        }
+        if EventPresentation.touchesOutsideProject(event) {
+            Text(L(.outsideProject))
+                .font(Tokens.Typography.font(.caption))
+                .foregroundStyle(Tokens.Palette.secondary)
+        }
     }
 
     private func badge(for hit: RiskHit) -> String {

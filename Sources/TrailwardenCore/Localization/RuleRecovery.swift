@@ -27,6 +27,9 @@ public struct RecoveryStep: Sendable, Equatable {
             let shown = EventPresentation.displayPath(path, cwd: cwd).text
             result = result.replacingOccurrences(of: "<path>", with: Self.shellWord(shown))
         }
+        if result == RecoveryStepID.shellFile.command, let file = Self.startupFile(in: event) {
+            result = result.replacingOccurrences(of: "<path>", with: Self.shellWord(file))
+        }
         if result.contains("<cwd>"), let cwd, !cwd.isEmpty {
             let shown = EventPresentation.displayPath(cwd, cwd: nil).text
             result = result.replacingOccurrences(of: "<cwd>", with: Self.shellWord(shown))
@@ -36,6 +39,12 @@ public struct RecoveryStep: Sendable, Equatable {
             result = result.replacingOccurrences(of: "<plist>", with: Self.shellWord(shown))
         }
         return RecoveryStep(text: text, command: result)
+    }
+
+    /// The terminal startup file a command line wrote to, if any: a shell event
+    /// names it in its text (`>> ~/.zshrc`), not among its paths.
+    static func startupFile(in event: Event) -> String? {
+        SideEffects.classify(event).first { $0.kind == .shellStartup }?.display
     }
 
     /// The LaunchAgent or LaunchDaemon plist the event touched, if any.

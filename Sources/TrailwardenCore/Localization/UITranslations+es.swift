@@ -294,7 +294,7 @@ extension UITranslations {
         .onboardingNotifications: "Las alertas en vivo necesitan permiso de notificaciones.",
 
         .onboardingTitle: "¿Qué estoy leyendo?",
-        .onboardingPrivacy: "Nada sobre tus agentes sale de este Mac. Tus registros no se mueven y solo se leen; la única petición de red es la búsqueda opcional de actualizaciones.",
+        .onboardingPrivacy: "Nada sobre tus agentes sale de este Mac. Tus registros no se mueven y solo se leen. La app solo se conecta si tú quieres: para buscar actualizaciones y leer la lista pública de precios.",
 
         .axisDay: "Día",
         .quit: "Salir",
@@ -305,7 +305,6 @@ extension UITranslations {
         .liveGuard: "Vigía en vivo",
         .liveGuardHint: "Relee las transcripciones al instante y avisa de comandos de riesgo. Nada sale del Mac.",
         .liveOn: "En vivo",
-        .liveOff: "Vigía en vivo desactivado",
         .liveNotifyFor: "Avisar de",
         .liveCriticalOnly: "Solo críticos",
         .liveWarnAndCritical: "También advertencias",

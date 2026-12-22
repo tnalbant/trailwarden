@@ -57,6 +57,11 @@ enum EventFormatting {
         return formatter.string(from: seconds)
     }
 
+    /// "1.035" or "1,035", by the language of the app and not of the Mac.
+    static func count(_ value: Int) -> String {
+        value.formatted(.number.locale(LocalizationStore.current.locale))
+    }
+
     static func day(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "d MMM"

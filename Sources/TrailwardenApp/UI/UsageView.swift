@@ -29,12 +29,14 @@ struct UsageView: View {
             summary
             chart
             Hairline()
-            ProjectCostSection(
-                databaseURL: model.databaseURL,
-                days: days,
-                token: "\(model.indexVersion)|\(model.usageUpdatedAt?.timeIntervalSince1970 ?? 0)",
-                rows: $projectCosts)
-            agents
+            VStack(alignment: .leading, spacing: 0) {
+                ProjectCostSection(
+                    databaseURL: model.databaseURL,
+                    days: days,
+                    token: "\(model.indexVersion)|\(model.usageUpdatedAt?.timeIntervalSince1970 ?? 0)",
+                    rows: $projectCosts)
+                agents
+            }
             Hairline()
             models
             Hairline()

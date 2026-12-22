@@ -26,8 +26,10 @@ Warnings you can trust, keys that never stay readable, and an index that is quic
 
 - **Today counts the whole day.** The panel counted the critical findings, warnings and messages of the newest 500 events only.
 - **Claude costs.** Cache writes kept for an hour cost more than five-minute ones and are now counted apart; Claude Code's files are read once more for this. Claude Opus 5.6 and 5, Sonnet 5.6 and 5, Fable 5, Haiku 4.5 and the 4.x models have a price.
+- **Parts of the window that never appeared.** What a session did outside its project, the files it changed, its cost, the cost by project and the usage allowance waited for a load that never started, and stayed empty.
 - **An output is called an output.** What a command printed was listed as something the agent ran.
-- **Turkish capitals and wording.** Headings read METİN and not METIN, and the app addresses the reader one way.
+- **Turkish capitals and wording.** Headings read METİN and not METIN, and the app addresses the reader one way. Numbers and durations follow the language of the app, not of the Mac.
+- **Tidier rows.** Agent, sign and text stand in columns; two findings on one event no longer break in the middle of a word; the buttons in Settings line up; "read the startup file" names the file.
 - **The chart of findings adds up to the boxes above it.** Both count each event once.
 - **The panel is filled right after launch.** Two of its numbers, the critical findings waiting for review and the sessions running now, read the whole index before anything was shown: over half a minute each on a 1.2 GB index after a cold start. Both now use an index, and the panel fills in about a second. The scan for new records runs behind it as before. The inbox uses the same faster lookup.
 - **Warnings made of several Hermes events are found live.** An install and the start of the installed app (R35), a secret read before a network command (R31), and many deletes or moves in a row (R32, R33) could be missed when Hermes wrote the steps at different moments, and turned up only when the rules were next run over the whole history.

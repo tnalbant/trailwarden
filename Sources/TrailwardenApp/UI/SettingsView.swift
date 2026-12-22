@@ -107,7 +107,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 260)
+            .frame(width: 260, alignment: .leading)
             .onChange(of: appearance) { _, value in
                 AppearanceMode(rawValue: value)?.apply()
             }
@@ -123,7 +123,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 260)
+            .frame(width: 260, alignment: .leading)
             SectionLabel(text: L(.textSizeSection))
                 .padding(.top, 4)
             Picker(L(.textSizeSection), selection: $textSize) {
@@ -133,7 +133,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 260)
+            .frame(width: 260, alignment: .leading)
             Toggle(isOn: $technicalDetails) {
                 Text(L(.technicalDetailsToggle))
                     .font(Tokens.Typography.font(.callout))
@@ -161,7 +161,7 @@ struct SettingsView: View {
                 }
             }
             .labelsHidden()
-            .frame(width: 260)
+            .frame(width: 260, alignment: .leading)
             Text(L(.languageHint))
                 .font(Tokens.Typography.font(.caption))
                 .foregroundStyle(Tokens.Palette.secondary)
@@ -209,6 +209,14 @@ struct SettingsView: View {
         }
     }
 
+    /// "0 KB", not "Zero KB".
+    private static func size(_ bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowsNonnumericFormatting = false
+        return formatter.string(fromByteCount: bytes)
+    }
+
     private func refreshArchiveSize() {
         let root = archiveRoot
         Task {
@@ -246,7 +254,7 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Text(Lf(
                     .archiveUsed,
-                    [ByteCountFormatter.string(fromByteCount: archiveBytes, countStyle: .file)]))
+                    [Self.size(archiveBytes)]))
                     .font(Tokens.Typography.font(.caption))
                     .foregroundStyle(Tokens.Palette.secondary)
                 Spacer(minLength: 6)
@@ -285,7 +293,7 @@ struct SettingsView: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 120)
+                .frame(width: 120, alignment: .leading)
                 Button(L(.exportAction)) { exportNow() }
                     .buttonStyle(.plain)
                     .font(Tokens.Typography.font(.callout, weight: .medium))
@@ -361,10 +369,10 @@ private struct LiveSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(spacing: 10) {
                 SectionLabel(text: L(.liveGuard))
-                Spacer()
-                Toggle("", isOn: $enabled)
+                    .fixedSize()
+                Toggle(L(.liveGuard), isOn: $enabled)
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .labelsHidden()
@@ -382,7 +390,7 @@ private struct LiveSection: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 240)
+                .frame(width: 240, alignment: .leading)
                 .disabled(!enabled)
                 .onChange(of: threshold) { _, _ in
                     live.restart()
@@ -468,7 +476,7 @@ private struct UpdateSection: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 280)
+                .frame(width: 280, alignment: .leading)
                 .onChange(of: schedule) { _, _ in
                     updates.startSchedule()
                 }

@@ -294,7 +294,7 @@ extension UITranslations {
         .onboardingNotifications: "Les alertes en direct ont besoin de l'autorisation de notification.",
 
         .onboardingTitle: "Que suis-je en train de lire ?",
-        .onboardingPrivacy: "Rien sur vos agents ne quitte ce Mac. Vos transcriptions ne bougent pas et sont seulement lues ; la seule requête réseau est la vérification facultative des mises à jour.",
+        .onboardingPrivacy: "Rien sur vos agents ne quitte ce Mac. Vos transcriptions ne bougent pas et sont seulement lues. L’app ne se connecte que si vous le voulez : pour vérifier les mises à jour et lire la liste de prix publique.",
 
         .axisDay: "Jour",
         .quit: "Quitter",
@@ -305,7 +305,6 @@ extension UITranslations {
         .liveGuard: "Veille en direct",
         .liveGuardHint: "Relit les transcriptions aussitôt et signale les commandes risquées. Rien ne quitte le Mac.",
         .liveOn: "En direct",
-        .liveOff: "Veille en direct désactivée",
         .liveNotifyFor: "Notifier pour",
         .liveCriticalOnly: "Critiques seulement",
         .liveWarnAndCritical: "Avertissements aussi",
