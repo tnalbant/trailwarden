@@ -38,6 +38,14 @@ public struct ModelPrice: Codable, Sendable, Equatable {
             + Double(count.cacheRead) * cacheRead
             + writes * cacheWrite) / 1_000_000
     }
+
+    func scaled(by share: Double) -> ModelPrice {
+        ModelPrice(
+            input: input * share,
+            output: output * share,
+            cacheRead: cacheRead * share,
+            cacheWrite: cacheWrite * share)
+    }
 }
 
 /// Where the price the table uses for a model came from.
@@ -58,31 +66,60 @@ public enum PriceSource: String, Sendable {
 /// 3. the reader's own prices, entered in Settings.
 ///
 /// Every figure it produces is an estimate: what the same tokens would have
-/// cost on the provider's API, not what a subscription actually charged.
+/// cost on the provider's API, not what a subscription actually charged. Tokens
+/// are priced at the rate of the moment they were used, so a new list changes
+/// what comes after it and not what came before; the reader's own price has no
+/// dates and applies to all of a model's usage.
+///
+/// The rates are the standard pay-as-you-go ones. Where a provider has tiers, the
+/// default one is used: the short-context rate, the 5-minute (Claude; `ModelPrice`
+/// derives the one-hour rate) or 30-minute (OpenAI) cache write, and Alibaba's
+/// international endpoint. A model with no separate cache-write price is charged
+/// its input rate for writes.
 public struct PriceTable: Sendable {
     /// The date of the list in use: the downloaded one when it is newer.
     public private(set) var asOf: String
-    public private(set) var prices: [String: ModelPrice]
+    public private(set) var schedules: [String: PriceSchedule]
     public private(set) var sources: [String: PriceSource]
 
     public init(asOf: String, prices: [String: ModelPrice]) {
-        self.asOf = asOf
-        self.prices = Dictionary(
-            prices.map { (Self.normalize($0.key), $0.value) },
-            uniquingKeysWith: { _, last in last })
-        sources = self.prices.mapValues { _ in .builtIn }
+        self.init(PriceList(asOf: asOf, prices: prices))
     }
+
+    public init(_ list: PriceList) {
+        asOf = list.asOf
+        schedules = Dictionary(
+            list.schedules.map { (Self.normalize($0.key), $0.value) },
+            uniquingKeysWith: { _, last in last })
+        sources = schedules.mapValues { _ in .builtIn }
+    }
+
+    /// The list compiled into this release: `prices.json`, embedded by
+    /// `scripts/embed-prices.py`.
+    public static let builtIn: PriceTable = {
+        do {
+            return try PriceTable(PriceList.decode(Data(BuiltInPrices.json.utf8)))
+        } catch {
+            assertionFailure("the embedded price list is broken: \(error)")
+            return PriceTable(asOf: "", prices: [:])
+        }
+    }()
 
     /// True when the list in use comes from a download rather than the release.
     public var usesPublishedList: Bool {
         sources.values.contains(.published)
     }
 
-    /// The price for a model id as an agent wrote it, or `nil` when the table
-    /// does not know it. Free routes (`…:free`, `…-free`) cost nothing unless a
-    /// price was entered for that exact id.
-    public func price(for model: String) -> ModelPrice? {
-        lookup(model)?.price
+    /// Today's full rate for a model id as an agent wrote it, or `nil` when the
+    /// table does not know it. Free routes (`…:free`, `…-free`) cost nothing
+    /// unless a price was entered for that exact id.
+    public func price(for model: String, now: Date = Date()) -> ModelPrice? {
+        schedule(for: model)?.step(at: now).price
+    }
+
+    /// Every rate of a model, by date.
+    public func schedule(for model: String) -> PriceSchedule? {
+        lookup(model)?.schedule
     }
 
     /// Which layer the price for a model comes from; `nil` when it has none or
@@ -91,28 +128,39 @@ public struct PriceTable: Sendable {
         lookup(model)?.key.flatMap { sources[$0] }
     }
 
-    private func lookup(_ model: String) -> (key: String?, price: ModelPrice)? {
+    private func lookup(_ model: String) -> (key: String?, schedule: PriceSchedule)? {
         let key = Self.normalize(model)
-        if let exact = prices[key] {
+        if let exact = schedules[key] {
             return (key, exact)
         }
         if Self.isFree(key) {
-            return (nil, .free)
+            return (nil, PriceSchedule(.free))
         }
         // A dated or suffixed id ("qwen3.7-plus-2026-05-26") takes the price of
         // the longest known id it extends, at a separator, never mid-word.
-        return prices
+        return schedules
             .filter { key.hasPrefix($0.key + "-") || key.hasPrefix($0.key + "@") }
             .max { $0.key.count < $1.key.count }
             .map { ($0.key, $0.value) }
+    }
+
+    /// What a model's tokens would have cost, each hour of use at the rate of
+    /// that hour; `nil` for a model without a price. Counts that carry no hours
+    /// are taken at today's full rate.
+    public func cost(of usage: ModelUsage) -> Double? {
+        guard let schedule = schedule(for: usage.model) else { return nil }
+        if schedule.isConstant || usage.byHour.isEmpty {
+            return schedule.step(at: Date()).price.cost(of: usage.tokens)
+        }
+        return usage.byHour.reduce(0) { $0 + schedule.price(at: $1.key).cost(of: $1.value) }
     }
 
     /// The estimate for a set of per-model counts.
     public func estimate(_ usage: [ModelUsage]) -> CostEstimate {
         var estimate = CostEstimate()
         for row in usage {
-            if let price = price(for: row.model) {
-                estimate.dollars += price.cost(of: row.tokens)
+            if let dollars = cost(of: row) {
+                estimate.dollars += dollars
                 estimate.pricedTokens = estimate.pricedTokens.saturatingAdd(row.tokens.processed)
             } else {
                 estimate.unpricedTokens = estimate.unpricedTokens.saturatingAdd(row.tokens.processed)
@@ -143,23 +191,31 @@ public struct PriceTable: Sendable {
     /// A `yyyy-MM-dd` day in UTC, or `nil`. Strict: `2026-9-1` and
     /// `2026-02-31` are rejected, so dates also compare correctly as text.
     static func day(_ text: String) -> Date? {
-        guard text.utf8.count == 10, text.allSatisfy(\.isASCII) else { return nil }
+        guard text.utf8.count == 10, text.allSatisfy(\.isASCII), let date = dayFormatter.date(from: text),
+              dayText(date) == text else { return nil }
+        return date
+    }
+
+    static func dayText(_ date: Date) -> String {
+        dayFormatter.string(from: date)
+    }
+
+    private static let dayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.isLenient = false
-        guard let date = formatter.date(from: text), formatter.string(from: date) == text else { return nil }
-        return date
-    }
+        return formatter
+    }()
 
     // MARK: - Layers
 
-    mutating func apply(_ entries: [String: ModelPrice], as source: PriceSource) {
-        for (model, price) in entries {
+    mutating func apply(_ entries: [String: PriceSchedule], as source: PriceSource) {
+        for (model, schedule) in entries {
             let key = Self.normalize(model)
             guard !key.isEmpty else { continue }
-            prices[key] = price
+            schedules[key] = schedule
             sources[key] = source
         }
     }
@@ -169,7 +225,7 @@ public struct PriceTable: Sendable {
     /// ignored: a typo should not look like a price.
     public struct Loaded: Sendable {
         public var table: PriceTable
-        public var userPrices: [String: ModelPrice]
+        public var userPrices: [String: PriceSchedule]
         public var problem: String?
     }
 
@@ -183,12 +239,12 @@ public struct PriceTable: Sendable {
         if let published, let list = try? PriceList.read(published),
            PriceList.isUsableDate(list.asOf, now: now), list.asOf > table.asOf
         {
-            table.apply(list.prices, as: .published)
+            table.apply(list.schedules, as: .published)
             table.asOf = list.asOf
         }
         if let user {
             do {
-                loaded.userPrices = try PriceList.read(user)?.prices ?? [:]
+                loaded.userPrices = try PriceList.read(user)?.schedules ?? [:]
                 table.apply(loaded.userPrices, as: .user)
             } catch {
                 loaded.problem = String(describing: error)

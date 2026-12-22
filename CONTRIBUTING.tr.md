@@ -66,6 +66,21 @@ Kurallar işe girmenin en kolay yoludur. Her kural,
   `trailwarden rules apply && trailwarden scan --since 30d`. Sıradan işlerde
   tetikleniyorsa ilk gün kapatılır.
 
+## Fiyat değiştirme
+
+Kökteki `prices.json`, "Fiyatları güncelle"nin `main` dalından indirdiği
+dosyadır; birleşen bir değişiklik yeni sürüm beklemeden kullanıcıya ulaşır.
+
+- Sayıyı bir aracı servisten ya da listeden değil, üreticinin kendi fiyat
+  sayfasından al.
+- Değişen bir fiyatın üstüne yazma. Başladığı günle (UTC, `yyyy-AA-gg`) modelin
+  `history` listesine ekle, en eskisi başta; o günden önceki kullanım eski
+  fiyatta kalır. Duyurulmuş bir değişiklik gününden önce eklenebilir.
+- `history` yanındaki sayılar `asOf` gününde geçerli olanlardır: 1.5'ten önceki
+  sürümler yalnız onları okur. `asOf`'u düzenleme gününe çek, yoksa kimse almaz.
+- Ardından `python3 scripts/embed-prices.py` çalıştır; programın içindeki kopya
+  farklıyken bir test başarısız olur.
+
 ## Ajan eklemek
 
 Yeni ajanlar, diskteki biçimleri doğrulanabiliyorsa memnuniyetle karşılanır:

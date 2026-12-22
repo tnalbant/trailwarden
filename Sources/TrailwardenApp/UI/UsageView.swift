@@ -188,11 +188,11 @@ struct UsageView: View {
     }
 
     private func priceLabel(_ row: ModelUsage) -> String {
-        guard let price = prices.price(for: row.model) else { return L(.priceUnknown) }
-        if price.isFree {
+        guard let dollars = prices.cost(of: row) else { return L(.priceUnknown) }
+        if dollars == 0, prices.price(for: row.model)?.isFree == true {
             return L(.priceFree)
         }
-        return Self.dollars(price.cost(of: row.tokens))
+        return Self.dollars(dollars)
     }
 
     /// The split behind a row, on hover: where the tokens (and the money) went.

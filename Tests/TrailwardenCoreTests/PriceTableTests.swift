@@ -185,7 +185,7 @@ final class PriceTableTests: XCTestCase {
         }
         let loaded = PriceTable.load(user: url, published: nil)
         XCTAssertNil(loaded.problem, "the reader's file stays readable")
-        XCTAssertEqual(loaded.userPrices["kept"]?.input, 3)
+        XCTAssertEqual(loaded.userPrices["kept"]?.steps.first?.price.input, 3)
         XCTAssertNil(loaded.userPrices["typo"])
     }
 
@@ -201,10 +201,43 @@ final class PriceTableTests: XCTestCase {
     func testThePublishedFileMatchesTheBuiltInList() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let list = try PriceList
-            .validatePublished(Data(contentsOf: root.appendingPathComponent("prices.json")))
+        let file = try Data(contentsOf: root.appendingPathComponent("prices.json"))
+        XCTAssertEqual(
+            String(decoding: file, as: UTF8.self),
+            BuiltInPrices.json,
+            "prices.json changed: run `python3 scripts/embed-prices.py`")
+        let list = try PriceList.validatePublished(file)
         XCTAssertEqual(list.asOf, PriceTable.builtIn.asOf)
-        XCTAssertEqual(PriceTable(asOf: list.asOf, prices: list.prices).prices, PriceTable.builtIn.prices)
+        XCTAssertEqual(PriceTable(list).schedules, PriceTable.builtIn.schedules)
+    }
+
+    /// Versions before 1.5 read only the rates beside a history; they must be the
+    /// ones in force on the day of the list.
+    func testTheRatesBesideAHistoryAreTheOnesOfTheListsDay() throws {
+        struct Flat: Decodable {
+            struct Entry: Decodable {
+                let input: Double?
+                let output: Double?
+                let cacheRead: Double?
+                let cacheWrite: Double?
+            }
+
+            let asOf: String
+            let models: [String: Entry]
+        }
+        let flat = try JSONDecoder().decode(Flat.self, from: Data(BuiltInPrices.json.utf8))
+        let day = try XCTUnwrap(PriceTable.day(flat.asOf))
+        var changed = 0
+        for (model, entry) in flat.models {
+            let schedule = try XCTUnwrap(PriceTable.builtIn.schedules[model], model)
+            changed += schedule.steps.count > 1 ? 1 : 0
+            XCTAssertEqual(schedule.step(at: day).price, ModelPrice(
+                input: entry.input ?? 0,
+                output: entry.output ?? 0,
+                cacheRead: entry.cacheRead ?? 0,
+                cacheWrite: entry.cacheWrite ?? 0), model)
+        }
+        XCTAssertGreaterThan(changed, 10)
     }
 
     func testTheBuiltInTableCoversTheCommonAgents() {
@@ -213,13 +246,22 @@ final class PriceTableTests: XCTestCase {
             "claude-sonnet-5-5",
             "gpt-6-luna",
             "gpt-6.1-sol",
-            "gemini-3-flash-preview"
+            "gemini-3-flash-preview",
+            "deepseek-v4-flash-0731",
+            "grok-4.7",
+            "glm-5.4",
+            "kimi-k3.1-pro",
+            "MiniMax-M4",
+            "qwen4-max"
         ] {
             XCTAssertNotNil(PriceTable.builtIn.price(for: model), model)
         }
         // Cache reads are always the cheapest kind of input.
-        for (model, price) in PriceTable.builtIn.prices {
-            XCTAssertLessThanOrEqual(price.cacheRead, price.input, model)
+        for (model, schedule) in PriceTable.builtIn.schedules {
+            for step in schedule.steps {
+                XCTAssertLessThanOrEqual(step.price.cacheRead, step.price.input, model)
+                XCTAssertLessThanOrEqual(step.price.input, step.price.output, model)
+            }
         }
     }
 }

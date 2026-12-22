@@ -62,6 +62,20 @@ Rules are the easiest way in. Each one is an entry in
   `trailwarden rules apply && trailwarden scan --since 30d`. If it fires on
   ordinary work, it will be switched off on day one.
 
+## Changing a price
+
+`prices.json` in the root is what "Update prices" downloads from `main`, so a
+merged change reaches readers without a release.
+
+- Take the number from the maker's own price page, not from a router or a list.
+- Never just overwrite a price that changed. Add it to the model's `history` with
+  the day it starts (UTC, `yyyy-MM-dd`), oldest first; usage from before that day
+  keeps the old rate. A change that is announced can go in ahead of its day.
+- The rates beside a `history` are the ones in force on `asOf`: versions before
+  1.5 read only those. Set `asOf` to the day of your edit, or nobody gets it.
+- Run `python3 scripts/embed-prices.py` afterwards; a test fails while the copy
+  in the binaries differs.
+
 ## Adding an agent
 
 New agents are welcome when their on-disk format can be verified:

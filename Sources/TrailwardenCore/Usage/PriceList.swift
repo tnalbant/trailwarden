@@ -12,20 +12,34 @@ import Foundation
 ///   "asOf": "2026-11-20",
 ///   "models": {
 ///     "gpt-6-sol": { "input": 2, "output": 10, "cacheRead": 0.2, "cacheWrite": 2.5 },
-///     "some-model:beta": { "free": true }
+///     "some-model:beta": { "free": true },
+///     "changed-model": { "input": 5, "output": 30, "history": [
+///       { "from": "2026-08-22", "input": 4, "output": 20 },
+///       { "from": "2026-12-01", "input": 5, "output": 30 }
+///     ] }
 ///   }
 /// }
 /// ```
 ///
 /// Dollars per million tokens. A missing rate reads as 0; `"free": true` is a
 /// model that costs nothing. `asOf` is required only of a published list.
+///
+/// `history` holds every rate a model had, oldest first, each from the start of
+/// a UTC day on; it may name one already announced. It takes the place of the
+/// rates beside it, which are the ones in force on `asOf` and all that versions
+/// before 1.5 read. `offPeak` with `peakHours` (UTC, Monday to Friday) is a rate
+/// that is lower outside those hours.
 public struct PriceList: Sendable, Equatable {
     public var asOf: String
-    public var prices: [String: ModelPrice]
+    public var schedules: [String: PriceSchedule]
 
     public init(asOf: String = "", prices: [String: ModelPrice]) {
+        self.init(asOf: asOf, schedules: prices.mapValues(PriceSchedule.init))
+    }
+
+    public init(asOf: String = "", schedules: [String: PriceSchedule]) {
         self.asOf = asOf
-        self.prices = prices
+        self.schedules = schedules
     }
 
     public enum Problem: Error, Equatable, CustomStringConvertible {
@@ -33,6 +47,7 @@ public struct PriceList: Sendable, Equatable {
         case missingDate
         case empty
         case badRate(String)
+        case badHistory(String)
         case futureDate(String)
 
         public var description: String {
@@ -41,6 +56,7 @@ public struct PriceList: Sendable, Equatable {
             case .missingDate: "the list has no asOf date"
             case .empty: "the list has no models"
             case let .badRate(model): "an impossible rate for \(model)"
+            case let .badHistory(model): "a price history that cannot be read for \(model)"
             case let .futureDate(date): "the list is dated in the future (\(date))"
             }
         }
@@ -52,11 +68,37 @@ public struct PriceList: Sendable, Equatable {
     }
 
     private struct Entry: Codable {
+        var from: String?
         var input: Double?
         var output: Double?
         var cacheRead: Double?
         var cacheWrite: Double?
         var free: Bool?
+        var offPeak: Double?
+        var peakHours: [Int]?
+        var history: [Entry]?
+
+        func step(of model: String) throws -> PriceSchedule.Step {
+            let price = free == true ? ModelPrice.free : ModelPrice(
+                input: input ?? 0,
+                output: output ?? 0,
+                cacheRead: cacheRead ?? 0,
+                cacheWrite: cacheWrite ?? 0)
+            try PriceList.check(price, for: model)
+            var step = PriceSchedule.Step(price: price)
+            if let from {
+                guard let day = PriceTable.day(from) else { throw Problem.badHistory(model) }
+                step.from = day
+            }
+            if let offPeak {
+                let hours = Set(peakHours ?? [])
+                guard (0 ... 1).contains(offPeak), !hours.isEmpty, hours.isSubset(of: 0 ... 23) else {
+                    throw Problem.badRate(model)
+                }
+                step.peak = PeakPricing(offPeak: offPeak, hours: hours)
+            }
+            return step
+        }
     }
 
     public static func decode(_ data: Data) throws -> PriceList {
@@ -66,17 +108,16 @@ public struct PriceList: Sendable, Equatable {
         } catch {
             throw Problem.notAPriceList
         }
-        var prices: [String: ModelPrice] = [:]
+        var schedules: [String: PriceSchedule] = [:]
         for (model, entry) in file.models {
-            let price = entry.free == true ? ModelPrice.free : ModelPrice(
-                input: entry.input ?? 0,
-                output: entry.output ?? 0,
-                cacheRead: entry.cacheRead ?? 0,
-                cacheWrite: entry.cacheWrite ?? 0)
-            try check(price, for: model)
-            prices[model] = price
+            let steps = try (entry.history ?? [entry]).map { try $0.step(of: model) }
+            let days = steps.map(\.from)
+            // Two rates for one day, or an order that hides a typo in a year.
+            guard zip(days, days.dropFirst()).allSatisfy({ $0 < $1 }),
+                  let schedule = PriceSchedule(steps: steps) else { throw Problem.badHistory(model) }
+            schedules[model] = schedule
         }
-        return PriceList(asOf: file.asOf ?? "", prices: prices)
+        return PriceList(asOf: file.asOf ?? "", schedules: schedules)
     }
 
     /// No provider charges a negative or a four-figure rate per million tokens;
@@ -102,12 +143,24 @@ public struct PriceList: Sendable, Equatable {
     }
 
     public func encoded() throws -> Data {
-        let models = prices.mapValues { price in
-            price.isFree ? Entry(free: true) : Entry(
-                input: price.input,
-                output: price.output,
-                cacheRead: price.cacheRead,
-                cacheWrite: price.cacheWrite)
+        func entry(_ step: PriceSchedule.Step) -> Entry {
+            var entry = step.price.isFree ? Entry(free: true) : Entry(
+                input: step.price.input,
+                output: step.price.output,
+                cacheRead: step.price.cacheRead,
+                cacheWrite: step.price.cacheWrite)
+            entry.from = step.from == .distantPast ? nil : PriceTable.dayText(step.from)
+            entry.offPeak = step.peak?.offPeak
+            entry.peakHours = step.peak?.hours.sorted()
+            return entry
+        }
+        let models = schedules.mapValues { schedule in
+            var latest = entry(schedule.steps[schedule.steps.count - 1])
+            if schedule.steps.count > 1 {
+                latest.from = nil
+                latest.history = schedule.steps.map(entry)
+            }
+            return latest
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -126,7 +179,7 @@ public struct PriceList: Sendable, Equatable {
         let list = try decode(data)
         guard PriceTable.day(list.asOf) != nil else { throw Problem.missingDate }
         guard isUsableDate(list.asOf, now: now) else { throw Problem.futureDate(list.asOf) }
-        guard !list.prices.isEmpty else { throw Problem.empty }
+        guard !list.schedules.isEmpty else { throw Problem.empty }
         return list
     }
 }
@@ -155,10 +208,10 @@ public extension PriceTable {
             try PriceList.check(price, for: key)
         }
         var list = try PriceList.read(url) ?? PriceList(prices: [:])
-        list.prices = Dictionary(
-            list.prices.map { (normalize($0.key), $0.value) },
+        list.schedules = Dictionary(
+            list.schedules.map { (normalize($0.key), $0.value) },
             uniquingKeysWith: { _, last in last })
-        list.prices[key] = price
+        list.schedules[key] = price.map(PriceSchedule.init)
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true)
@@ -194,10 +247,5 @@ public extension PriceTable {
     private static func writePrivately(_ data: Data, to url: URL) throws {
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-    }
-
-    /// The built-in list in the published shape, for writing `prices.json`.
-    static var builtInList: PriceList {
-        PriceList(asOf: builtIn.asOf, prices: builtIn.prices)
     }
 }

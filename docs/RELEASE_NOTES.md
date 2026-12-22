@@ -10,6 +10,7 @@ Warnings you can trust, keys that never stay readable, and an index that is quic
 - **More shapes of a secret are masked.** Telegram, SendGrid and age keys, more service tokens, Slack and Discord webhooks, passwords given to `curl -u`, `mysql -p` and `sshpass`, and any value named like a secret (`API_TOKEN=…`, `"password": "…"`, `--api-key …`). R27 warns about the new keys as well.
 - **Old records are masked again.** After an update that knows more shapes, every stored record goes through the masks once more, and what they hid is removed from the search index and from the file itself.
 - **An agent installed while Trailwarden runs is watched** within a minute, without a restart.
+- **Prices for 142 models instead of 23.** xAI, Z.ai, Moonshot, MiniMax, Alibaba, Mistral, Xiaomi, Meta and StepFun are in the list, and the newest models of Anthropic, OpenAI, Google and DeepSeek, each from the maker's own price page.
 
 ## Changed
 
@@ -26,6 +27,7 @@ Warnings you can trust, keys that never stay readable, and an index that is quic
 
 - **Today counts the whole day.** The panel counted the critical findings, warnings and messages of the newest 500 events only.
 - **Claude costs.** Cache writes kept for an hour cost more than five-minute ones and are now counted apart; Claude Code's files are read once more for this. Claude Opus 5.6 and 5, Sonnet 5.6 and 5, Fable 5, Haiku 4.5 and the 4.x models have a price.
+- **A price change no longer rewrites the past.** Every token was priced with the newest list, also those used before the price changed. The list now knows since when a price holds, and each day is counted at its own. DeepSeek's lower rate outside its peak hours is counted too: it was estimated two to four times too high.
 - **Parts of the window that never appeared.** What a session did outside its project, the files it changed, its cost, the cost by project and the usage allowance waited for a load that never started, and stayed empty.
 - **An output is called an output.** What a command printed was listed as something the agent ran.
 - **Turkish capitals and wording.** Headings read METİN and not METIN, and the app addresses the reader one way. Numbers and durations follow the language of the app, not of the Mac.

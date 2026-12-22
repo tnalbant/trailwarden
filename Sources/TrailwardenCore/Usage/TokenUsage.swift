@@ -167,16 +167,25 @@ public extension EventStore {
 
     /// Counts per agent and model, most processed first.
     internal static func modelUsage(of events: [Event]) -> [ModelUsage] {
-        var result: [ModelUsage.Key: TokenCount] = [:]
+        var result: [ModelUsage.Key: [Int: TokenCount]] = [:]
         for event in events {
             guard let usage = event.usage, let model = usage.model else { continue }
             let key = ModelUsage.Key(agent: event.agent, model: model)
-            var existing = result[key] ?? TokenCount(model: model)
-            existing.add(usage)
-            result[key] = existing
+            let hour = Int((event.ts.timeIntervalSince1970 / 3600).rounded(.down))
+            result[key, default: [:]][hour, default: TokenCount(model: model)].add(usage)
         }
         return result
-            .map { ModelUsage(agent: $0.key.agent, model: $0.key.model, tokens: $0.value) }
+            .map { key, hours in
+                var tokens = TokenCount(model: key.model)
+                hours.values.forEach { tokens.add($0) }
+                return ModelUsage(
+                    agent: key.agent,
+                    model: key.model,
+                    tokens: tokens,
+                    byHour: Dictionary(uniqueKeysWithValues: hours.map {
+                        (Date(timeIntervalSince1970: Double($0.key) * 3600), $0.value)
+                    }))
+            }
             .sorted { $0.tokens.processed > $1.tokens.processed }
     }
 }
@@ -201,7 +210,17 @@ public struct ModelUsage: Sendable, Equatable, Identifiable {
     public let agent: Agent
     public let model: String
     public let tokens: TokenCount
+    /// The same tokens by the hour of use, so each is priced at the rate of its
+    /// time. Empty when the time is not known.
+    public let byHour: [Date: TokenCount]
     public var id: String {
         agent.rawValue + "|" + model
+    }
+
+    init(agent: Agent, model: String, tokens: TokenCount, byHour: [Date: TokenCount] = [:]) {
+        self.agent = agent
+        self.model = model
+        self.tokens = tokens
+        self.byHour = byHour
     }
 }

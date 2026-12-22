@@ -11,8 +11,7 @@ public extension PriceTable {
     func costByAgent(_ usage: [ModelUsage]) -> [(agent: Agent, dollars: Double)] {
         var totals: [Agent: Double] = [:]
         for row in usage {
-            guard let price = price(for: row.model) else { continue }
-            totals[row.agent, default: 0] += price.cost(of: row.tokens)
+            totals[row.agent, default: 0] += cost(of: row) ?? 0
         }
         return Agent.allCases.compactMap { agent in
             guard let dollars = totals[agent], dollars > 0 else { return nil }
