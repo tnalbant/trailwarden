@@ -22,17 +22,31 @@ lets you export a redacted record.
 
 ## What it protects against
 
-- **Leaving the machine.** The app never sends anything about the agents. Exactly one
-  file in the codebase makes network calls, `Sources/TrailwardenApp/Update/UpdateChecker.swift`.
-  The first is a GET for one small JSON document (`version`, `notes`, `url`), no cookies, no
+- **Leaving the machine.** The app never sends anything about the agents. Exactly two
+  files in the codebase make network calls. `Sources/TrailwardenApp/Update/UpdateChecker.swift`
+  makes two. The first is a GET for one small JSON document (`version`, `notes`, `url`), no cookies, no
   identifiers, no query string. It runs when the reader clicks "Check for
   updates", or — only if the reader picks a schedule in Settings, which is off by
   default — at most once a week or once a month. The same file makes one more GET,
   only when the reader clicks "Update prices": the public `prices.json` in the
   project's repository, used for the API cost estimate. It has no schedule; the
   downloaded list must parse, carry a date and hold sane rates before it is kept,
-  and it never replaces a price the reader entered. Everything else stays local, and
-  CI fails the build if a network API appears in any other file under `Sources/`.
+  and it never replaces a price the reader entered.
+  `Sources/TrailwardenApp/Balance/BalanceClient.swift` asks a service what is left
+  of the reader's allowance or balance: one GET per service, only for a service the
+  reader saved a key for and only when they click "Ask now". The addresses are
+  constants in `BalanceService.swift`; redirects are refused, so a key cannot be
+  passed on; no cookies, no schedule, nothing about the agents or the Mac. Everything
+  else stays local, and CI fails the build if a network API appears in any other file
+  under `Sources/`.
+- **The API keys the reader saves.** Such a key can also spend money, so it is the most
+  sensitive thing Trailwarden holds. It is stored in the login Keychain only, not
+  synchronised, is never shown again after it was pasted, and never reaches the index,
+  a log, an export or an agent; Trailwarden does not look for keys itself, neither in
+  the environment nor in the files of the agents. What the services answered is kept
+  in `balances.json` (figures and times, 0600). Malware running as the reader is
+  out of scope here as elsewhere: advise a separate key with a spending limit where a
+  service offers one.
 - **Secrets in exports.** Known token shapes are masked before storage and
   again on export; the raw line is masked too. A test asserts every documented
   pattern is caught, and an export test asserts a token never reaches the file.

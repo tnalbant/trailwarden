@@ -181,6 +181,13 @@ public enum UIString: String, CaseIterable, Sendable {
     case fromModels, fromModelsOne
     // Menu bar panel: running sessions and the update check's inline result
     case liveCountOne, liveCountHint, updateInlineUpToDate, updateInlineAvailable, updateInlineFailed
+    // Remaining allowance, asked from the services
+    case balanceTitle, balanceOnClick, balanceAsk, balanceAsking, balanceNotAsked
+    case balanceAccount, balancePlan, balanceLeft, balanceRunsOut
+    case balanceBadKey, balanceNoAccess, balanceUnreachable, balanceUnreadable
+    case balanceKeychainFailed, balanceKeyInvalid
+    case balanceHint, balanceService, balanceKey, balanceKeySaved
+    case balanceSaveKey, balanceDeleteKey, balanceKeyPage
 }
 
 public enum UITranslations {}

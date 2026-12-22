@@ -38,6 +38,11 @@ public enum NumberText {
         }
     }
 
+    /// An amount of money to the cent, in the currency it is held in.
+    public static func money(_ value: Double, currency: String, locale: Locale) -> String {
+        value.formatted(.currency(code: currency).locale(locale))
+    }
+
     /// "45%", "%45" in Turkish; "<1%" for a part that would round to nothing.
     public static func share(_ part: Double, of whole: Double, locale: Locale) -> String {
         guard whole > 0 else { return "" }

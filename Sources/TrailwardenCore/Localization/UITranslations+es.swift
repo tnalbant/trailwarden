@@ -228,7 +228,7 @@ extension UITranslations {
         .exportRange: "Últimos 30 días",
         .exportHint: "El mismo contenido que `trailwarden export` en la terminal: enmascarado, tu nombre de usuario abreviado como `~`, permisos 600.",
         .privacySection: "Privacidad",
-        .privacyText: "Nada sobre tus agentes sale de este Mac. La app solo se conecta para buscar actualizaciones (al hacer clic o con la frecuencia de arriba) y para leer la lista pública de precios cuando pulsas «Actualizar precios»; ninguna envía nada sobre ti. Una exportación solo escribe en el archivo que elijas.",
+        .privacyText: "Nada sobre tus agentes sale de este Mac. La app solo se conecta para buscar actualizaciones (al hacer clic o con la frecuencia de arriba) y para leer la lista pública de precios cuando pulsas «Actualizar precios»; ninguna envía nada sobre ti. Si guardaste una clave en «Saldo y cuota restantes», «Consultar ahora» la envía solo a su propio servicio. Una exportación solo escribe en el archivo que elijas.",
         .privacyBadge: "Se escribirá un registro de auditoría enmascarado",
         .settingsVersion: "v%@ · %@ · %@",
 
@@ -294,7 +294,7 @@ extension UITranslations {
         .onboardingNotifications: "Las alertas en vivo necesitan permiso de notificaciones.",
 
         .onboardingTitle: "¿Qué estoy leyendo?",
-        .onboardingPrivacy: "Nada sobre tus agentes sale de este Mac. Tus registros no se mueven y solo se leen. La app solo se conecta si tú quieres: para buscar actualizaciones y leer la lista pública de precios.",
+        .onboardingPrivacy: "Nada sobre tus agentes sale de este Mac. Tus registros no se mueven y solo se leen. La app solo se conecta si tú quieres: para buscar actualizaciones, leer la lista pública de precios y consultar un servicio cuya clave guardaste.",
 
         .axisDay: "Día",
         .quit: "Salir",
@@ -524,6 +524,28 @@ extension UITranslations {
         .liveCountHint: "Sesiones de agentes que escribieron en los últimos dos minutos. Haz clic para verlas.",
         .updateInlineUpToDate: "Al día",
         .updateInlineAvailable: "Ya está la %@",
-        .updateInlineFailed: "No se pudo comprobar"
+        .updateInlineFailed: "No se pudo comprobar",
+        .balanceTitle: "Saldo y cuota restantes",
+        .balanceOnClick: "solo se consulta al hacer clic",
+        .balanceAsk: "Consultar ahora",
+        .balanceAsking: "Consultando…",
+        .balanceNotAsked: "aún sin consultar",
+        .balanceAccount: "Saldo",
+        .balancePlan: "Suscripción",
+        .balanceLeft: "quedan %@",
+        .balanceRunsOut: "a este ritmo hasta el %@ aproximadamente",
+        .balanceBadKey: "El servicio no aceptó esta clave.",
+        .balanceNoAccess: "Esta clave no permite leer la cuota: falta la suscripción o es una clave de otro tipo.",
+        .balanceUnreachable: "El servicio no respondió. Inténtalo más tarde.",
+        .balanceUnreadable: "No se pudo leer la respuesta. Puede que el servicio la haya cambiado.",
+        .balanceKeychainFailed: "No se pudo usar el llavero. Desbloquéalo e inténtalo de nuevo.",
+        .balanceKeyInvalid: "Esto no parece una clave de API.",
+        .balanceHint: "Opcional. Pega una clave de API y Panorama mostrará lo que queda de la cuota o del saldo de ese servicio. Trailwarden solo pregunta cuando haces clic en «Consultar ahora»: una petición al propio servicio, con la clave y nada más. La clave se guarda en el llavero de este Mac y no se vuelve a mostrar. Quien la tenga también puede gastar con ella: si el servicio lo permite, crea una solo para esto con límite de gasto.",
+        .balanceService: "Servicio",
+        .balanceKey: "Clave de API",
+        .balanceKeySaved: "clave en el llavero",
+        .balanceSaveKey: "Guardar clave",
+        .balanceDeleteKey: "Eliminar clave",
+        .balanceKeyPage: "¿Dónde encuentro la clave?"
     ]
 }

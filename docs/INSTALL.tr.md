@@ -6,8 +6,9 @@
 Her yöntem menü çubuğu uygulamasını, komut satırı araçlarını (`trailwarden`,
 `trailwarden-mcp`) ya da ikisini birden kurar. Kurulumdan sonra ajanlarına dair
 hiçbir şey makineden çıkmaz; ağ okumaları yalnızca isteğe bağlı güncelleme
-denetimi ve, yalnızca "Fiyatları güncelle"ye tıkladığında, herkese açık
-`prices.json` dosyasıdır ([Gizlilik](../README.tr.md#gizlilik) bölümüne bak).
+denetimi, "Fiyatları güncelle"ye tıkladığında herkese açık `prices.json` ve
+"Şimdi sor"a tıkladığında API anahtarını kaydettiğin servisteki kalan hakkındır
+([Gizlilik](../README.tr.md#gizlilik) bölümüne bak).
 
 | # | Yöntem | Ne kurar | Ne zaman |
 |---|---|---|---|

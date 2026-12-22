@@ -227,7 +227,7 @@ public extension UITranslations {
         .exportRange: "Last 30 days",
         .exportHint: "Same content as `trailwarden export` on the command line: redacted, your user name shortened to `~`, file mode 600.",
         .privacySection: "Privacy",
-        .privacyText: "Nothing about your agents leaves this Mac. The app goes online only to check for updates (when you click, or on the schedule above) and to read the public price list when you click \"Update prices\"; neither sends anything about you. An export only writes to the file you pick.",
+        .privacyText: "Nothing about your agents leaves this Mac. The app goes online only to check for updates (when you click, or on the schedule above) and to read the public price list when you click \"Update prices\"; neither sends anything about you. If you saved a key under \"Remaining allowance\", \"Ask now\" sends it to its own service and to no one else. An export only writes to the file you pick.",
         .privacyBadge: "A redacted audit record will be written",
         .settingsVersion: "v%@ · %@ · %@",
 
@@ -292,7 +292,7 @@ public extension UITranslations {
 
         .onboardingNotifications: "Live alerts need notification permission.",
         .onboardingTitle: "What am I reading?",
-        .onboardingPrivacy: "Nothing about your agents leaves this Mac. Your transcripts stay where they are and are only ever read. It goes online only if you want it to: for the update check and the public price list.",
+        .onboardingPrivacy: "Nothing about your agents leaves this Mac. Your transcripts stay where they are and are only ever read. It goes online only if you want it to: for the update check, the public price list, and a service you saved a key for.",
 
         .axisDay: "Day",
         .quit: "Quit",
@@ -521,6 +521,28 @@ public extension UITranslations {
         .liveCountHint: "Agent sessions that wrote in the last two minutes. Click to see them.",
         .updateInlineUpToDate: "Up to date",
         .updateInlineAvailable: "%@ is out",
-        .updateInlineFailed: "Could not check"
+        .updateInlineFailed: "Could not check",
+        .balanceTitle: "Remaining allowance",
+        .balanceOnClick: "asked only when you click",
+        .balanceAsk: "Ask now",
+        .balanceAsking: "Asking…",
+        .balanceNotAsked: "not asked yet",
+        .balanceAccount: "Balance",
+        .balancePlan: "Subscription",
+        .balanceLeft: "%@ left",
+        .balanceRunsOut: "at this pace until about %@",
+        .balanceBadKey: "The service did not accept this key.",
+        .balanceNoAccess: "This key gives no access to the allowance: the subscription is missing, or it is a key of another kind.",
+        .balanceUnreachable: "The service did not answer. Try again later.",
+        .balanceUnreadable: "The answer could not be read. The service may have changed it.",
+        .balanceKeychainFailed: "The Keychain could not be used. Unlock it and try again.",
+        .balanceKeyInvalid: "This does not look like an API key.",
+        .balanceHint: "Optional. Paste an API key and Insights shows what is left of that service's allowance or balance. Trailwarden asks only when you click \"Ask now\": one request to the service itself, with the key and nothing else. The key is kept in the Keychain of this Mac and is not shown again. Whoever has the key can also spend with it, so make one just for this if the service lets you, with a spending limit.",
+        .balanceService: "Service",
+        .balanceKey: "API key",
+        .balanceKeySaved: "key in the Keychain",
+        .balanceSaveKey: "Save key",
+        .balanceDeleteKey: "Delete key",
+        .balanceKeyPage: "Where do I find the key?"
     ]
 }

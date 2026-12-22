@@ -484,6 +484,9 @@ final class AppModel: ObservableObject {
         return book
     }()
 
+    /// The services the reader saved a key for; Settings and Insights share it.
+    let balanceBook = BalanceBook()
+
     /// Deletes events older than the retention window; file signatures are kept,
     /// so a later scan does not bring them back.
     func prune(retention: RetentionChoice) async {

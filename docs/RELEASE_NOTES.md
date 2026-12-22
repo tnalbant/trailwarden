@@ -10,6 +10,7 @@ Warnings you can trust, keys that never stay readable, and an index that is quic
 - **More shapes of a secret are masked.** Telegram, SendGrid and age keys, more service tokens, Slack and Discord webhooks, passwords given to `curl -u`, `mysql -p` and `sshpass`, and any value named like a secret (`API_TOKEN=…`, `"password": "…"`, `--api-key …`). R27 warns about the new keys as well.
 - **Old records are masked again.** After an update that knows more shapes, every stored record goes through the masks once more, and what they hid is removed from the search index and from the file itself.
 - **An agent installed while Trailwarden runs is watched** within a minute, without a restart.
+- **Ask what is left of your allowance.** Save an API key in Settings › Remaining allowance and "Ask now" in Insights shows the used windows or the balance at opencode Go, DeepSeek, OpenRouter, Kimi, MiniMax, Vercel AI Gateway, Novita and Synthetic. Off until you add a key, never asked by itself, and the key stays in the macOS Keychain.
 - **Prices for 142 models instead of 23.** xAI, Z.ai, Moonshot, MiniMax, Alibaba, Mistral, Xiaomi, Meta and StepFun are in the list, and the newest models of Anthropic, OpenAI, Google and DeepSeek, each from the maker's own price page.
 
 ## Changed

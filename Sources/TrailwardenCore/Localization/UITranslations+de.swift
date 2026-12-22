@@ -228,7 +228,7 @@ extension UITranslations {
         .exportRange: "Letzte 30 Tage",
         .exportHint: "Gleicher Inhalt wie `trailwarden export` auf der Kommandozeile: maskiert, Benutzername zu `~` gekürzt, Dateirechte 600.",
         .privacySection: "Datenschutz",
-        .privacyText: "Nichts über deine Agenten verlässt diesen Mac. Online geht die App nur für die Update-Prüfung (auf Klick oder im oben gewählten Abstand) und, wenn du auf „Preise aktualisieren“ klickst, für die öffentliche Preisliste; keine der beiden sendet etwas über dich. Ein Export schreibt nur in die gewählte Datei.",
+        .privacyText: "Nichts über deine Agenten verlässt diesen Mac. Online geht die App nur für die Update-Prüfung (auf Klick oder im oben gewählten Abstand) und, wenn du auf „Preise aktualisieren“ klickst, für die öffentliche Preisliste; keine der beiden sendet etwas über dich. Hast du unter „Verbleibendes Kontingent“ einen Schlüssel gesichert, schickt „Jetzt abfragen“ ihn nur an den eigenen Dienst. Ein Export schreibt nur in die gewählte Datei.",
         .privacyBadge: "Ein maskiertes Prüfprotokoll wird geschrieben",
         .settingsVersion: "v%@ · %@ · %@",
 
@@ -294,7 +294,7 @@ extension UITranslations {
         .onboardingNotifications: "Live-Warnungen brauchen die Erlaubnis für Benachrichtigungen.",
 
         .onboardingTitle: "Was lese ich hier?",
-        .onboardingPrivacy: "Nichts über deine Agenten verlässt diesen Mac. Die Transkripte bleiben, wo sie sind, und werden nur gelesen. Online geht die App nur, wenn du es willst: für die Update-Prüfung und die öffentliche Preisliste.",
+        .onboardingPrivacy: "Nichts über deine Agenten verlässt diesen Mac. Die Transkripte bleiben, wo sie sind, und werden nur gelesen. Online geht die App nur, wenn du es willst: für die Update-Prüfung, die öffentliche Preisliste und einen Dienst, für den du einen Schlüssel gesichert hast.",
 
         .axisDay: "Tag",
         .quit: "Beenden",
@@ -524,6 +524,28 @@ extension UITranslations {
         .liveCountHint: "Agent-Sitzungen, die in den letzten zwei Minuten geschrieben haben. Klicken, um sie zu sehen.",
         .updateInlineUpToDate: "Aktuell",
         .updateInlineAvailable: "%@ ist da",
-        .updateInlineFailed: "Prüfung fehlgeschlagen"
+        .updateInlineFailed: "Prüfung fehlgeschlagen",
+        .balanceTitle: "Verbleibendes Kontingent",
+        .balanceOnClick: "wird nur auf Klick abgefragt",
+        .balanceAsk: "Jetzt abfragen",
+        .balanceAsking: "Wird abgefragt …",
+        .balanceNotAsked: "noch nicht abgefragt",
+        .balanceAccount: "Guthaben",
+        .balancePlan: "Abo",
+        .balanceLeft: "%@ übrig",
+        .balanceRunsOut: "bei diesem Tempo bis etwa %@",
+        .balanceBadKey: "Der Dienst hat diesen Schlüssel nicht angenommen.",
+        .balanceNoAccess: "Mit diesem Schlüssel lässt sich das Kontingent nicht lesen: Das Abo fehlt, oder es ist ein Schlüssel anderer Art.",
+        .balanceUnreachable: "Der Dienst hat nicht geantwortet. Versuche es später noch einmal.",
+        .balanceUnreadable: "Die Antwort konnte nicht gelesen werden. Der Dienst hat sie womöglich geändert.",
+        .balanceKeychainFailed: "Der Schlüsselbund konnte nicht benutzt werden. Entsperre ihn und versuche es noch einmal.",
+        .balanceKeyInvalid: "Das sieht nicht nach einem API-Schlüssel aus.",
+        .balanceHint: "Optional. Füge einen API-Schlüssel ein, und Einblicke zeigt, was dort von deinem Kontingent oder Guthaben übrig ist. Trailwarden fragt nur, wenn du auf „Jetzt abfragen“ klickst: eine Anfrage direkt an den Dienst, mit dem Schlüssel und sonst nichts. Der Schlüssel liegt im Schlüsselbund dieses Mac und wird nicht mehr angezeigt. Wer ihn hat, kann damit auch Geld ausgeben: Lege wenn möglich einen eigenen mit Ausgabenlimit an.",
+        .balanceService: "Dienst",
+        .balanceKey: "API-Schlüssel",
+        .balanceKeySaved: "Schlüssel im Schlüsselbund",
+        .balanceSaveKey: "Schlüssel sichern",
+        .balanceDeleteKey: "Schlüssel löschen",
+        .balanceKeyPage: "Wo finde ich den Schlüssel?"
     ]
 }

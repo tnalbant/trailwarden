@@ -68,6 +68,7 @@ struct InsightsView: View {
                         databaseURL: model.databaseURL,
                         version: model.indexVersion,
                         snapshot: $insights.quota)
+                    BalanceCard(book: model.balanceBook)
                     if let page = insights.page {
                         UsageView(
                             usage: page.usage,

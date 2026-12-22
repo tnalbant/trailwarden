@@ -77,6 +77,8 @@ struct SettingsView: View {
             PricesSection(book: model.priceBook, updates: updates)
                 .id("prices")
             Hairline()
+            BalanceSection(book: model.balanceBook)
+            Hairline()
             privacySection
         }
     }

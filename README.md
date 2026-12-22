@@ -15,8 +15,10 @@ agent touched which file, and turns a month of agent work into one page you can
 read — or hand to someone else, redacted.
 
 Nothing about your agents leaves the machine: no account, no server, no
-telemetry. The only two network reads are one GET each, and both are described
-in [Privacy](#privacy).
+telemetry. It goes online for three things only, each of them a plain read you
+ask for: an update check, the public price list, and — if you save an API key for
+a service — what is left of your allowance there. All three are described in
+[Privacy](#privacy).
 
 ```bash
 brew trust tnalbant/trailwarden    # once: Homebrew asks before a third-party tap
@@ -92,8 +94,8 @@ sequences, session modes, resume, accessibility, the full MCP surface — are in
   rules are data you can read and change.
 - **A read-only observer** — it reads the transcripts the agents already write. No
   hooks, no proxy, no interception.
-- **No network, enforced in CI** — a network API anywhere in `Sources/` outside the
-  one update-check file fails the build.
+- **Nothing online behind your back, enforced in CI** — a network API anywhere in
+  `Sources/` outside the two files that may use one fails the build.
 - **It checks your protections too** — your deny lists are snapshotted, and R30
   says when one of them should have stopped a command.
 - **A record you can hand over** — `trailwarden export --md`: redacted, readable,
@@ -203,13 +205,18 @@ Tests/                  synthetic fixtures only — real transcripts are never c
 Trailwarden is built for people who do not want their agent transcripts uploaded
 anywhere. Two rules follow from that and are enforced in CI:
 
-1. No networking code in `Sources/` except the update check in
-   `Sources/TrailwardenApp/Update/UpdateChecker.swift`, which runs when you click
-   it, or on the weekly/monthly schedule you can turn on in Settings (off by
-   default). CI enforces both halves: a network API anywhere else fails the build,
-   and that file losing its reason to exist fails it too.
+1. No networking code in `Sources/` except in two files. The first is the update
+   check in `Sources/TrailwardenApp/Update/UpdateChecker.swift`, which runs when
+   you click it, or on the weekly/monthly schedule you can turn on in Settings
+   (off by default). CI enforces both halves: a network API anywhere else fails
+   the build, and a file losing its reason to be on the list fails it too.
    "Update prices" is one GET for the public `prices.json` in this repository,
-   made only when you click it. The live guard uses
+   made only when you click it.
+   The second file, `Sources/TrailwardenApp/Balance/BalanceClient.swift`, does
+   nothing until you save an API key in Settings › Remaining allowance. "Ask now"
+   then sends one GET to that service's own address with the key, and nothing
+   about your agents or your Mac. There is no schedule. The key is kept in the
+   macOS Keychain, on this Mac only. The live guard uses
    FSEvents (file-change notifications from the kernel) and local notifications;
    neither touches the network.
 2. No real `.jsonl` transcript in the repository; tests use hand-written

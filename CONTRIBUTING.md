@@ -9,9 +9,11 @@ an issue that says what you were doing and what happened.
 
 ## Ground rules
 
-- **It stays offline.** No networking code in `Sources/` — CI greps for
-  `URLSession`, `URLRequest`, `CFNetwork` and friends and fails the build. A
-  feature that needs to phone home is out of scope.
+- **It stays offline.** No networking code in `Sources/` outside the update check
+  and the allowance question — CI greps for `URLSession`, `URLRequest`,
+  `CFNetwork` and friends and fails the build. A feature that needs to phone home
+  is out of scope. A new service in `BalanceService` needs a request described in
+  its own documentation that works with a normal API key.
 - **No real transcripts.** Tests use hand-written synthetic files under
   `Tests/**/Fixtures/`. Never commit a real `.jsonl`, a real index database or a
   screenshot of your own sessions — CI refuses stray `.jsonl` files, and the

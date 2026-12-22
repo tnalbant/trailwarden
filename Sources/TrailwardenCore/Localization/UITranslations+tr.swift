@@ -228,7 +228,7 @@ extension UITranslations {
         .exportRange: "Son 30 gün",
         .exportHint: "CLI'daki `trailwarden export` ile aynı içerik: maskelenmiş, kullanıcı adı `~` ile kısaltılmış, dosya izni 600.",
         .privacySection: "Gizlilik",
-        .privacyText: "Ajanlarınla ilgili hiçbir şey bu Mac'ten çıkmaz. Uygulama yalnızca güncelleme denetimi için (sen tıkladığında ya da yukarıdaki aralıkla) ve \"Fiyatları güncelle\"ye tıkladığında herkese açık fiyat listesini okumak için internete çıkar; ikisi de seninle ilgili hiçbir şey göndermez. Dışa aktarma yalnızca seçtiğin dosyaya yazar.",
+        .privacyText: "Ajanlarınla ilgili hiçbir şey bu Mac'ten çıkmaz. Uygulama yalnızca güncelleme denetimi için (sen tıkladığında ya da yukarıdaki aralıkla) ve \"Fiyatları güncelle\"ye tıkladığında herkese açık fiyat listesini okumak için internete çıkar; ikisi de seninle ilgili hiçbir şey göndermez. \"Kalan haklar\" bölümüne bir anahtar kaydettiysen \"Şimdi sor\" onu yalnızca kendi servisine gönderir. Dışa aktarma yalnızca seçtiğin dosyaya yazar.",
         .privacyBadge: "Maskelenmiş denetim kaydı yazılacak",
         .settingsVersion: "v%@ · %@ · %@",
 
@@ -294,7 +294,7 @@ extension UITranslations {
         .onboardingNotifications: "Canlı uyarılar için bildirim izni gerekir.",
 
         .onboardingTitle: "Ne okuyorum?",
-        .onboardingPrivacy: "Ajanlarına dair hiçbir şey bu Mac'ten çıkmaz. Dosyaların yerinde kalır, yalnızca okunur. İnternete yalnız sen istersen çıkar: güncelleme denetimi ve herkese açık fiyat listesi için.",
+        .onboardingPrivacy: "Ajanlarına dair hiçbir şey bu Mac'ten çıkmaz. Dosyaların yerinde kalır, yalnızca okunur. İnternete yalnız sen istersen çıkar: güncelleme denetimi, herkese açık fiyat listesi ve anahtarını kaydettiğin servis için.",
 
         .axisDay: "Gün",
         .quit: "Çık",
@@ -524,6 +524,28 @@ extension UITranslations {
         .liveCountHint: "Son 2 dakikada yazan ajan oturumları. Görmek için tıkla.",
         .updateInlineUpToDate: "Güncelsin",
         .updateInlineAvailable: "%@ çıktı",
-        .updateInlineFailed: "Denetlenemedi"
+        .updateInlineFailed: "Denetlenemedi",
+        .balanceTitle: "Kalan haklar",
+        .balanceOnClick: "yalnızca tıklayınca sorulur",
+        .balanceAsk: "Şimdi sor",
+        .balanceAsking: "Soruluyor…",
+        .balanceNotAsked: "henüz sorulmadı",
+        .balanceAccount: "Bakiye",
+        .balancePlan: "Abonelik",
+        .balanceLeft: "%@ kaldı",
+        .balanceRunsOut: "bu hızla yaklaşık %@ tarihine kadar",
+        .balanceBadKey: "Servis bu anahtarı kabul etmedi.",
+        .balanceNoAccess: "Bu anahtarla kalan hak okunamıyor: abonelik yok ya da anahtar başka türden.",
+        .balanceUnreachable: "Servis yanıt vermedi. Sonra yeniden dene.",
+        .balanceUnreadable: "Yanıt okunamadı. Servis biçimini değiştirmiş olabilir.",
+        .balanceKeychainFailed: "Anahtar Zinciri kullanılamadı. Kilidini açıp yeniden dene.",
+        .balanceKeyInvalid: "Bu bir API anahtarına benzemiyor.",
+        .balanceHint: "İsteğe bağlı. Bir API anahtarı yapıştırırsan İçgörüler o serviste kalan hakkını ya da bakiyeni gösterir. Trailwarden yalnızca \"Şimdi sor\"a tıkladığında sorar: servisin kendisine, içinde anahtardan başka bir şey olmayan tek bir istek gider. Anahtar bu Mac'in Anahtar Zinciri'nde durur ve bir daha gösterilmez. Anahtarı ele geçiren onunla harcama da yapabilir; servis izin veriyorsa yalnız bu iş için, harcama sınırlı bir anahtar oluştur.",
+        .balanceService: "Servis",
+        .balanceKey: "API anahtarı",
+        .balanceKeySaved: "Anahtar Zinciri'nde kayıtlı",
+        .balanceSaveKey: "Anahtarı kaydet",
+        .balanceDeleteKey: "Anahtarı sil",
+        .balanceKeyPage: "Anahtarı nerede bulurum?"
     ]
 }

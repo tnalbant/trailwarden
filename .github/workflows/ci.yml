@@ -43,24 +43,35 @@ jobs:
           brew install swiftlint
           swiftlint lint --quiet --strict
 
-      # Trailwarden goes online only when the reader asks for an update check.
-      # See THREATMODEL.md: one file may name a network API, and only that one.
-      - name: No network APIs outside the update check
+      # Trailwarden goes online only when the reader asks it to: for an update
+      # check, or to ask a service they saved a key for what is left. See
+      # THREATMODEL.md: two files may name a network API, and only those.
+      - name: No network APIs outside the two files that may
         run: |
           set -euo pipefail
-          allowed='Sources/TrailwardenApp/Update/UpdateChecker.swift'
+          update='Sources/TrailwardenApp/Update/UpdateChecker.swift'
+          balance='Sources/TrailwardenApp/Balance/BalanceClient.swift'
           strays=$(grep -RInE 'URLSession|NSURLConnection|URLRequest|CFNetwork|import Network' Sources/ \
-            | grep -v "^$allowed:" || true)
+            | grep -v -e "^$update:" -e "^$balance:" || true)
           if [ -n "$strays" ]; then
-            echo "::error::Network API outside $allowed — Trailwarden stays offline."
+            echo "::error::Network API outside $update and $balance — Trailwarden stays offline."
             echo "$strays"
             exit 1
           fi
-          if ! grep -q 'URLSession' "$allowed"; then
-            echo "::error::$allowed no longer contains the update check; update this rule and THREATMODEL.md."
+          for allowed in "$update" "$balance"; do
+            if ! grep -q 'URLSession' "$allowed"; then
+              echo "::error::$allowed no longer goes online; update this rule and THREATMODEL.md."
+              exit 1
+            fi
+          done
+          # A key goes to the address fixed for its service, never to one made up
+          # at run time.
+          if [ "$(grep -c 'URLRequest(url:' "$balance")" != 1 ] \
+            || ! grep -q 'URLRequest(url: service.endpoint)' "$balance"; then
+            echo "::error::$balance may only ask BalanceService.endpoint."
             exit 1
           fi
-          echo "OK: network APIs confined to the update check."
+          echo "OK: network APIs confined to the update check and the allowance question."
 
       # Interface text lives in the string catalog, never inline in views.
       - name: No hardcoded interface text

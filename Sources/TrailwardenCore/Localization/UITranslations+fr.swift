@@ -228,7 +228,7 @@ extension UITranslations {
         .exportRange: "30 derniers jours",
         .exportHint: "Même contenu que `trailwarden export` en ligne de commande : masqué, nom d'utilisateur abrégé en `~`, permissions 600.",
         .privacySection: "Confidentialité",
-        .privacyText: "Rien sur vos agents ne quitte ce Mac. L’app ne se connecte que pour vérifier les mises à jour (sur clic ou au rythme ci-dessus) et pour lire la liste de prix publique quand vous cliquez sur « Mettre à jour les prix » ; aucune n’envoie quoi que ce soit sur vous. Un export n'écrit que dans le fichier choisi.",
+        .privacyText: "Rien sur vos agents ne quitte ce Mac. L’app ne se connecte que pour vérifier les mises à jour (sur clic ou au rythme ci-dessus) et pour lire la liste de prix publique quand vous cliquez sur « Mettre à jour les prix » ; aucune n’envoie quoi que ce soit sur vous. Si vous avez enregistré une clé sous « Quota et solde restants », « Demander maintenant » ne l’envoie qu’à son propre service. Un export n'écrit que dans le fichier choisi.",
         .privacyBadge: "Un journal d'audit masqué sera écrit",
         .settingsVersion: "v%@ · %@ · %@",
 
@@ -294,7 +294,7 @@ extension UITranslations {
         .onboardingNotifications: "Les alertes en direct ont besoin de l'autorisation de notification.",
 
         .onboardingTitle: "Que suis-je en train de lire ?",
-        .onboardingPrivacy: "Rien sur vos agents ne quitte ce Mac. Vos transcriptions ne bougent pas et sont seulement lues. L’app ne se connecte que si vous le voulez : pour vérifier les mises à jour et lire la liste de prix publique.",
+        .onboardingPrivacy: "Rien sur vos agents ne quitte ce Mac. Vos transcriptions ne bougent pas et sont seulement lues. L’app ne se connecte que si vous le voulez : pour vérifier les mises à jour, lire la liste de prix publique et interroger un service dont vous avez enregistré la clé.",
 
         .axisDay: "Jour",
         .quit: "Quitter",
@@ -524,6 +524,28 @@ extension UITranslations {
         .liveCountHint: "Sessions d'agents qui ont écrit dans les deux dernières minutes. Cliquez pour les voir.",
         .updateInlineUpToDate: "À jour",
         .updateInlineAvailable: "La %@ est sortie",
-        .updateInlineFailed: "Vérification impossible"
+        .updateInlineFailed: "Vérification impossible",
+        .balanceTitle: "Quota et solde restants",
+        .balanceOnClick: "demandé uniquement sur clic",
+        .balanceAsk: "Demander maintenant",
+        .balanceAsking: "Demande en cours…",
+        .balanceNotAsked: "pas encore demandé",
+        .balanceAccount: "Solde",
+        .balancePlan: "Abonnement",
+        .balanceLeft: "reste %@",
+        .balanceRunsOut: "à ce rythme jusqu’au %@ environ",
+        .balanceBadKey: "Le service n’a pas accepté cette clé.",
+        .balanceNoAccess: "Cette clé ne permet pas de lire le quota : l’abonnement manque, ou c’est une clé d’un autre type.",
+        .balanceUnreachable: "Le service n’a pas répondu. Réessayez plus tard.",
+        .balanceUnreadable: "La réponse n’a pas pu être lue. Le service l’a peut-être modifiée.",
+        .balanceKeychainFailed: "Le trousseau n’a pas pu être utilisé. Déverrouillez-le et réessayez.",
+        .balanceKeyInvalid: "Cela ne ressemble pas à une clé d’API.",
+        .balanceHint: "Facultatif. Collez une clé d’API et Aperçu affichera ce qu’il reste du quota ou du solde de ce service. Trailwarden ne demande que lorsque vous cliquez sur « Demander maintenant » : une requête au service lui-même, avec la clé et rien d’autre. La clé est gardée dans le trousseau de ce Mac et n’est plus affichée. Qui la détient peut aussi dépenser avec : si le service le permet, créez-en une réservée à cet usage, avec un plafond.",
+        .balanceService: "Service",
+        .balanceKey: "Clé d’API",
+        .balanceKeySaved: "clé dans le trousseau",
+        .balanceSaveKey: "Enregistrer la clé",
+        .balanceDeleteKey: "Supprimer la clé",
+        .balanceKeyPage: "Où trouver la clé ?"
     ]
 }

@@ -5,7 +5,8 @@ import Foundation
 import TrailwardenCore
 import UserNotifications
 
-/// The only file in the app that talks to the network. It goes online when the
+/// With `BalanceClient`, the only file in the app that talks to the network.
+/// This one goes online when the
 /// reader clicks "Check for updates", or — only if the reader picked a schedule
 /// in Settings (off by default) — at most once a week or once a month; and when
 /// the reader clicks "Update prices", which reads the published price list and
@@ -13,8 +14,8 @@ import UserNotifications
 /// identifiers, no cursor and no usage data — it is a GET for one small public
 /// JSON document.
 ///
-/// `THREATMODEL.md` documents this as the single exception; CI allows the network
-/// APIs here and nowhere else in `Sources/`.
+/// `THREATMODEL.md` documents both exceptions; CI allows the network APIs in
+/// those two files and nowhere else in `Sources/`.
 @MainActor
 final class UpdateChecker: ObservableObject {
     enum State: Equatable {

@@ -24,17 +24,30 @@ maskelenmiş bir kaydı dışa aktarmana izin verir.
 ## Neye karşı korur
 
 - **Makineden çıkma.** Uygulama ajanlara dair hiçbir şey göndermez. Kod tabanında
-  ağ çağrısı yapan tek dosya `Sources/TrailwardenApp/Update/UpdateChecker.swift`.
-  İlki küçük bir JSON belgesi (`version`, `notes`, `url`) için bir GET isteğidir; çerez
+  ağ çağrısı yapan iki dosya var. `Sources/TrailwardenApp/Update/UpdateChecker.swift`
+  iki çağrı yapar. İlki küçük bir JSON belgesi (`version`, `notes`, `url`) için bir GET isteğidir; çerez
   yok, tanımlayıcı yok, sorgu dizesi yok. Okuyucu "Güncellemeleri denetle"ye
   tıkladığında çalışır. Ayrıca, yalnızca okuyucu Ayarlar'dan bir takvim seçerse
   (varsayılan olarak kapalı) en fazla haftada ya da ayda bir çalışır. Aynı dosya
   yalnızca okuyucu "Fiyatları güncelle"ye tıkladığında bir GET daha yapar: projenin
   deposundaki herkese açık `prices.json`, API maliyet tahmini için. Takvimi yoktur;
   indirilen liste ayrıştırılabilmeli, tarih taşımalı ve makul fiyatlar içermelidir,
-  yoksa saklanmaz. Okuyucunun girdiği bir fiyatı asla değiştirmez. Geri kalan
-  her şey yerelde kalır; `Sources/` altındaki başka bir dosyada ağ API'si
-  görünürse CI derlemeyi bozar.
+  yoksa saklanmaz. Okuyucunun girdiği bir fiyatı asla değiştirmez.
+  `Sources/TrailwardenApp/Balance/BalanceClient.swift` bir servise okuyucunun
+  kalan hakkını ya da bakiyesini sorar: servis başına bir GET, yalnızca okuyucunun
+  anahtar kaydettiği servise ve yalnızca "Şimdi sor"a tıkladığında. Adresler
+  `BalanceService.swift` içinde sabittir; yönlendirme reddedilir, yani anahtar
+  başka yere aktarılamaz; çerez yok, takvim yok, ajanlara ya da Mac'e dair hiçbir
+  şey yok. Geri kalan her şey yerelde kalır; `Sources/` altındaki başka bir dosyada
+  ağ API'si görünürse CI derlemeyi bozar.
+- **Okuyucunun kaydettiği API anahtarları.** Böyle bir anahtarla para da
+  harcanabilir; Trailwarden'ın tuttuğu en hassas şey budur. Yalnızca oturum açma
+  Anahtar Zinciri'nde durur, eşitlenmez, yapıştırıldıktan sonra bir daha
+  gösterilmez ve indekse, günlüğe, dışa aktarıma ya da bir ajana ulaşmaz.
+  Trailwarden anahtarları kendisi aramaz; ne ortam değişkenlerine ne de ajanların
+  dosyalarına bakar. Servislerin yanıtı `balances.json` içinde saklanır (sayılar ve
+  zamanlar, 0600). Okuyucunun hesabıyla çalışan kötü amaçlı yazılım burada da kapsam
+  dışıdır; servis izin veriyorsa harcama sınırlı ayrı bir anahtar önerilir.
 - **Dışa aktarımlardaki gizli bilgiler.** Bilinen jeton biçimleri saklanmadan önce
   maskelenir, dışa aktarırken bir kez daha maskelenir; ham satır da maskelenir.
   Bir test belgelenmiş her desenin yakalandığını doğrular, bir dışa aktarım

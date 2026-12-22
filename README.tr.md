@@ -15,7 +15,7 @@ bir yere yazıyor. Trailwarden bu transkriptleri okur, bir ajan riskli bir şey
 ve bir aylık ajan işini tek sayfalık, okunabilir bir özete çevirir. İstersen bu
 özeti maskelenmiş halde başkasına verebilirsin.
 
-Ajanlarına dair hiçbir şey makineden çıkmaz: hesap yok, sunucu yok, telemetri yok. Ağa çıkan yalnızca iki okuma var, ikisi de tek GET; [Gizlilik](#gizlilik) bölümünde yazılı.
+Ajanlarına dair hiçbir şey makineden çıkmaz: hesap yok, sunucu yok, telemetri yok. İnternete yalnızca üç şey için, üçünde de sen istersen çıkar ve yalnızca okur: güncelleme denetimi, herkese açık fiyat listesi ve bir servis için API anahtarı kaydettiysen oradaki kalan hakkın. Üçü de [Gizlilik](#gizlilik) bölümünde yazılı.
 
 ```bash
 brew trust tnalbant/trailwarden    # once: Homebrew asks before a third-party tap
@@ -90,7 +90,7 @@ Kalan on sekiz — izinler, başlıklar, arşiv, saklama, turlar, değişiklikle
 
 - **Açık kaynak, tamamı** — Apache-2.0, her dosyada SPDX başlığı, kurallar okunup değiştirilebilen veri.
 - **Salt okunur gözlemci** — ajanların zaten yazdığı transkriptleri okur. Kanca yok, vekil sunucu yok, araya girme yok.
-- **Ağ yok, CI'de zorunlu** — tek güncelleme dosyası dışında `Sources/` içinde bir ağ API'si derlemeyi düşürür.
+- **Senden habersiz internete çıkmaz, CI'de zorunlu** — izinli iki dosya dışında `Sources/` içinde bir ağ API'si derlemeyi düşürür.
 - **Korumanı da denetler** — yasak listelerinin anlık görüntüsü tutulur ve R30, hangi komutu hangi listenin durdurması gerektiğini söyler.
 - **Devredilebilir bir kayıt** — `trailwarden export --md`: maskelenmiş, okunur, tarih aralıklı.
 - **Tek uygulama, üç giriş** — menü çubuğu uygulaması, `trailwarden` CLI, `trailwarden-mcp` sunucusu; altı arayüz dili.
@@ -196,12 +196,19 @@ Tests/                  synthetic fixtures only — real transcripts are never c
 Trailwarden, ajan transkriptlerinin hiçbir yere yüklenmesini istemeyen insanlar için
 yapıldı. Bundan iki kural çıkar ve ikisi de CI'da zorunlu tutulur:
 
-1. `Sources/` altında ağ kodu yoktur; tek istisna
+1. `Sources/` altında iki dosya dışında ağ kodu yoktur. İlki
    `Sources/TrailwardenApp/Update/UpdateChecker.swift` içindeki güncelleme
    denetimidir. Bu denetim, sen tıkladığında ya da Ayarlar'dan açabileceğin
    haftalık/aylık takvimde çalışır (varsayılan olarak kapalı). CI bunun iki
    yanını da denetler: başka bir yerde görünen ağ API'si derlemeyi bozar, o dosya
-   da varlık nedenini yitirirse derleme yine bozulur. Canlı bekçi FSEvents'i
+   da varlık nedenini yitirirse derleme yine bozulur. "Fiyatları güncelle" bu
+   depodaki herkese açık `prices.json` için tek bir GET'tir, yalnızca
+   tıkladığında yapılır.
+   İkinci dosya, `Sources/TrailwardenApp/Balance/BalanceClient.swift`,
+   Ayarlar › Kalan haklar'a bir API anahtarı kaydedene kadar hiçbir şey yapmaz.
+   Sonra "Şimdi sor" o servisin kendi adresine anahtarla tek bir GET gönderir;
+   ajanların ya da Mac'inle ilgili hiçbir şey göndermez. Kendiliğinden sormaz.
+   Anahtar yalnızca bu Mac'te, macOS Anahtar Zinciri'nde durur. Canlı bekçi FSEvents'i
    (çekirdekten gelen dosya değişikliği bildirimleri) ve yerel bildirimleri
    kullanır; ikisi de ağa dokunmaz.
 2. Repoda gerçek bir `.jsonl` transkripti yoktur; testler yalnızca elle yazılmış

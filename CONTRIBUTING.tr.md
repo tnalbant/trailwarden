@@ -9,9 +9,11 @@ yol, ne yaparken ne olduğunu anlatan bir issue açmak.
 
 ## Temel kurallar
 
-- **Çevrimdışı kalır.** `Sources/` altında ağ kodu yok. CI, `URLSession`,
-  `URLRequest`, `CFNetwork` ve benzerlerini arar, bulursa derlemeyi bozar. Eve
-  haber vermesi gereken bir özellik kapsam dışıdır.
+- **Çevrimdışı kalır.** `Sources/` altında güncelleme denetimi ve kalan hak
+  sorusu dışında ağ kodu yok. CI, `URLSession`, `URLRequest`, `CFNetwork` ve
+  benzerlerini arar, bulursa derlemeyi bozar. Eve haber vermesi gereken bir
+  özellik kapsam dışıdır. `BalanceService`'e eklenecek bir servisin sorgusu
+  kendi belgelerinde yazılı olmalı ve sıradan bir API anahtarıyla çalışmalı.
 - **Gerçek transkript yok.** Testler `Tests/**/Fixtures/` altındaki elle yazılmış
   sentetik dosyaları kullanır. Gerçek bir `.jsonl`, gerçek bir indeks veritabanı
   ya da kendi oturumlarının ekran görüntüsünü asla commit etme. CI başıboş

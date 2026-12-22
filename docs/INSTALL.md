@@ -5,8 +5,9 @@
 
 Every method installs the menu bar app, the command line tools (`trailwarden`,
 `trailwarden-mcp`), or both. Nothing about your agents leaves the machine after
-installing; the only network reads are the optional update check and, only
-when you click "Update prices", the public `prices.json` (see
+installing; the only network reads are the optional update check, the public
+`prices.json` when you click "Update prices", and what is left of your allowance
+at a service you saved an API key for, when you click "Ask now" (see
 [Privacy](../README.md#privacy)).
 
 | # | Method | Installs | Available |

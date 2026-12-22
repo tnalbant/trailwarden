@@ -79,19 +79,7 @@ struct QuotaCard: View {
             }
             .frame(minWidth: Tokens.Metrics.scaled(120), alignment: .leading)
             if let percent = sample.usedPercent {
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Tokens.Palette.hairline)
-                        Capsule()
-                            .fill(percent >= 100 ? Tokens.Palette.accentText : Tokens.Palette.accent)
-                            .frame(width: percent > 0 ? max(3, geometry.size.width * min(1, percent / 100)) :
-                                0)
-                    }
-                }
-                .frame(height: 6)
-                Text(Lf(.quotaUsedPercent, [QuotaFormat.percent(percent)]))
-                    .font(Tokens.Typography.font(.code))
-                    .fixedSize()
+                FullnessBar(percent: percent)
             } else {
                 Text(QuotaFormat.reached(sample))
                     .font(Tokens.Typography.font(.callout))
@@ -108,6 +96,26 @@ struct QuotaCard: View {
     }
 }
 
+/// How full a window is: a bar and the number.
+struct FullnessBar: View {
+    let percent: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Tokens.Palette.hairline)
+                Capsule()
+                    .fill(percent >= 100 ? Tokens.Palette.accentText : Tokens.Palette.accent)
+                    .frame(width: percent > 0 ? max(3, geometry.size.width * min(1, percent / 100)) : 0)
+            }
+        }
+        .frame(height: 6)
+        Text(Lf(.quotaUsedPercent, [QuotaFormat.percent(percent)]))
+            .font(Tokens.Typography.font(.code))
+            .fixedSize()
+    }
+}
+
 enum QuotaFormat {
     /// "45%", "%45" in Turkish: the sign goes where the interface language puts it.
     static func percent(_ value: Double) -> String {
@@ -121,6 +129,11 @@ enum QuotaFormat {
             return sample.window == .limit
                 ? L(.quotaTitle) : L(sample.isShortWindow ? .quotaPrimary : .quotaSecondary)
         }
+        return L(sample.isShortWindow ? .quotaPrimary : .quotaSecondary) + " · " + length(minutes: minutes)
+    }
+
+    /// "5h", "7d": how long a window is.
+    static func length(minutes: Int) -> String {
         // Without a calendar the unit is written in the Mac's language.
         var calendar = Calendar.current
         calendar.locale = LocalizationStore.current.locale
@@ -129,8 +142,7 @@ enum QuotaFormat {
         formatter.allowedUnits = [.day, .hour, .minute]
         formatter.unitsStyle = .abbreviated
         formatter.maximumUnitCount = 1
-        return L(sample.isShortWindow ? .quotaPrimary : .quotaSecondary)
-            + " · \(formatter.string(from: TimeInterval(minutes) * 60) ?? "")"
+        return formatter.string(from: TimeInterval(minutes) * 60) ?? ""
     }
 
     /// "Limit reached · 20 Dec 22:56".
@@ -149,7 +161,7 @@ enum QuotaFormat {
     static func timing(_ sample: QuotaSample, now: Date = Date()) -> String {
         var lines: [String] = []
         if let resets = sample.resetsAt, sample.usedPercent != 0 {
-            lines.append(Lf(resets > now ? .quotaResets : .quotaWasReset, [date(resets)]))
+            lines.append(reset(resets, now: now))
         }
         if sample.window != .limit {
             lines.append(Lf(.quotaAsOf, [date(sample.ts)]))
@@ -157,7 +169,11 @@ enum QuotaFormat {
         return lines.joined(separator: "\n")
     }
 
-    private static func date(_ value: Date) -> String {
+    static func reset(_ resets: Date, now: Date = Date()) -> String {
+        Lf(resets > now ? .quotaResets : .quotaWasReset, [date(resets)])
+    }
+
+    static func date(_ value: Date) -> String {
         DateText.dateTime(value, locale: LocalizationStore.current.locale)
     }
 }

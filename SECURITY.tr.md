@@ -3,13 +3,16 @@
 [English](SECURITY.md) · **Türkçe**
 
 Trailwarden yerel ajan transkriptlerini okur ve aynı makinede bir denetim indeksi
-oluşturur. Ajanlarına dair hiçbir şey makineden çıkmaz. Tüm ağ çağrıları tek bir
-dosyada: `Sources/TrailwardenApp/Update/UpdateChecker.swift`. İlki güncelleme
+oluşturur. Ajanlarına dair hiçbir şey makineden çıkmaz. Tüm ağ çağrıları iki
+dosyadadır. `Sources/TrailwardenApp/Update/UpdateChecker.swift` iki çağrı yapar: ilki güncelleme
 denetimidir: küçük bir JSON dosyası için bir GET isteği; "Güncellemeleri denetle"ye
 tıkladığında ya da açabileceğin haftalık/aylık takvimde (varsayılan olarak kapalı)
 yapılır. İkincisi yalnızca "Fiyatları güncelle"ye tıkladığında yapılan, API maliyet
 tahmini için kullanılan herkese açık `prices.json` dosyasına bir GET isteğidir
-(takvimi yoktur). `URLSession`, `NSURLConnection`, `URLRequest`, `CFNetwork` veya
+(takvimi yoktur). `Sources/TrailwardenApp/Balance/BalanceClient.swift`, API
+anahtarını kaydettiğin servise, yalnızca "Şimdi sor"a tıkladığında, oradaki kalan
+hakkını okumak için tek bir GET gönderir; anahtar macOS Anahtar Zinciri'nde
+durur. `URLSession`, `NSURLConnection`, `URLRequest`, `CFNetwork` veya
 `import Network` `Sources/` altındaki başka bir dosyada görünürse CI başarısız olur.
 
 ## Güvenlik açığı bildirmek
