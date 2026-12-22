@@ -6,7 +6,7 @@
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · **Español** · [Italiano](README.it.md) · [Français](README.fr.md)
 
-**Tus agentes borran su historial. Trailwarden lo conserva.**
+**Tus agentes pueden borrar su historial. Trailwarden lo conserva.**
 
 **El registro de auditoría de tus agentes de programación.** Claude Code, Codex, Gemini CLI,
 opencode, Cursor, GitHub Copilot y Hermes Agent ya anotan en tu Mac todo lo que hacen. Trailwarden lee
