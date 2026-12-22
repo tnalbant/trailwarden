@@ -307,6 +307,22 @@ public enum RuleHeadline {
             .spanish: "El agente siguió trabajando sin ti",
             .italian: "L'agente ha continuato senza di te",
             .french: "L'agent a continué sans toi"
+        ],
+        "R37": [
+            .english: "A private repository was made public",
+            .turkish: "Gizli bir depo herkese açıldı",
+            .german: "Privates Repository veröffentlicht",
+            .spanish: "Un repositorio privado se hizo público",
+            .italian: "Un repository privato è ora pubblico",
+            .french: "Un dépôt privé a été rendu public"
+        ],
+        "R38": [
+            .english: "Something was done in an online service",
+            .turkish: "Bağlı bir hizmette işlem yapıldı",
+            .german: "Aktion in einem verbundenen Dienst",
+            .spanish: "Se actuó en un servicio conectado",
+            .italian: "Azione in un servizio collegato",
+            .french: "Action dans un service connecté"
         ]
     ]
 }

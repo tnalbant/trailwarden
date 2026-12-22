@@ -9,6 +9,9 @@ public struct RuleMatch: Codable, Sendable, Equatable {
     /// Tool name the rule applies to, e.g. `Bash`; `nil` means every tool.
     /// Several tools are written `Write|Edit`.
     public let tool: String?
+    /// Regular expression over the tool's name, for the tools of connected
+    /// services (`mcp__<server>__<tool>`), whose names no list can hold.
+    public let toolRegex: String?
     /// Regular expression over the command and preview text.
     public let commandRegex: String?
     /// Globs matched against the event's paths and the path-like tokens of its command.
@@ -23,12 +26,14 @@ public struct RuleMatch: Codable, Sendable, Equatable {
 
     public init(
         tool: String? = nil,
+        toolRegex: String? = nil,
         commandRegex: String? = nil,
         pathGlobs: [String]? = nil,
         excludePathGlobs: [String]? = nil,
         anyOf: [RuleMatch]? = nil)
     {
         self.tool = tool
+        self.toolRegex = toolRegex
         self.commandRegex = commandRegex
         self.pathGlobs = pathGlobs
         self.excludePathGlobs = excludePathGlobs
@@ -43,6 +48,11 @@ public struct RuleMatch: Codable, Sendable, Equatable {
         }
         var seen = Set<String>()
         return result.filter { seen.insert($0).inserted }
+    }
+
+    /// Every pattern a tool name is held against, own and alternative.
+    public var allToolPatterns: [String] {
+        (toolRegex.map { [$0] } ?? []) + (anyOf ?? []).flatMap(\.allToolPatterns)
     }
 
     /// Every command pattern, own and alternative.

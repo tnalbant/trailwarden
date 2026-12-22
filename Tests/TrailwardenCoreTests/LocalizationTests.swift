@@ -76,7 +76,7 @@ final class LocalizationTests: XCTestCase {
     func testEveryRuleIsTranslatedInEveryLanguage() throws {
         // Every built-in rule, so a rule added later (R28) cannot ship in one language only.
         let ids = try RuleCatalog.builtIn().map(\.id) + [AgentSettingsScan.ruleID]
-        XCTAssertGreaterThanOrEqual(ids.count, 29)
+        XCTAssertGreaterThanOrEqual(ids.count, 31)
         for id in ids {
             for language in languages {
                 let text = RuleLocalization.text(forRule: id, language: language)
@@ -89,7 +89,7 @@ final class LocalizationTests: XCTestCase {
 
     func testEveryRuleHasAConsequenceInEveryLanguage() throws {
         let rules = try RuleCatalog.builtIn()
-        XCTAssertEqual(rules.count, 29)
+        XCTAssertEqual(rules.count, 31)
         for rule in rules {
             XCTAssertFalse((rule.consequence ?? "").isEmpty, "\(rule.id) fallback")
         }

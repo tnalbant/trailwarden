@@ -88,7 +88,8 @@ extension RuleEngine {
     /// A heredoc whose body is run, not stored: fed to a shell or an interpreter
     /// before the `<<` (`bash <<EOF`, `python3 - <<EOF`) …
     private static let shellBeforeHeredoc = try? NSRegularExpression(
-        pattern: #"\b(?:(?:ba|z|da|k|fi|c|tc)?sh|ssh|sudo|eval|source|python[0-9.]*|node|deno|bun|ruby|perl|php"#
+        // Not the end of a file name: `cat > run.sh <<EOF` writes a file.
+        pattern: #"(?<![\w.-])(?:(?:ba|z|da|k|fi|c|tc)?sh|ssh|sudo|eval|source|python[0-9.]*|node|deno|bun|ruby|perl|php"#
             + #"|osascript|lua|tclsh|pwsh|Rscript|swift|"# + sqlClients + #")\b[^\n;&|]*$"#)
     /// Database shells: a heredoc fed to one is SQL that runs (`psql db <<EOF`).
     private static let sqlClients =
@@ -111,22 +112,71 @@ extension RuleEngine {
             let lineStart = result[..<found.lowerBound].lastIndex(of: "\n").map { result.index(after: $0) }
                 ?? result.startIndex
             let lead = String(result[lineStart ..< found.lowerBound])
-            if let shell = shellBeforeHeredoc,
-               shell.firstMatch(in: lead, range: NSRange(lead.startIndex..., in: lead)) != nil
-            {
-                continue
-            }
             // The rest of the `<<WORD` line: what the body is piped into.
             let headerEnd = result[found.lowerBound...].firstIndex(of: "\n") ?? found.upperBound
             let trail = String(result[result.index(found.lowerBound, offsetBy: 2) ..< headerEnd])
-            if let piped = shellAfterHeredoc,
-               piped.firstMatch(in: trail, range: NSRange(trail.startIndex..., in: trail)) != nil
-            {
+            let body = String(result[headerEnd ..< found.upperBound])
+            let isRun = isMatch(shellBeforeHeredoc, lead) || isMatch(shellAfterHeredoc, trail)
+            if isRun {
+                guard isMatch(scriptHeredoc, lead + "\n" + trail),
+                      !isMatch(startsProcess, body) else { continue }
+                // A script that starts no program: its text is not commands, but
+                // the files it opens are read.
+                result.replaceSubrange(found, with: "<<" + result[name] + filesOpened(in: body))
+                continue
+            }
+            if runsWrittenFile(lead: lead, trail: trail, rest: String(result[found.upperBound...])) {
                 continue
             }
             result.replaceSubrange(found, with: "<<" + result[name])
         }
         return result
+    }
+
+    /// The body goes to a language's interpreter and to no shell: `python3 - <<EOF`.
+    private static let scriptHeredoc = try? NSRegularExpression(
+        pattern: #"\A(?!(?s:.*)(?<![\w.-])(?:(?:ba|z|da|k|fi|c|tc)?sh|ssh|sudo|eval|source|osascript|swift|xargs|"#
+            + sqlClients +
+            #")\b)(?s:.*)(?<![\w.-])(?:python[0-9.]*|node|deno|bun|ruby|perl|php|lua|Rscript)\b"#)
+    /// How such a script starts a program.
+    private static let startsProcess = try? NSRegularExpression(
+        pattern: #"\b(?:subprocess|os\.system|os\.exec\w*|popen|pty\.spawn|child_process|exec(?:Sync|File)?|spawn(?:Sync)?"#
+            + #"|system|shell_exec|passthru|IO\.popen)\b|Bun\.\$|%x[({\[]|(?<![\w`])`[^`\n]*`"#,
+        options: .caseInsensitive)
+    private static let opensFile = try? NSRegularExpression(
+        pattern: #"\b(?:open|Path|expanduser|readFile(?:Sync)?|copy(?:file|2|tree)?|file_get_contents|read_text)"#
+            + #"\(\s*[rbfu]?(['"])([^'"\n]+)\1"#)
+
+    /// The files a script names where it opens them, one `read <path>` a line.
+    private static func filesOpened(in body: String) -> String {
+        guard let opensFile else { return "" }
+        return opensFile.matches(in: body, range: NSRange(body.startIndex..., in: body)).compactMap {
+            Range($0.range(at: 2), in: body).map { "\nread \"" + body[$0] + "\"" }
+        }.joined()
+    }
+
+    private static let writtenFile = try? NSRegularExpression(
+        pattern: #"(?:>\s*|\btee\s+(?:-a\s+)?)["']?([^\s"';&|<>]+)"#)
+
+    /// `cat > x.sh <<EOF … EOF` followed by `bash x.sh`, `./x.sh` or `chmod +x x.sh`:
+    /// the body was a file's content for one line only.
+    private static func runsWrittenFile(lead: String, trail: String, rest: String) -> Bool {
+        guard let writtenFile else { return false }
+        for text in [lead, trail] {
+            for match in writtenFile.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                guard let range = Range(match.range(at: 1), in: text) else { continue }
+                let name = NSRegularExpression
+                    .escapedPattern(for: (String(text[range]) as NSString).lastPathComponent)
+                let runs = try? NSRegularExpression(
+                    pattern: #"(?:(?<![\w.-])(?:(?:ba|z|da|k)?sh|source|chmod|python[0-9.]*|node|ruby|perl|php)\s[^\n;&|]*"#
+                        + #"|(?:^|[\s;&|(])(?:\.\s+)?(?:\.{0,2}|~|\$\w+)/\S*?)(?<![\w.-])"# + name +
+                        #"(?![\w.-])"#)
+                if isMatch(runs, rest) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     // MARK: - Quoted prose
@@ -140,11 +190,15 @@ extension RuleEngine {
         pattern: #">>?\s*["']?(?:~|\$\{?HOME\}?|/[\w/.-]*)?/?\.(?:zshrc|zshenv|zprofile|zlogin|bashrc|bash_profile|profile)\b"#)
 
     /// Removes text that is prose, not a command: the quoted argument of `-m` /
-    /// `--message` and the quoted arguments of `echo` / `printf`. An `echo` that is
+    /// `--message`, the quoted arguments of `echo` / `printf` and what `grep` and
+    /// its like look for (`grep "\.pem"` names no file). An `echo` that is
     /// piped into a shell, an interpreter or `xargs`, or redirected into a shell
     /// startup file, keeps its text because that text runs or is used as paths.
     static func strippingQuotedArguments(_ command: String) -> String {
-        guard ["-m", "echo", "printf"].contains(where: { ASCIIScan.contains(command, $0) }) else {
+        guard ["-m", "echo", "printf", "grep", "rg", "ag", "ack"].contains(where: { ASCIIScan.contains(
+            command,
+            $0) })
+        else {
             return command
         }
         let parts = splitCommandParts(command)
@@ -153,8 +207,11 @@ extension RuleEngine {
             var body = part.body
             // A command substitution runs, whatever quotes surround it.
             if !body.contains("$("), !body.contains("`") {
-                let isEcho = isMatch(echoPart, body) && !runsItsText(parts, from: index, body: body)
-                body = blankingQuotes(body, allQuoted: isEcho)
+                let isRun = runsItsText(parts, from: index, body: body)
+                body = blankingQuotes(body, allQuoted: !isRun && isMatch(echoPart, body))
+                if !isRun {
+                    body = blankingSearchPattern(body)
+                }
             }
             result += body + part.delimiter
         }

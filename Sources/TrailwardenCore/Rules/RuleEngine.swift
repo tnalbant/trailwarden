@@ -6,7 +6,8 @@ import Foundation
 /// Applies the rule set to events.
 ///
 /// Semantics, in order:
-/// 1. a rule with a `tool` only applies to that tool;
+/// 1. a rule with a `tool` only applies to that tool, one with a `toolRegex` to
+///    the tools whose names it matches;
 /// 2. a rule with a `commandRegex` must match the command or preview text;
 /// 3. a rule with `pathGlobs` must match one of the event's paths or one of the
 ///    path-like tokens of its command;
@@ -25,6 +26,7 @@ public struct RuleEngine: Sendable {
     /// `anyOf` entry has exactly the semantics of a top-level match.
     private struct CompiledMatch: @unchecked Sendable {
         let tools: [String]
+        let toolRegex: NSRegularExpression?
         let commandRegex: NSRegularExpression?
         let globs: [NSRegularExpression]
         let excludes: [NSRegularExpression]
@@ -37,7 +39,7 @@ public struct RuleEngine: Sendable {
         /// A match with no condition at all would flag every event; such a rule
         /// is skipped instead.
         var isEmpty: Bool {
-            commandRegex == nil && globs.isEmpty && anyOf.isEmpty
+            toolRegex == nil && commandRegex == nil && globs.isEmpty && anyOf.isEmpty
         }
     }
 
@@ -144,8 +146,8 @@ public struct RuleEngine: Sendable {
         ruleId: String,
         words: inout WordList) throws -> CompiledMatch
     {
-        var regex: NSRegularExpression?
-        if let pattern = match.commandRegex {
+        func regex(_ pattern: String?) throws -> NSRegularExpression? {
+            guard let pattern else { return nil }
             guard let expression = try? NSRegularExpression(
                 pattern: pattern,
                 // `^` matches at every line: a multi-line script is a list of
@@ -154,7 +156,7 @@ public struct RuleEngine: Sendable {
             else {
                 throw RuleError.invalidPattern(ruleId)
             }
-            regex = expression
+            return expression
         }
         func globs(_ patterns: [String]?) throws -> [NSRegularExpression] {
             try (patterns ?? []).map { pattern in
@@ -166,7 +168,8 @@ public struct RuleEngine: Sendable {
         }
         return try CompiledMatch(
             tools: match.tool.map { $0.split(separator: "|").map(String.init) } ?? [],
-            commandRegex: regex,
+            toolRegex: regex(match.toolRegex),
+            commandRegex: regex(match.commandRegex),
             globs: globs(match.pathGlobs),
             excludes: globs(match.excludePathGlobs),
             anyOf: (match.anyOf ?? []).map { try compile($0, ruleId: ruleId, words: &words) },
@@ -202,6 +205,9 @@ public struct RuleEngine: Sendable {
 
     private static func evaluate(_ match: CompiledMatch, _ reading: Reading) -> Bool {
         if !match.tools.isEmpty, !match.tools.contains(where: { toolMatches($0, reading.tool) }) {
+            return false
+        }
+        if let regex = match.toolRegex, !matches(regex, reading.tool ?? "") {
             return false
         }
         if match.commandRegex != nil, !reading.mayHold(match.commandWords) {
@@ -366,7 +372,11 @@ public struct RuleEngine: Sendable {
         if !command.isEmpty {
             return command
         }
-        return event.paths.first ?? event.kind.rawValue
+        if let path = event.paths.first {
+            return path
+        }
+        // A connected service's call has neither; its name says which action it was.
+        return event.tool.flatMap { $0.hasPrefix("mcp_") ? $0 : nil } ?? event.kind.rawValue
     }
 
     public static func normalizedCommand(_ text: String) -> String {

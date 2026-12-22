@@ -22,7 +22,7 @@ final class BuiltInRulesTests: XCTestCase {
 
     func testTheBuiltInCatalogLoadsWithoutAResourceBundle() throws {
         let rules = try RuleCatalog.builtIn()
-        XCTAssertEqual(rules.count, 29, "R34 was added after 0.9.0")
+        XCTAssertEqual(rules.count, 31, "R34, R37 and R38 were added after 0.9.0")
         XCTAssertEqual(rules.first?.id, "R1")
     }
 }

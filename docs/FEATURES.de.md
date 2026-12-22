@@ -24,7 +24,7 @@ Die vollständige Liste. Die [README](../README.de.md) zeigt die, die dir am ers
   wird zu einer macOS-Benachrichtigung. Ein Klick darauf öffnet „Sitzungen“ an diesem Ereignis.
   Kein Polling, kein Daemon, und nichts wird irgendwohin gesendet. Derselbe Strom ist im
   Terminal verfügbar: `trailwarden watch`.
-- **36 Risikoregeln** – zerstörerische Löschbefehle, `curl … | sh`, Zugriffe auf Geheimnisse und den Schlüsselbund,
+- **38 Risikoregeln** – zerstörerische Löschbefehle, `curl … | sh`, Zugriffe auf Geheimnisse und den Schlüsselbund,
   in einen Befehl eingefügte API-Schlüssel, `--dangerously-skip-permissions`,
   `git commit --no-verify`, launchd-/cron-Persistenz, Änderungen an Shell-Startdateien und Agent-
   Einstellungen, Änderungen an CI-Workflows, `DROP TABLE`, `terraform destroy`, Datenträger-

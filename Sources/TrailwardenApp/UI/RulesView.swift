@@ -173,6 +173,9 @@ struct RulesView: View {
         if !tools.isEmpty {
             parts.append(Lf(.ruleTool, [tools.joined(separator: ", ")]))
         }
+        for regex in rule.match.allToolPatterns {
+            parts.append(Lf(.ruleTool, ["/\(regex)/"]))
+        }
         for regex in rule.match.allCommandPatterns {
             parts.append("/\(regex)/")
         }

@@ -12,6 +12,7 @@ import XCTest
 /// - A rule that only looks at paths has path examples, run as a file-tool
 ///   call on that path: the rule's own tool when it names one (the first of
 ///   `Write|Edit`), else `Read`.
+/// - A rule about the tools of connected services has tool names.
 ///
 /// Secret-shaped examples (R27) are written with the corpus placeholders —
 /// `{{GITHUB_TOKEN}}`, `{{OPENAI_KEY}}`, `{{ANTHROPIC_KEY}}`, `{{AWS_KEY_ID}}` —
@@ -30,7 +31,9 @@ final class RuleExamplesTests: XCTestCase {
         let usesCommands = !rule.match.allCommandPatterns.isEmpty
         var tool = "Bash"
         var command: String?
-        if usesCommands {
+        if rule.match.toolRegex != nil {
+            tool = example
+        } else if usesCommands {
             command = expand(example)
         } else {
             tool = rule.match.tool?.split(separator: "|").first.map(String.init) ?? "Read"
@@ -43,7 +46,7 @@ final class RuleExamplesTests: XCTestCase {
             kind: .toolCall,
             tool: tool,
             command: command,
-            paths: usesCommands ? [] : [example],
+            paths: usesCommands || rule.match.toolRegex != nil ? [] : [example],
             preview: command,
             risk: [],
             rawJSON: nil)

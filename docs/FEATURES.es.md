@@ -24,7 +24,7 @@ La lista completa. El [README](../README.es.md) muestra los que verás el primer
   crítico se convierte en una notificación de macOS. Si haces clic en ella, Sesiones se abre en ese evento.
   Sin sondeo, sin daemon y sin enviar nada a ningún sitio. El mismo flujo está disponible en la
   terminal: `trailwarden watch`.
-- **36 reglas de riesgo**: borrados destructivos, `curl … | sh`, lecturas de secretos y del
+- **38 reglas de riesgo**: borrados destructivos, `curl … | sh`, lecturas de secretos y del
   llavero, claves de API pegadas en un comando, `--dangerously-skip-permissions`,
   `git commit --no-verify`, persistencia con launchd/cron, ediciones de los archivos de arranque del shell y de los
   ajustes de agentes, ediciones de workflows de CI, `DROP TABLE`, `terraform destroy`, borrado

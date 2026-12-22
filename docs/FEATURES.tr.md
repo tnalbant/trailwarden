@@ -24,7 +24,7 @@ Tam liste. [README](../README.tr.md) ilk gün karşılaşacaklarını gösterir;
   bir bulgu macOS bildirimine dönüşür. Bildirime tıklayınca Oturumlar o
   olayda açılır. Yoklama yok, arka plan servisi yok, hiçbir yere bir şey
   gönderilmez. Aynı akış terminalde de var: `trailwarden watch`.
-- **36 risk kuralı** — yıkıcı silmeler, `curl … | sh`, gizli bilgi ve anahtarlık
+- **38 risk kuralı** — yıkıcı silmeler, `curl … | sh`, gizli bilgi ve anahtarlık
   okumaları, komuta yapıştırılmış API anahtarları, `--dangerously-skip-permissions`,
   `git commit --no-verify`, launchd/cron ile kalıcılık, kabuk başlangıç dosyalarında
   ve ajan ayarlarında yapılan düzenlemeler, CI iş akışı düzenlemeleri, `DROP TABLE`,

@@ -26,7 +26,7 @@ each agent's history is read.
   becomes a macOS notification. Click it and Sessions opens on that event.
   No polling, no daemon, and nothing sent anywhere. The same stream is in the
   terminal: `trailwarden watch`.
-- **36 risk rules** — destructive deletes, `curl … | sh`, secret and keychain
+- **38 risk rules** — destructive deletes, `curl … | sh`, secret and keychain
   reads, API keys pasted into a command, `--dangerously-skip-permissions`,
   `git commit --no-verify`, launchd/cron persistence, shell-startup and agent
   settings edits, CI workflow edits, `DROP TABLE`, `terraform destroy`, disk

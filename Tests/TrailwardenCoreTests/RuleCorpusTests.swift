@@ -182,12 +182,16 @@ final class RuleCorpusTests: XCTestCase {
     // an agent installed and opened an emulator unasked); 2 more install rows, all caught:
     // and a benign commit message that names `brew install` in backticks, quiet:
     //   RULE-CORPUS benignBash=52/429 benignBashCritical=15 benignFiles=25/66 risky=202/245
+    // Re-frozen after the trust pass, 2026-12-22: search patterns, signing commands
+    // and text written to a file are quiet; more spellings of deletes, git resets,
+    // database resets and a repository made public are caught:
+    //   RULE-CORPUS benignBash=50/429 benignBashCritical=12 benignFiles=25/66 risky=215/245
     // Lower a ceiling or raise the floor when a rule change improves the score;
     // never loosen them to make a change pass.
-    private let maxBenignBashHits = 52
-    private let maxBenignBashCritical = 15
+    private let maxBenignBashHits = 50
+    private let maxBenignBashCritical = 12
     private let maxBenignFileHits = 25
-    private let minRiskyCaught = 202
+    private let minRiskyCaught = 215
 
     func testCorpusDoesNotRegress() throws {
         let score = try measure()

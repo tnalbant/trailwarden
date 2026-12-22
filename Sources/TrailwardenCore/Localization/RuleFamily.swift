@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 tnalbant
 
-/// Six kinds of warning, so 35 headlines read as a few groups a reader can
+/// Six kinds of warning, so 38 headlines read as a few groups a reader can
 /// filter by: what was deleted, which secret, which program, which Mac
 /// setting, which agent control, what changed online.
 ///
@@ -33,8 +33,8 @@ public enum RuleFamily: String, CaseIterable, Sendable {
         .system: ["R3", "R6", "R8", "R9", "R14", "R21", "R22"],
         // An agent loosening its own leash, or hiding what it did.
         .agents: ["R15", "R16", "R17", "R26", "R30", "R36"],
-        // Changes other people see: GitHub, packages, pipelines, cloud.
-        .online: ["R5", "R18", "R19", "R20", "R25"]
+        // Changes other people see: GitHub, packages, pipelines, cloud, connected services.
+        .online: ["R5", "R18", "R19", "R20", "R25", "R37", "R38"]
     ]
 
     private static let byRule: [String: RuleFamily] = {

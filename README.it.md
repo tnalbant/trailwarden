@@ -56,7 +56,7 @@ quella sensazione porta con sé:
   critica diventa una notifica di macOS. Cliccandola, Sessioni si apre su quell'evento.
   Niente polling, niente daemon e niente viene inviato altrove. Lo stesso flusso è disponibile nel
   terminale: `trailwarden watch`.
-- **36 regole di rischio**: eliminazioni distruttive, `curl … | sh`, letture di segreti e del
+- **38 regole di rischio**: eliminazioni distruttive, `curl … | sh`, letture di segreti e del
   portachiavi, chiavi API incollate in un comando, `--dangerously-skip-permissions`,
   `git commit --no-verify`, persistenza tramite launchd/cron, modifiche ai file di avvio della shell e alle
   impostazioni degli agenti, modifiche ai workflow di CI, `DROP TABLE`, `terraform destroy`, cancellazione

@@ -55,7 +55,7 @@ feeling is about:
 - **Live guard** — FSEvents tells Trailwarden the moment an agent appends to its
   transcript; a critical finding becomes a notification within seconds. No
   polling, no daemon. The same stream is in the terminal: `trailwarden watch`.
-- **36 risk rules** — destructive deletes, `curl … | sh`, keychain reads,
+- **38 risk rules** — destructive deletes, `curl … | sh`, keychain reads,
   `DROP TABLE`, and the rest. Each finding says in plain words what happened. The
   rules are data in [`rules.json`](Sources/TrailwardenCore/Resources/rules.json).
 - **Inbox** — findings you have not looked at yet, worst first: Reviewed, Expected

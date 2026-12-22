@@ -56,7 +56,7 @@ cette impression soulève :
   critique devient une notification macOS. Clique dessus et Sessions s'ouvre sur cet événement.
   Pas de polling, pas de démon, rien n'est envoyé nulle part. Le même flux est disponible dans le
   terminal : `trailwarden watch`.
-- **36 règles de risque** — suppressions destructrices, `curl … | sh`, lectures de secrets et du
+- **38 règles de risque** — suppressions destructrices, `curl … | sh`, lectures de secrets et du
   trousseau, clés d'API collées dans une commande, `--dangerously-skip-permissions`,
   `git commit --no-verify`, persistance via launchd/cron, modifications du démarrage du shell et des
   réglages des agents, modifications des workflows CI, `DROP TABLE`, `terraform destroy`, effacement
