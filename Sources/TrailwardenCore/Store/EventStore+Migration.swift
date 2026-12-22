@@ -114,17 +114,20 @@ extension EventStore {
         try metaValue(Self.tokensByModelRereadKey) == nil
     }
 
-    /// A Codex window 0 % or 1 % used was stored without its percentage. The
-    /// transcripts of windows that still run are read once more; the others have
-    /// been refilled since and are shown nowhere.
+    /// A Codex window 0 % or 1 % used was stored without its percentage, and a
+    /// Claude limit without saying which one it was. The transcripts of windows
+    /// that still run and of the limits of the last week are read once more; the
+    /// others are shown nowhere.
     private func rereadUnreadAllowances(now: Date = Date()) throws {
         let files = try database.prepare("""
         DELETE FROM scanned_files WHERE missing_since IS NULL AND session_id IN (
             SELECT session_id FROM quota_samples
-            WHERE source = ? AND used_percent IS NULL AND resets_at > ?)
+            WHERE (source = ?1 AND used_percent IS NULL AND resets_at > ?2)
+               OR (source = ?3 AND window_minutes IS NULL AND ts > ?2 - 7 * 86400))
         """)
         try files.bind([
-            .text(QuotaSample.Source.codexRateLimits.rawValue), .double(now.timeIntervalSince1970)
+            .text(QuotaSample.Source.codexRateLimits.rawValue), .double(now.timeIntervalSince1970),
+            .text(QuotaSample.Source.claudeLimitMessage.rawValue)
         ])
         try files.step()
     }

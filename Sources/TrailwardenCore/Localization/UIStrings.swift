@@ -160,7 +160,8 @@ public enum UIString: String, CaseIterable, Sendable {
     // Quota and cost
     case insightsTab, sessionsTab, reportTitleAll, usageSummaryAll
     case quotaTitle, quotaFromTranscripts, quotaPrimary, quotaSecondary, quotaLimitReached
-    case quotaUsedPercent, quotaResets, quotaAsOf, quotaHitsWeek, quotaHitOnceWeek, costByProject
+    case quotaUsedPercent, quotaResets, quotaWasReset, quotaAsOf, quotaHitsWeek, quotaHitOnceWeek,
+         costByProject
     case quotaPanelSetting, quotaPanelLine
     // Clarity pass: rules tab and insights wording
     case mutedRulesHint, reapplyingHint, ruleLastChecked, ruleCheckMore, mutedSince

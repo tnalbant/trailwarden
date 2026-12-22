@@ -30,15 +30,22 @@ public extension EventStore {
         }
     }
 
-    /// The newest reading of each window for one agent; empty when the
-    /// transcripts never carried any.
+    /// The newest reading of an agent's windows, and the newest limit reached of
+    /// each length (one that does not say its length only when nothing came after
+    /// it); empty when the transcripts never carried any. Codex reports
+    /// all its windows at once, so one that is missing from the newest record
+    /// belongs to a plan the user no longer has.
     func latestQuota(agent: Agent) throws -> [QuotaSample] {
         let statement = try database.prepare("""
         SELECT agent, session_id, ts, window, used_percent, window_minutes, resets_at, source
         FROM quota_samples q
         WHERE agent = ?1
-          AND ts = (SELECT MAX(ts) FROM quota_samples WHERE agent = q.agent AND window = q.window)
-        ORDER BY CASE window WHEN 'primary' THEN 0 WHEN 'secondary' THEN 1 ELSE 2 END
+          AND ts = CASE window
+            WHEN 'limit' THEN (SELECT MAX(ts) FROM quota_samples
+                WHERE agent = ?1 AND window = 'limit'
+                  AND (q.window_minutes IS NULL OR window_minutes = q.window_minutes))
+            ELSE (SELECT MAX(ts) FROM quota_samples WHERE agent = ?1 AND window <> 'limit') END
+        ORDER BY CASE window WHEN 'primary' THEN 0 WHEN 'secondary' THEN 1 ELSE 2 END, window_minutes
         """)
         try statement.bind([.text(agent.rawValue)])
         var result: [QuotaSample] = []

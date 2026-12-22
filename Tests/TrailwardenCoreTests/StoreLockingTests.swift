@@ -143,7 +143,8 @@ final class StoreLockingTests: XCTestCase {
 
     /// Indexes from before the counts per message and per model: opencode and
     /// Hermes are read in full once, and so is the transcript of an allowance
-    /// window that still runs and was stored without its percentage.
+    /// window that still runs and was stored without its percentage, or of a
+    /// recent limit that does not say which one it was.
     func testAnIndexFromBeforeTokensByModelRereadsBothDatabasesOnce() throws {
         let url = temporaryDirectory.appendingPathComponent("trailwarden.sqlite")
         let store = try EventStore(url: url)
@@ -165,7 +166,17 @@ final class StoreLockingTests: XCTestCase {
             window("running", used: nil, resetsIn: 900), window("over", used: nil, resetsIn: -900),
             window("known", used: 40, resetsIn: 1800)
         ])
-        for session in ["running", "over", "known"] {
+        func limit(_ session: String, minutes: Int?, daysAgo: Double) -> QuotaSample {
+            QuotaSample(
+                agent: .claudeCode, sessionID: session, ts: Date().addingTimeInterval(-daysAgo * 86400),
+                window: .limit, usedPercent: nil, windowMinutes: minutes, resetsAt: nil,
+                source: .claudeLimitMessage)
+        }
+        try store.insertQuota([
+            limit("unnamed", minutes: nil, daysAgo: 2), limit("old", minutes: nil, daysAgo: 8),
+            limit("weekly", minutes: 10080, daysAgo: 1)
+        ])
+        for session in ["running", "over", "known", "unnamed", "old", "weekly"] {
             _ = try store.prepareRowStatement("""
             INSERT INTO scanned_files (path, agent, size, mtime, session_id, scanned_at)
             VALUES ('/Users/demo/.codex/\(session).jsonl', 'codex', 1, 1, '\(session)', 1)
@@ -185,7 +196,7 @@ final class StoreLockingTests: XCTestCase {
         while try files.step() {
             left.append(files.text(0))
         }
-        XCTAssertEqual(left, ["known", "over"])
+        XCTAssertEqual(left, ["known", "old", "over", "weekly"])
     }
 
     /// A second migration pass on an index that is already current changes

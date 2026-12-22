@@ -65,6 +65,7 @@ final class QuotaTests: XCTestCase {
                 && $0.sessionID == "sess-quota"
         })
         XCTAssertEqual(result.quota[0].resetsAt, Date(timeIntervalSince1970: 1_795_600_000))
+        XCTAssertEqual(result.quota.map(\.windowMinutes), [300, 300], "which limit it was")
         // Milliseconds are told from seconds.
         XCTAssertEqual(result.quota[1].resetsAt, Date(timeIntervalSince1970: 1_795_600_000))
     }
@@ -75,6 +76,67 @@ final class QuotaTests: XCTestCase {
         XCTAssertEqual(sample?.window, .limit)
         XCTAssertNil(sample?.resetsAt)
         XCTAssertNil(ClaudeLimitMessage.sample(text: "all good", ts: Date(), sessionID: "s"))
+    }
+
+    func testALimitSaysWhichWindowRanOut() {
+        func minutes(type: String) -> Int? {
+            ClaudeLimitMessage.sample(
+                object: ["quotaLimits": ["status": "rejected", "rateLimitType": type]],
+                type: "assistant", ts: Date(), sessionID: "s")?.windowMinutes
+        }
+        XCTAssertEqual(minutes(type: "five_hour"), 300)
+        XCTAssertEqual(minutes(type: "seven_day"), 10080)
+        XCTAssertEqual(minutes(type: "seven_day_opus"), 10080)
+        XCTAssertNil(minutes(type: "overage"))
+        for (text, expected) in [
+            ("5-hour limit reached ∙ resets 3pm (UTC)", 300), (
+                "Weekly limit reached ∙ resets 3pm (UTC)",
+                10080),
+            ("Claude usage limit reached", nil)
+        ] {
+            XCTAssertEqual(
+                ClaudeLimitMessage.sample(text: text, ts: Date(), sessionID: "s")?.windowMinutes, expected,
+                text)
+        }
+    }
+
+    /// A weekly limit that still runs is not hidden behind a later five-hour one.
+    func testTheNewestLimitOfEachLengthIsKept() throws {
+        let store = try EventStore()
+        let now = date("2026-12-22T12:00:00Z")
+        func limit(_ minutes: Int?, hoursAgo: Double) -> QuotaSample {
+            QuotaSample(
+                agent: .claudeCode, sessionID: "s", ts: now.addingTimeInterval(-hoursAgo * 3600),
+                window: .limit,
+                usedPercent: nil, windowMinutes: minutes, resetsAt: nil, source: .claudeLimitMessage)
+        }
+        try store.insertQuota([
+            limit(300, hoursAgo: 1), limit(300, hoursAgo: 30), limit(10080, hoursAgo: 5), limit(
+                nil,
+                hoursAgo: 9)
+        ])
+        XCTAssertEqual(
+            try store.latestQuota(agent: .claudeCode),
+            [limit(300, hoursAgo: 1), limit(10080, hoursAgo: 5)])
+        try store.insertQuota([limit(nil, hoursAgo: 0.5)])
+        XCTAssertEqual(try store.latestQuota(agent: .claudeCode).map(\.windowMinutes), [nil, 300, 10080])
+    }
+
+    /// A plan with two windows gave way to one with a single window: the weekly
+    /// window of the old plan is gone, whatever its reset time says.
+    func testAWindowOfAnEarlierPlanIsNotShown() throws {
+        let store = try EventStore()
+        let now = date("2026-12-22T12:00:00Z")
+        func reading(_ window: QuotaSample.Window, _ minutes: Int, hoursAgo: Double) -> QuotaSample {
+            QuotaSample(
+                agent: .codex, sessionID: "c", ts: now.addingTimeInterval(-hoursAgo * 3600), window: window,
+                usedPercent: 80, windowMinutes: minutes, resetsAt: now.addingTimeInterval(86400),
+                source: .codexRateLimits)
+        }
+        try store.insertQuota([reading(.primary, 300, hoursAgo: 3), reading(.secondary, 10080, hoursAgo: 3)])
+        XCTAssertEqual(try store.latestQuota(agent: .codex).count, 2)
+        try store.insertQuota([reading(.primary, 43200, hoursAgo: 1)])
+        XCTAssertEqual(try store.latestQuota(agent: .codex), [reading(.primary, 43200, hoursAgo: 1)])
     }
 
     func testNoRecordsMeansNoQuota() throws {

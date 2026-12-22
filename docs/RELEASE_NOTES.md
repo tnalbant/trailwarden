@@ -38,7 +38,7 @@ Warnings you can trust, keys that never stay readable, and an index that is quic
 - **Insights counts whole days.** "Last 7 days" reached into an eighth. A period is now that many calendar days with today as the last, in the numbers, the charts and the copied summary, and all of them change together when you pick another one.
 - **opencode and Hermes tokens stand on the right day and model.** opencode's were put on the first day of a session under one model; they are now read per message. Hermes is read per model, and its background tasks are counted, which were missing. Both databases are read once more for this after the update. Hermes keeps running totals only, so a session of several days still counts on its first.
 - **A project is the folder a session was started in.** Every subfolder an agent worked in was listed as a project of its own. Two projects of the same name show the folder above them.
-- **Usage allowance.** A Codex window that has been refilled since is no longer shown as full, a window is named by its length, and one at 0 or 1 % shows its number.
+- **Usage allowance.** A Codex window that has been refilled since is no longer shown as full, a window is named by its length, and one at 0 or 1 % shows its number and the day it was read. A Claude limit says which one ran out, the five-hour or the weekly, and whether it has been reset since. Hits are counted over the last 7 days and say so.
 - **Charts you can read.** The daily chart shows the whole period with each date under its bar, lists start with the largest, agents have one name everywhere, and numbers are grouped and shortened the way your language does it.
 - **The update link leads only to GitHub**, and the price file is readable by your account only.
 

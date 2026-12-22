@@ -48,8 +48,8 @@ struct QuotaCard: View {
             if !snapshot.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(text: L(.quotaTitle), trailing: L(.quotaFromTranscripts))
-                    ForEach(snapshot.samples, id: \.window) { sample in
-                        row(sample)
+                    ForEach(snapshot.samples.indices, id: \.self) { index in
+                        row(snapshot.samples[index])
                     }
                     if snapshot.hitsThisWeek > 0 {
                         Text(snapshot.hitsThisWeek == 1
@@ -93,6 +93,10 @@ struct QuotaCard: View {
                     .font(Tokens.Typography.font(.code))
                     .fixedSize()
             } else {
+                Text(QuotaFormat.reached(sample))
+                    .font(Tokens.Typography.font(.callout))
+                    .foregroundStyle(
+                        QuotaFormat.isRunning(sample) ? Tokens.Palette.accentText : Tokens.Palette.secondary)
                 Spacer(minLength: 8)
             }
             Text(QuotaFormat.timing(sample))
@@ -112,31 +116,49 @@ enum QuotaFormat {
     }
 
     static func windowLabel(_ sample: QuotaSample) -> String {
-        switch sample.window {
-        case .limit:
-            return L(.quotaLimitReached)
-        case .primary, .secondary:
-            let name = L(sample.isShortWindow ? .quotaPrimary : .quotaSecondary)
-            guard let minutes = sample.windowMinutes, minutes > 0 else { return name }
-            // Without a calendar the unit is written in the Mac's language.
-            var calendar = Calendar.current
-            calendar.locale = LocalizationStore.current.locale
-            let formatter = DateComponentsFormatter()
-            formatter.calendar = calendar
-            formatter.allowedUnits = [.day, .hour, .minute]
-            formatter.unitsStyle = .abbreviated
-            formatter.maximumUnitCount = 1
-            return "\(name) · \(formatter.string(from: TimeInterval(minutes) * 60) ?? "")"
+        guard let minutes = sample.windowMinutes, minutes > 0 else {
+            // An older message says that a limit was reached, not which one.
+            return sample.window == .limit
+                ? L(.quotaTitle) : L(sample.isShortWindow ? .quotaPrimary : .quotaSecondary)
         }
+        // Without a calendar the unit is written in the Mac's language.
+        var calendar = Calendar.current
+        calendar.locale = LocalizationStore.current.locale
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.allowedUnits = [.day, .hour, .minute]
+        formatter.unitsStyle = .abbreviated
+        formatter.maximumUnitCount = 1
+        return L(sample.isShortWindow ? .quotaPrimary : .quotaSecondary)
+            + " · \(formatter.string(from: TimeInterval(minutes) * 60) ?? "")"
     }
 
-    /// The reset time while it is still ahead; otherwise when the reading is from,
-    /// because a window that already reset says nothing about now.
+    /// "Limit reached · 20 Dec 22:56".
+    static func reached(_ sample: QuotaSample) -> String {
+        L(.quotaLimitReached) + " · " + date(sample.ts)
+    }
+
+    /// Whether the window the sample speaks of has not been refilled since.
+    static func isRunning(_ sample: QuotaSample, now: Date = Date()) -> Bool {
+        sample.resetsAt.map { $0 > now } ?? false
+    }
+
+    /// When the window is refilled or was, and for a fullness the day it was read:
+    /// it is as old as the agent's last session. A window nothing was used of has
+    /// not started, so its reset time only says how long it is.
     static func timing(_ sample: QuotaSample, now: Date = Date()) -> String {
-        if let resets = sample.resetsAt, resets > now {
-            return Lf(.quotaResets, [DateText.dateTime(resets, locale: LocalizationStore.current.locale)])
+        var lines: [String] = []
+        if let resets = sample.resetsAt, sample.usedPercent != 0 {
+            lines.append(Lf(resets > now ? .quotaResets : .quotaWasReset, [date(resets)]))
         }
-        return Lf(.quotaAsOf, [DateText.dateTime(sample.ts, locale: LocalizationStore.current.locale)])
+        if sample.window != .limit {
+            lines.append(Lf(.quotaAsOf, [date(sample.ts)]))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func date(_ value: Date) -> String {
+        DateText.dateTime(value, locale: LocalizationStore.current.locale)
     }
 }
 

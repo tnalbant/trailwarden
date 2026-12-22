@@ -130,9 +130,19 @@ enum ClaudeLimitMessage {
             ts: ts,
             window: .limit,
             usedPercent: nil,
-            windowMinutes: nil,
+            windowMinutes: (limits["rateLimitType"] as? String).flatMap(windowMinutes(named:)),
             resetsAt: resets,
             source: .claudeLimitMessage)
+    }
+
+    /// The length of the window that ran out: `five_hour`, `seven_day` (also per
+    /// model, `seven_day_opus`), or as a message words it.
+    private static func windowMinutes(named name: String) -> Int? {
+        let name = name.lowercased()
+        if ["five_hour", "5-hour"].contains(where: name.contains) {
+            return 5 * 60
+        }
+        return ["seven_day", "weekly"].contains(where: name.contains) ? 7 * 24 * 60 : nil
     }
 
     static func sample(text: String, ts: Date, sessionID: String) -> QuotaSample? {
@@ -151,7 +161,7 @@ enum ClaudeLimitMessage {
             ts: ts,
             window: .limit,
             usedPercent: nil,
-            windowMinutes: nil,
+            windowMinutes: windowMinutes(named: trimmed),
             resetsAt: resetDate(in: tail, after: ts),
             source: .claudeLimitMessage)
     }
